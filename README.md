@@ -73,7 +73,7 @@ La aplicación incluye la **lección cero** («Antes de empezar», `src/lib/comp
   En Linux hacen falta también para `clippy`, `cargo test` y `cargo build`, no solo
   para empaquetar.
 
-Sin mise sigue funcionando con Node 26, pnpm 12 y Rust 1.77.2 o superior, pero
+Sin mise sigue funcionando con Node 26, pnpm 12 y Rust 1.94 o superior, pero
 son las versiones de `mise.toml` las que usa CI.
 
 ---

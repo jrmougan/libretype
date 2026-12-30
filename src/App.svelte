@@ -120,6 +120,8 @@
   let pregunta = $state<Pregunta>(null);
   /** Lo que se hará si se contesta que sí a cambiar de texto. */
   let alCambiarDeTexto: () => void = () => {};
+  /** El control que recibió el primer clic: ver `alBajarRaton`. */
+  let primerControl: Element | null = null;
 
   /** Los perfiles de este equipo y cuál está practicando. Ver `storage/almacen.ts`. */
   let perfiles = $state<Perfil[]>([]);
@@ -714,12 +716,17 @@
   /** Por debajo de esto, repetirlo cuesta menos que contestar a una pregunta. */
   const MUCHO_ESCRITO = 20;
 
-  /** El botón «Inicio» de la barra y el de la tarjeta de pausa. */
+  /**
+   * El botón «Inicio» de la barra y el de la tarjeta de pausa piden salir; con mucho
+   * escrito, solo sale contestar a la pregunta (`confirmar`). Volver a pulsar el que
+   * preguntó no puede contar como un sí: un doble clic tiraba lo escrito.
+   */
   function salir(): void {
+    if (pregunta === 'salir') return;
     // Mirando las teclas con el texto a medias también hay algo que perder: se pregunta
     // sobre el texto, que es de lo que se habla.
     if (presentada && intento.stats.typed > MUCHO_ESCRITO) etapaLeccion = 'texto';
-    if (practicando && pregunta !== 'salir' && intento.stats.typed > MUCHO_ESCRITO) {
+    if (practicando && intento.stats.typed > MUCHO_ESCRITO) {
       pausar('salir');
       return;
     }
@@ -727,6 +734,13 @@
     // pero al abrirla otra vez sigue por el mismo paso.
     if (vista === 'cero' && recuerdos.cero === null) recuerdos = recordar(perfilActivo, { cero: 'saltada' });
     void irAInicio();
+  }
+
+  /** Que sí a lo que pregunta la tarjeta de pausa: lo escrito se pierde aquí y solo aquí. */
+  function confirmar(): void {
+    if (pregunta === 'salir') void irAInicio();
+    else if (pregunta === 'reiniciar') void empezarDeNuevo();
+    else if (pregunta === 'texto') alCambiarDeTexto();
   }
 
   function abrirCero(): void {
@@ -824,7 +838,7 @@
   /** Cambiar de texto tira lo escrito, así que con mucho se pregunta, como al reiniciar. */
   function pedirOtroTexto(cambiar: () => void): void {
     alCambiarDeTexto = cambiar;
-    if (pregunta !== 'texto' && intento.stats.typed > MUCHO_ESCRITO) pausar('texto');
+    if (intento.stats.typed > MUCHO_ESCRITO) pausar('texto');
     else cambiar();
   }
 
@@ -873,7 +887,7 @@
 
   /** El mismo intento desde el principio, con el mismo texto. Pregunta si hay mucho escrito. */
   function reiniciar(): void {
-    if (pregunta !== 'reiniciar' && intento.stats.typed > MUCHO_ESCRITO) pausar('reiniciar');
+    if (intento.stats.typed > MUCHO_ESCRITO) pausar('reiniciar');
     else void empezarDeNuevo();
   }
 
@@ -952,6 +966,39 @@
     else if (vista === 'inicio' && (!document.activeElement || document.activeElement === document.body)) inicio?.enfocar();
   }
 
+  const CONTROL = 'button, a, select, input, textarea, summary, dialog';
+  const dentroDe = (e: MouseEvent, selector: string): Element | null =>
+    (e.target instanceof Element ? e.target.closest(selector) : null);
+
+  /**
+   * El ratón no puede dejar la práctica sin foco: pulsar el teclado dibujado, la pista o
+   * el fondo lo mandaba al documento, y se seguía tecleando sin que entrara nada. Solo lo
+   * devuelve el ratón; quien sale con Tab ha salido a propósito.
+   *
+   * El segundo clic de un doble clic no mueve el foco si cae en otra cosa que el primero:
+   * la pantalla ya ha cambiado debajo, y ese sitio no lo ha elegido nadie.
+   */
+  function alBajarRaton(e: MouseEvent): void {
+    const control = dentroDe(e, CONTROL);
+    if (e.detail <= 1) primerControl = control;
+    else if (control !== primerControl) e.preventDefault();
+    if (control || !practicando || intento.pausado || panel || intento.resultado) return;
+    e.preventDefault();
+    drill?.enfocar();
+  }
+
+  /**
+   * Y tampoco pulsa: un doble clic en un nombre de «¿Quién practica?» entraba y además
+   * abría la lección. Repetir deprisa sobre el mismo botón sí cuenta. Solo botones y
+   * enlaces: el clic que una etiqueta le pasa a su casilla también llega como segundo.
+   */
+  function alClicar(e: MouseEvent): void {
+    const boton = dentroDe(e, 'button, a, summary');
+    if (e.detail <= 1 || !boton || boton === primerControl) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
   function alFallarEscena(err: unknown): void {
     console.error('[libretype] no se pudo pintar la escena:', err);
     escenaRota = true;
@@ -968,6 +1015,8 @@
   onkeydown={(e) => { if (!e.repeat) teclaPulsada = e.code || null; }}
   onkeyup={(e) => { if (e.code === teclaPulsada) teclaPulsada = null; }}
   onblur={() => (teclaPulsada = null)}
+  onmousedowncapture={alBajarRaton}
+  onclickcapture={alClicar}
 />
 
 <!--
@@ -1002,9 +1051,9 @@
       descanso={tocaDescanso}
       onSeguir={() => void seguir()}
       onReiniciar={reiniciar}
-      onCambiarTexto={() => alCambiarDeTexto()}
-      onAjustes={() => (panel = 'ajustes')}
       onSalir={salir}
+      onConfirmar={confirmar}
+      onAjustes={() => (panel = 'ajustes')}
     />
   {/snippet}
 
@@ -1242,6 +1291,10 @@
     overflow: clip;
     position: relative;
   }
+
+  /* Un botón desactivado no avisa del clic, y el foco se iba al documento: el segundo clic
+     de un doble clic en «Pausar» lo sacaba de la tarjeta de pausa. */
+  .app :global(.barra button:disabled) { pointer-events: none; }
 
   .escena {
     min-height: 0;

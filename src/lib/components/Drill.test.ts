@@ -608,6 +608,40 @@ describe('teclas que se cancelan en el campo', () => {
     }
   });
 
+  it('deshacer y rehacer se cancelan, por el teclado y por el menú', () => {
+    // En WebKit, Ctrl+Z vaciaba el campo entero.
+    const l = leccion('la casa');
+    l.poner('la');
+    for (const init of [
+      { key: 'z', ctrlKey: true }, { key: 'z', metaKey: true }, { key: 'Z', ctrlKey: true, shiftKey: true },
+      { key: 'Z', metaKey: true, shiftKey: true }, { key: 'y', ctrlKey: true },
+    ]) expect(l.pulsar(init.key, init), JSON.stringify(init)).toBe(true);
+    for (const inputType of ['historyUndo', 'historyRedo']) {
+      const ev = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true });
+      l.campo.dispatchEvent(ev);
+      expect(ev.defaultPrevented, inputType).toBe(true);
+    }
+    expect(l.campo.value).toBe('la');
+    // Sin Ctrl son letras.
+    expect(l.pulsar('z')).toBe(false);
+  });
+
+  it('durante una composición tampoco se toca deshacer', () => {
+    const l = leccion('á');
+    const historia = (init: InputEventInit = {}): boolean => {
+      const ev = new InputEvent('beforeinput', { inputType: 'historyUndo', bubbles: true, cancelable: true, ...init });
+      l.campo.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    expect(historia({ isComposing: true })).toBe(false);
+    expect(l.pulsar('z', { ctrlKey: true, isComposing: true })).toBe(false);
+    expect(l.pulsar('z', { ctrlKey: true, keyCode: 229 })).toBe(false);
+    l.campo.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    flushSync();
+    expect(historia()).toBe(false);
+    expect(l.pulsar('z', { ctrlKey: true })).toBe(false);
+  });
+
   it('durante una composición no se cancela nada', () => {
     const l = leccion('á');
     for (const k of ['Enter', 'ArrowLeft', 'Home']) {

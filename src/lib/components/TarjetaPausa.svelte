@@ -17,14 +17,15 @@
     /** Toca sugerir un descanso: se dice aquí, y no sobre la práctica. */
     descanso?: boolean;
     onSeguir: () => void;
+    /** Pedir empezar de nuevo o salir. Si hay mucho escrito, vuelve aquí como pregunta. */
     onReiniciar: () => void;
-    /** Cambiar el texto por otro, cuando `pregunta` es 'texto'. */
-    onCambiarTexto: () => void;
-    onAjustes: () => void;
     onSalir: () => void;
+    /** Contestar que sí a lo que se está preguntando: lo único que tira lo escrito. */
+    onConfirmar: () => void;
+    onAjustes: () => void;
   }
 
-  let { pregunta, descanso = false, onSeguir, onReiniciar, onCambiarTexto, onAjustes, onSalir }: Props = $props();
+  let { pregunta, descanso = false, onSeguir, onReiniciar, onSalir, onConfirmar, onAjustes }: Props = $props();
 
   const TITULOS = { salir: '¿Lo dejamos aquí?', reiniciar: '¿Empezamos de nuevo?', texto: '¿Cambiamos de texto?' };
   /** Con una pregunta delante, lo único que se dice es la pregunta. */
@@ -55,22 +56,26 @@
       : 'Lo que llevas escrito te espera aquí.'}
   </p>
   {#if sugerencia}<RecordatorioPausa id="pausa-descanso" />{/if}
-  <div class="botones">
-    <button type="button" class="primario" bind:this={seguro} onclick={onSeguir}>
-      <Icono nombre="seguir" />{pregunta ? 'Seguir practicando' : 'Seguir'}
-    </button>
-    {#if pregunta === 'texto'}
-      <button type="button" onclick={onCambiarTexto}><Icono nombre="texto" />Cambiar de texto</button>
-    {:else if pregunta !== 'salir'}
-      <button type="button" onclick={onReiniciar}><Icono nombre="reiniciar" />Empezar de nuevo</button>
-    {/if}
-    {#if !pregunta}
-      <button type="button" onclick={onAjustes}><Icono nombre="ajustes" />Ajustes</button>
-    {/if}
-    {#if !pregunta || pregunta === 'salir'}
-      <button type="button" onclick={onSalir}><Icono nombre="inicio" />Salir al inicio</button>
-    {/if}
-  </div>
+  <!-- Con cada pregunta, botones nuevos: si «Empezar de nuevo» fuera el mismo nodo antes y
+       después de preguntar, un doble clic lo pediría y lo confirmaría a la vez. -->
+  {#key pregunta}
+    <div class="botones">
+      <button type="button" class="primario" bind:this={seguro} onclick={onSeguir}>
+        <Icono nombre="seguir" />{pregunta ? 'Seguir practicando' : 'Seguir'}
+      </button>
+      {#if pregunta === 'texto'}
+        <button type="button" onclick={onConfirmar}><Icono nombre="texto" />Cambiar de texto</button>
+      {:else if pregunta !== 'salir'}
+        <button type="button" onclick={pregunta ? onConfirmar : onReiniciar}><Icono nombre="reiniciar" />Empezar de nuevo</button>
+      {/if}
+      {#if !pregunta}
+        <button type="button" onclick={onAjustes}><Icono nombre="ajustes" />Ajustes</button>
+      {/if}
+      {#if !pregunta || pregunta === 'salir'}
+        <button type="button" onclick={pregunta ? onConfirmar : onSalir}><Icono nombre="inicio" />Salir al inicio</button>
+      {/if}
+    </div>
+  {/key}
 </div>
 
 <style>

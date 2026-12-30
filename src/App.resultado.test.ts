@@ -277,6 +277,75 @@ describe('cambiar de texto a medias', () => {
   });
 });
 
+describe('el ratón', () => {
+  /** Un clic como el del navegador: baja, pulsa, y el número de clic en `detail`. */
+  async function clic(en: Element, detail = 1): Promise<{ bajada: boolean }> {
+    const baja = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail });
+    en.dispatchEvent(baja);
+    en.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+    await tick();
+    await tick();
+    flushSync();
+    return { bajada: baja.defaultPrevented };
+  }
+  const pregunta = (): string | undefined => document.querySelector('#pausa-tit')?.textContent ?? undefined;
+
+  it('pulsar fuera de un control devuelve el foco al campo; en pausa y con Tab, no', async () => {
+    await abrir([sesion(lecciones[0].id, 95)], lecciones[0].id);
+    for (const donde of ['.teclado svg', '.hint', '.escena', '.barra .titulo']) {
+      campo().blur();
+      expect((await clic(document.querySelector(donde)!)).bajada, donde).toBe(true);
+      expect(document.activeElement, donde).toBe(campo());
+    }
+    // Un control se lleva el foco como siempre, y nadie se lo quita.
+    expect((await clic(document.querySelector('.explica')!)).bajada).toBe(false);
+    await elegir(lecciones[0].id);
+    botonPausar().focus();
+    expect(document.activeElement).toBe(botonPausar());
+    await pulsar(botonPausar());
+    expect((await clic(document.querySelector('.teclado svg')!)).bajada).toBe(false);
+    expect(document.activeElement).toBe(boton('Seguir'));
+  });
+
+  it('el segundo clic no cuenta si cae en otro botón, y sí en el mismo', async () => {
+    await abrir([sesion(lecciones[0].id, 95)], lecciones[0].id);
+    await clic(document.querySelector('.barra .ir-inicio')!);
+    const progreso = boton('Progreso');
+    expect((await clic(progreso, 2)).bajada).toBe(true);
+    expect(document.querySelector('#panel-dialogo')).toBeNull();
+    // El mismo, sí: aquí abre y cierra.
+    await clic(progreso);
+    expect(document.querySelector('#panel-dialogo')).not.toBeNull();
+    await clic(progreso, 2);
+    expect(document.querySelector('#panel-dialogo')).toBeNull();
+  });
+
+  it('un doble clic pregunta y no contesta: ni en la barra ni en la tarjeta', async () => {
+    await abrir([sesion(lecciones[0].id, 95)], lecciones[0].id);
+    const escrito = textoMostrado().slice(0, 30);
+    await teclear(escrito);
+    const doble = async (b: () => Element): Promise<void> => {
+      const primero = b();
+      await clic(primero);
+      await clic(primero.isConnected ? primero : b(), 2);
+    };
+    const inicio = () => document.querySelector('.barra .ir-inicio')!;
+    await doble(inicio);
+    await clic(inicio());
+    expect(pregunta()).toBe('¿Lo dejamos aquí?');
+    expect(campo().value).toBe(escrito);
+    for (const [texto, titulo] of [['Empezar de nuevo', '¿Empezamos de nuevo?'], ['Salir al inicio', '¿Lo dejamos aquí?']]) {
+      await pulsar(boton('Seguir practicando'));
+      await pulsar(botonPausar());
+      await doble(() => boton(texto));
+      expect(pregunta()).toBe(titulo);
+      expect(campo().value).toBe(escrito);
+    }
+    await clic(boton('Salir al inicio'));
+    expect(document.querySelector('.inicio')).not.toBeNull();
+  });
+});
+
 describe('cuando no se puede guardar', () => {
   it('la prueba también lo dice, aunque la última parte sí se guarde', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});

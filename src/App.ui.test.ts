@@ -17,6 +17,7 @@ import progresoSvelte from './lib/components/Progreso.svelte?raw';
 import { catalogo } from './lib/lecciones/catalogo';
 import { crearLeccion } from './lib/lecciones/personalizadas';
 import { guardar, POR_DEFECTO, type Preferencias } from './lib/preferencias';
+import { boton, botonPausar, elegir, elegirPropia } from './pruebas/navegar';
 
 const AHORA = '2026-11-04T10:00:00.000Z';
 const TEXTO = 'una frase para practicar';
@@ -34,12 +35,16 @@ async function abrir(prefs: Partial<Preferencias> = {}, sesiones: unknown[] = [S
   localStorage.setItem('libretype.sesiones', JSON.stringify(sesiones));
   guardar({ ...POR_DEFECTO, tono: 'sobrio', ...prefs });
   app = mount(App, { target: document.body });
-  await vi.waitFor(() => expect(document.querySelector('.escena > .note')).toBeNull());
+  await vi.waitFor(() => expect(document.querySelector('.escena .note[role="status"]')).toBeNull());
   await tick();
 }
 
-const boton = (texto: string): HTMLButtonElement =>
-  [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto)!;
+/** Abierta y ya practicando: la lección propia «Mía» o la que se diga. */
+async function practicar(prefs: Partial<Preferencias> = {}, leccion: string = catalogo.primera.id, sesiones?: unknown[]): Promise<void> {
+  await abrir(prefs, sesiones);
+  await (leccion === 'propia:mia' ? elegirPropia('Mía') : elegir(leccion));
+}
+
 const campo = (): HTMLTextAreaElement => document.querySelector('textarea.capture')!;
 
 async function teclear(texto: string): Promise<void> {
@@ -79,27 +84,28 @@ describe('lo que dejaba la pantalla rota', () => {
     expect(leccionCeroSvelte).toMatch(/\.texto\s*\{[^}]*grid-auto-rows:\s*max-content;/);
   });
 
-  it('la pausa tapa solo el texto y deja la barra operable', async () => {
-    await abrir();
-    boton('Pausar').click();
+  it('la pausa va sobre el texto y deja la barra operable', async () => {
+    await practicar();
+    botonPausar().click();
     await tick();
     const cartel = document.querySelector('.pausa-cartel')!;
     // Un botón dentro de un <label> es inválido, y esta caja sin referencia cubría
     // toda la aplicación.
     expect(cartel.closest('label')).toBeNull();
     expect(cartel.closest('.drill')).not.toBeNull();
-    boton('Reanudar').click();
+    boton('Seguir').click();
     await tick();
     expect(document.querySelector('.pausa-cartel')).toBeNull();
     expect(campo().disabled).toBe(false);
   });
 
-  it('el selector no aparece vacío mientras se elige el tono', async () => {
+  it('mientras se elige el tono no hay Inicio al que ir, y al elegirlo se llega a él', async () => {
     await abrir({ tono: null });
-    expect(document.querySelector('header select')).toBeNull();
+    expect(boton('Inicio')).toBeUndefined();
+    expect(boton('Progreso')).toBeUndefined();
     (document.querySelector('button.opcion') as HTMLButtonElement).click();
     await tick();
-    expect(document.querySelector<HTMLSelectElement>('header select')?.value).toBeTruthy();
+    expect(document.querySelector('.inicio')).not.toBeNull();
   });
 
   it('el ancho de los paneles crece con la letra', () => {
@@ -113,21 +119,24 @@ describe('lo que dejaba la pantalla rota', () => {
 });
 
 describe('controles de la lección', () => {
-  it('reiniciar existe una sola vez y su nombre accesible contiene lo que se lee', async () => {
-    await abrir();
-    const reiniciar = [...document.querySelectorAll('button')]
-      .filter((b) => /reiniciar|empezar de nuevo/i.test(`${b.textContent} ${b.getAttribute('aria-label')}`));
-    expect(reiniciar).toHaveLength(1);
-    // WCAG 2.5.3: quien usa control por voz dice lo que ve.
-    expect(reiniciar[0].getAttribute('aria-label')).toContain(reiniciar[0].textContent?.trim());
+  it('empezar de nuevo existe una sola vez, en la pausa, y no en la barra', async () => {
+    await practicar();
+    const reiniciar = () => [...document.querySelectorAll('button')]
+      .filter((b) => /reiniciar|empezar de nuevo/i.test(`${b.textContent} ${b.getAttribute('aria-label') ?? ''}`));
+    expect(reiniciar()).toHaveLength(0);
+    botonPausar().click();
+    await tick();
+    expect(reiniciar()).toHaveLength(1);
+    expect(reiniciar()[0].closest('.pausa-cartel')).not.toBeNull();
   });
 
   it('la letra grande activa el modo compacto de barra y lección', async () => {
-    await abrir({ escala: 2 });
+    await practicar({ escala: 2 });
     expect(document.querySelector('.app.compacta')).not.toBeNull();
     expect(document.querySelector('.drill.compacta')).not.toBeNull();
-    // El título se aparta de la vista pero sigue en el árbol de accesibilidad.
-    expect(document.querySelector('main h2')?.textContent).toBe(catalogo.primera.title);
+    // El título es uno solo y es el encabezado de la página.
+    expect(document.querySelector('h1')?.textContent).toBe(`1 · ${catalogo.primera.title}`);
+    expect(document.querySelector('.drill h2')).toBeNull();
   });
 
   it('al 100% no se aprieta nada', async () => {
@@ -137,19 +146,13 @@ describe('controles de la lección', () => {
 
   it('el texto de un solo uso enfoca el campo al abrirse', async () => {
     await abrir();
-    const selector = document.querySelector<HTMLSelectElement>('header select')!;
-    selector.value = 'propio';
-    selector.dispatchEvent(new Event('change', { bubbles: true }));
-    await tick();
+    await elegir('propio');
     expect(document.activeElement).toBe(document.querySelector('#texto-propio-input'));
   });
 
   it('un texto de un solo uso vacío lo dice en vez de no hacer nada', async () => {
     await abrir();
-    const selector = document.querySelector<HTMLSelectElement>('header select')!;
-    selector.value = 'propio';
-    selector.dispatchEvent(new Event('change', { bubbles: true }));
-    await tick();
+    await elegir('propio');
     boton('Empezar a teclear').click();
     await tick();
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('Todavía no hay nada');
@@ -160,9 +163,9 @@ describe('después de terminar', () => {
   const botones = () => [...document.querySelectorAll('#dialogo-resultado button')].map((b) => b.textContent?.trim());
 
   it('en una lección propia ofrece volver a tus lecciones, con la práctica lista', async () => {
-    await abrir({ ultimaLeccion: 'propia:mia' });
+    await practicar({}, 'propia:mia');
     await teclear(TEXTO);
-    expect(botones()).toEqual(['Tus lecciones', 'Repetir']);
+    expect(botones()).toEqual(['Tus lecciones', 'Repetir', 'Inicio']);
     expect(document.activeElement?.textContent?.trim()).toBe('Tus lecciones');
 
     boton('Tus lecciones').click();
@@ -178,17 +181,17 @@ describe('después de terminar', () => {
   it('con el temario terminado ofrece ver el progreso: nunca un callejón', async () => {
     const ultima = catalogo.lecciones[catalogo.lecciones.length - 1];
     const sesiones = catalogo.lecciones.map((l) => ({ ...SESION, leccion: l.id, pctAcierto: 95 }));
-    await abrir({ ultimaLeccion: ultima.id }, sesiones);
+    await practicar({}, ultima.id, sesiones);
     // Ya practicada: el texto puede ser uno nuevo, así que se teclea el que se enseña.
     await teclear(document.getElementById(campo().getAttribute('aria-describedby')!)!.textContent!.replace(/^Texto: /, ''));
-    expect(botones()).toEqual(['Ver tu progreso', 'Repetir']);
+    expect(botones()).toEqual(['Ver tu progreso', 'Repetir', 'Inicio']);
   });
 
   it('por debajo del objetivo lo primero es repetir, sin regañar', async () => {
-    await abrir({ ultimaLeccion: 'propia:mia' });
+    await practicar({}, 'propia:mia');
     await teclear('x'.repeat(TEXTO.length));
     // Con todo fallado se ofrece además practicar las teclas que costaron, detrás.
-    expect(botones()).toEqual(['Repetir', 'Tus lecciones', 'Practicar estas teclas']);
+    expect(botones()).toEqual(['Repetir', 'Tus lecciones', 'Inicio', 'Practicar estas teclas']);
     expect(document.querySelector('#dialogo-resultado .primario')?.textContent?.trim()).toBe('Repetir');
   });
 });
@@ -212,13 +215,13 @@ describe('el diálogo de resultado (dirección visual 1a)', () => {
   });
 
   it('con el tono de celebración lleva la franja de los dedos, que es decorativa', async () => {
-    await abrir({ ultimaLeccion: 'propia:mia', tono: 'juego' });
+    await practicar({ tono: 'juego' }, 'propia:mia');
     await teclear(TEXTO);
     expect(document.querySelector('#dialogo-resultado .franja')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('la tarjeta de precisión solo se pinta de acierto cuando lo es', async () => {
-    await abrir({ ultimaLeccion: 'propia:mia' });
+    await practicar({}, 'propia:mia');
     await teclear(TEXTO);
     expect(document.querySelectorAll('#resultado-desc .cifra')).toHaveLength(2);
     expect(document.querySelector('#resultado-desc .cifra-ok')?.textContent).toContain('100%');
@@ -238,10 +241,7 @@ describe('el diálogo de resultado (dirección visual 1a)', () => {
 describe('el panel no tira lo escrito', () => {
   const abrirFormulario = async (): Promise<void> => {
     await abrir();
-    const selector = document.querySelector<HTMLSelectElement>('header select')!;
-    selector.value = 'gestionar';
-    selector.dispatchEvent(new Event('change', { bubbles: true }));
-    await tick();
+    await elegir('gestionar');
     boton('Nueva lección').click();
     await tick();
   };
@@ -305,8 +305,11 @@ describe('progreso', () => {
   });
 
   it('el estado vacío tiene salida y confirmar deja el foco en lo seguro', async () => {
+    // Sin sesiones no hay botón en la barra; se llega por el enlace de traer la copia.
+    localStorage.setItem('libretype.recuerdos.1', JSON.stringify({ cero: 'hecha' }));
     await abrir({}, []);
-    boton('Progreso').click();
+    expect(boton('Progreso')).toBeUndefined();
+    boton('Trae tu copia de seguridad').click();
     await tick();
     expect(boton('Ir a practicar')).toBeDefined();
     boton('Ir a practicar').click();

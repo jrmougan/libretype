@@ -24,6 +24,8 @@
     /** La forma de seguir adelante que tenga este ejercicio. */
     avance: Accion | null;
     onRepetir: () => void;
+    /** La salida de siempre: dejarlo por hoy, o elegir otra cosa. */
+    onInicio?: () => void;
     /** Frase sobre el objetivo de la lección; ya viene redactada desde `objetivos`. */
     nota?: string | null;
     errorGuardado?: boolean;
@@ -38,7 +40,7 @@
   }
 
   let {
-    stats, record, celebra, franja = false, voz, avance, onRepetir,
+    stats, record, celebra, franja = false, voz, avance, onRepetir, onInicio,
     nota = null, errorGuardado = false, repaso = null, costaron = '', refuerzoTeclas = null, logro = '',
   }: Props = $props();
 
@@ -111,6 +113,7 @@
           <button class="primario" onclick={avance.onclick}>{avance.texto}</button>
           <button onclick={onRepetir}>{voz.repetir}</button>
         {/if}
+        {#if onInicio}<button onclick={onInicio}>Inicio</button>{/if}
       </div>
     </div>
     {#if costaron || repaso}

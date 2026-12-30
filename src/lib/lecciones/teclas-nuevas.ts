@@ -2,7 +2,7 @@
  * Las teclas que estrena una lección, para dibujarlas como teclas.
  *
  * No son lo mismo que sus caracteres nuevos: «áéíóú» son cinco caracteres y una sola
- * tecla por aprender, la del acento, y las treinta y tres mayúsculas son la tecla Mayús.
+ * tecla por aprender, la del acento, y todas las mayúsculas son la tecla Mayús.
  */
 import { buildIndex, type Finger, type Layout } from '../keyboard/layouts';
 import type { Lesson } from './tipos';

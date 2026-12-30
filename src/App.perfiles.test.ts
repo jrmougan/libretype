@@ -8,6 +8,7 @@ import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { crearLeccion } from './lib/lecciones/personalizadas';
 import { guardar, POR_DEFECTO, type Preferencias } from './lib/preferencias';
+import { abrirPanel, boton, elegir, elegirPropia, estado, irAInicio, queToca, seguir, tituloPractica } from './pruebas/navegar';
 
 const politica = vi.hoisted(() => ({ actual: { actualizaciones: true, perfilPorDefecto: null as string | null } }));
 vi.mock('./lib/politica', () => ({ leerPolitica: async () => politica.actual }));
@@ -34,15 +35,11 @@ function preparar(o: {
 
 async function abrir(): Promise<void> {
   app = mount(App, { target: document.body });
-  await vi.waitFor(() => expect(document.querySelector('.escena > .note')).toBeNull());
+  await vi.waitFor(() => expect(document.querySelector('.escena .note[role="status"]')).toBeNull());
   await tick();
 }
 
-const boton = (texto: string, raiz: ParentNode = document): HTMLButtonElement =>
-  [...raiz.querySelectorAll('button')].find((b) => b.textContent?.replace(/\s+/g, ' ').trim() === texto)!;
-const titulo = (): string | null | undefined => document.querySelector('.drill h2')?.textContent;
 const prefs = (): Preferencias => JSON.parse(localStorage.getItem('libretype.preferencias')!);
-const opcion = (id: string) => document.querySelector<HTMLOptionElement>(`.barra option[value="${id}"]`)!;
 const campo = (): HTMLTextAreaElement => document.querySelector('textarea.capture')!;
 const textoMostrado = (): string =>
   document.getElementById(campo().getAttribute('aria-describedby')!)!.textContent!.replace(/^Texto: /, '');
@@ -55,9 +52,7 @@ async function teclear(texto: string): Promise<void> {
 }
 
 async function abrirProgreso(): Promise<HTMLElement> {
-  boton('Progreso').click();
-  await tick();
-  return document.querySelector<HTMLElement>('#panel-dialogo')!;
+  return abrirPanel('Progreso');
 }
 
 beforeEach(() => {
@@ -83,7 +78,9 @@ describe('al abrir', () => {
     preparar();
     await abrir();
     expect(document.querySelector('.quien')).toBeNull();
-    expect(titulo()).toBe(LECCIONES[0].title);
+    // Con la primera superada toca la segunda: no se reabre lo que ya está hecho.
+    expect(queToca()).toBe(LECCIONES[1].title);
+    expect(document.querySelector('.inicio')?.textContent).not.toContain('Hola');
   });
 
   it('con dos perfiles pregunta, sin pedir edad, y carga el progreso del elegido', async () => {
@@ -98,23 +95,24 @@ describe('al abrir', () => {
     expect(pregunta.textContent).not.toMatch(/edad|años/i);
     // Mientras no se sabe quién es, no hay lección ni progreso que enseñar.
     expect(document.querySelector('textarea.capture')).toBeNull();
-    expect(document.querySelector('.barra select')).toBeNull();
-    expect(boton('Progreso').disabled).toBe(true);
+    expect(document.querySelector('.inicio')).toBeNull();
+    expect(boton('Progreso')).toBeUndefined();
 
     boton('Ana', pregunta).click();
     await vi.waitFor(() => expect(document.querySelector('.quien')).toBeNull());
     // Ana tiene superadas tres: la cuarta está abierta, y para el principal no lo estaría.
-    expect(opcion(LECCIONES[3].id).disabled).toBe(false);
-    expect(titulo()).toBe(LECCIONES[3].title);
+    expect(estado(LECCIONES[3].id)).toBe('Te toca');
+    expect(queToca()).toBe(LECCIONES[3].title);
     expect(prefs().perfil).toBe(2);
-    expect(boton('Progreso').disabled).toBe(false);
+    expect(boton('Progreso')).toBeDefined();
   });
 
   it('lo que se practica se guarda en el perfil elegido, no en el de al lado', async () => {
     preparar({ perfiles: [PRINCIPAL, ANA], ana: [sesion(LECCIONES[0].id)] });
     await abrir();
     boton('Ana').click();
-    await vi.waitFor(() => expect(document.querySelector('textarea.capture')).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
+    await seguir();
     await teclear(textoMostrado());
     await vi.waitFor(() => expect(JSON.parse(localStorage.getItem('libretype.perfil.2.sesiones')!)).toHaveLength(2));
     expect(JSON.parse(localStorage.getItem('libretype.sesiones')!)).toHaveLength(1);
@@ -130,7 +128,7 @@ describe('al abrir', () => {
     });
     await abrir();
     boton('Ana').click();
-    await vi.waitFor(() => expect(titulo()).toBe(LECCIONES[1].title));
+    await vi.waitFor(() => expect(queToca()).toBe(LECCIONES[1].title));
   });
 
   it('se puede añadir a alguien desde «¿Quién practica?» y empieza por la colocación de manos', async () => {
@@ -158,13 +156,53 @@ describe('al abrir', () => {
   });
 });
 
+describe('lo que se recuerda de cada persona', () => {
+  it('saluda por el alias en Inicio y no en la barra, y deja cambiar de persona', async () => {
+    preparar({ perfiles: [PRINCIPAL, ANA], ana: [sesion(LECCIONES[0].id)] });
+    await abrir();
+    boton('Ana').click();
+    await vi.waitFor(() => expect(document.querySelector('.inicio')?.textContent).toContain('Hola, Ana'));
+    expect(document.querySelector('.barra')?.textContent).not.toContain('Ana');
+    boton('Cambiar de persona').click();
+    await tick();
+    expect(document.querySelector('.quien')).not.toBeNull();
+  });
+
+  it('el texto propio de uno no lo ve el otro, y se va al borrar el perfil', async () => {
+    preparar({ perfiles: [PRINCIPAL, ANA], ana: [sesion(LECCIONES[0].id)] });
+    await abrir();
+    boton('Ana').click();
+    await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
+    await elegir('propio');
+    const editor = () => document.querySelector<HTMLTextAreaElement>('#texto-propio-input')!;
+    editor().value = 'carta secreta';
+    editor().dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+
+    await irAInicio();
+    boton('Cambiar de persona').click();
+    await tick();
+    boton('Principal').click();
+    await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
+    await elegir('propio');
+    expect(editor().value).toBe('');
+
+    expect(localStorage.getItem('libretype.recuerdos.2')).toContain('carta secreta');
+    const panel = await abrirProgreso();
+    boton('Borrar el perfil de Ana', panel).click();
+    await tick();
+    boton('Sí, borrar el perfil de Ana', panel).click();
+    await vi.waitFor(() => expect(localStorage.getItem('libretype.recuerdos.2')).toBeNull());
+  });
+});
+
 describe('con la política del equipo', () => {
   it('con un perfil por defecto entra directo con él, sin preguntar', async () => {
     politica.actual = { actualizaciones: true, perfilPorDefecto: 'ana' };
     preparar({ perfiles: [PRINCIPAL, ANA], ana: [sesion(LECCIONES[0].id), sesion(LECCIONES[1].id, 2)] });
     await abrir();
     expect(document.querySelector('.quien')).toBeNull();
-    expect(titulo()).toBe(LECCIONES[2].title);
+    expect(queToca()).toBe(LECCIONES[2].title);
     expect(prefs().perfil).toBe(2);
   });
 
@@ -197,7 +235,7 @@ describe('desde el panel de progreso', () => {
     expect(panel.querySelector('.panel-cab h2')?.textContent).toBe('Tu progreso · Principal');
   });
 
-  it('cambiar de perfil trae su progreso y sus lecciones, y deja la práctica lista', async () => {
+  it('cambiar de perfil trae su progreso y sus lecciones, y deja en lo que le toca', async () => {
     const propia = crearLeccion({ titulo: 'La de Ana', descripcion: '', texto: 'una frase de ana' }, '2026-11-01T10:00:00.000Z', 'propia:ana');
     preparar({
       perfiles: [PRINCIPAL, ANA],
@@ -207,30 +245,38 @@ describe('desde el panel de progreso', () => {
     localStorage.setItem('libretype.perfil.2.lecciones', JSON.stringify([propia]));
     politica.actual = { actualizaciones: true, perfilPorDefecto: 'Principal' };
     await abrir();
-    expect(opcion('propia:ana')).toBeNull();
+    await elegir('gestionar');
+    expect(document.querySelector('[aria-label="Practicar La de Ana"]')).toBeNull();
+    boton('Cerrar').click();
+    await tick();
 
     const panel = await abrirProgreso();
     boton('Practicar como Ana', panel).click();
-    await vi.waitFor(() => expect(titulo()).toBe(LECCIONES[2].title));
+    await vi.waitFor(() => expect(queToca()).toBe(LECCIONES[2].title));
     expect(document.querySelector('#panel-dialogo')).toBeNull();
-    expect(opcion('propia:ana')).not.toBeNull();
     expect(prefs().perfil).toBe(2);
-    await vi.waitFor(() => expect(document.activeElement).toBe(campo()));
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Seguir con la lección 3'));
 
     const otraVez = await abrirProgreso();
     expect(otraVez.querySelector('.panel-cab h2')?.textContent).toBe('Tu progreso · Ana');
     expect(otraVez.querySelector('[data-perfil="2"]')?.textContent).toContain('practicando ahora');
+    boton('Cerrar').click();
+    await tick();
+    await elegirPropia('La de Ana');
+    expect(tituloPractica()).toBe('La de Ana');
   });
 
   it('un intento a medias no se le apunta al perfil al que se cambia', async () => {
     preparar({ perfiles: [PRINCIPAL, ANA], ana: [sesion(LECCIONES[0].id)], prefs: { perfil: 1 } });
     politica.actual = { actualizaciones: true, perfilPorDefecto: 'Principal' };
     await abrir();
+    await seguir();
     await teclear(textoMostrado().slice(0, 5));
     const panel = await abrirProgreso();
     boton('Practicar como Ana', panel).click();
     await vi.waitFor(() => expect(prefs().perfil).toBe(2));
-    await tick();
+    await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
+    await seguir();
     expect(campo().value).toBe('');
     expect(localStorage.getItem('libretype.perfil.2.teclas')).toBeNull();
     expect(JSON.parse(localStorage.getItem('libretype.perfil.2.sesiones')!)).toHaveLength(1);
@@ -243,7 +289,7 @@ describe('desde el panel de progreso', () => {
     });
     politica.actual = { actualizaciones: true, perfilPorDefecto: 'Ana' };
     await abrir();
-    expect(titulo()).toBe(LECCIONES[2].title);
+    expect(queToca()).toBe(LECCIONES[2].title);
 
     const panel = await abrirProgreso();
     boton('Borrar el perfil de Ana', panel).click();
@@ -253,7 +299,7 @@ describe('desde el panel de progreso', () => {
     await vi.waitFor(() => expect(localStorage.getItem('libretype.perfil.2.sesiones')).toBeNull());
     await vi.waitFor(() => expect(prefs().perfil).toBe(1));
     // El principal solo tiene superada la primera: está en la segunda.
-    await vi.waitFor(() => expect(titulo()).toBe(LECCIONES[1].title));
+    await vi.waitFor(() => expect(queToca()).toBe(LECCIONES[1].title));
     expect(JSON.parse(localStorage.getItem('libretype.sesiones')!)).toHaveLength(1);
   });
 

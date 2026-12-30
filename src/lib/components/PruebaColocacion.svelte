@@ -47,7 +47,7 @@
   <section class="prueba" aria-labelledby="prueba-fin" role="status">
     <h2 id="prueba-fin">Prueba terminada</h2>
     {#if completo}
-      <p>Has abierto todo el temario. Puedes ir a la lección que quieras desde el selector.</p>
+      <p>Has abierto todo el temario. Puedes ir a la lección que quieras desde Inicio.</p>
     {:else if abiertas === 0}
       <p>
         Lo mejor es empezar por «{seguirEn}»: así no te saltas nada de lo que

@@ -161,8 +161,6 @@
   /* Ancho entre alto del teclado dibujado, un poco por encima del real (3,07) para no
    * quedarse corto: convierte su suelo de alto en el ancho que necesita. */
   --teclado-proporcion: 3.1;
-  /* Desde donde empieza a ceder el selector de lección en la barra. */
-  --selector-base: calc(13.75rem * var(--ui-scale));
   --borde-grueso: 2px;
 
   /* Objetivo mínimo de pulsación. 44px es el mínimo de WCAG 2.2 (2.5.8);

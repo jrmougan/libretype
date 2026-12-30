@@ -151,8 +151,8 @@ describe("Accesibilidad visual (WCAG 2.2)", () => {
 
   describe("Issue #11: Accesibilidad de paneles y modales", () => {
     it("BarraSuperior: los botones de Progreso y Ajustes apuntan a aria-controls='panel-dialogo'", () => {
-      expect(barraSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*Progreso\s*<\/button>/);
-      expect(barraSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*Ajustes\s*<\/button>/);
+      expect(barraSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*<Icono nombre="progreso" \/>Progreso\s*<\/button>/);
+      expect(barraSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*<Icono nombre="ajustes" \/>Ajustes\s*<\/button>/);
     });
 
     it("PanelSuperpuesto: el panel tiene id='panel-dialogo'", () => {
@@ -211,8 +211,8 @@ describe("lo que escribe el alumno no ensancha el panel «Tus lecciones»", () =
 describe("un título sin espacios no ensancha la lección", () => {
   // La validación admite un nombre de fichero como título. Sin esto, `.drill` crecía
   // hasta sacar el teclado por la derecha: medido, jsdom no maqueta, ver AGENTS.md.
-  it.each([".cab h2", ".focus"])("%s puede partir cualquier palabra", (selector) => {
-    const estilo = drillSvelte.slice(drillSvelte.indexOf("<style"));
+  it.each([[".titulo", barraSvelte], [".focus", drillSvelte]])("%s puede partir cualquier palabra", (selector, fuente) => {
+    const estilo = fuente.slice(fuente.indexOf("<style"));
     const regla = estilo.match(new RegExp(`(?:^|\\n)\\s*${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`))?.[1];
     expect(regla).toContain("overflow-wrap: anywhere");
   });

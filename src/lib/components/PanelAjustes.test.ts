@@ -98,7 +98,7 @@ describe('lenguaje llano', () => {
 
   it('el descanso se dice donde sale ahora, no en una esquina', () => {
     montar();
-    expect(document.querySelector('#pausa-l')?.closest('.field')?.textContent).toContain('al terminar un ejercicio o en la pausa');
+    expect(document.querySelector('#pausa-l')?.closest('.field')?.textContent).toContain('al terminar una práctica o en la pausa');
     expect(document.body.textContent).not.toContain('esquina');
   });
 

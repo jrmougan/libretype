@@ -143,7 +143,7 @@
       </div>
       {#if vista.secundario}<p class="secundario {vista.secundario.tipo}">{vista.secundario.texto}</p>{/if}
       {#if errorGuardado}
-        <p class="note error-guardado">No se ha podido guardar el resultado. Este intento solo contará hasta que cierres la aplicación.</p>
+        <p class="note error-guardado">No se ha podido guardar el resultado. Esta práctica solo contará hasta que cierres la aplicación.</p>
       {/if}
       {#if descanso}<RecordatorioPausa />{/if}
     </div>

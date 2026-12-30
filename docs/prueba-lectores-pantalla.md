@@ -79,7 +79,7 @@ palabras («botón», «button», «pulsador»).
 | 3.3 | `Intro` en una lección cerrada | No se abre nada. Se anuncia por la región viva que se abre más adelante y cuál toca ahora. |
 | 3.4 | Navega por encabezados | «LibreType» de nivel 1; lo que toca, «Tu camino» y «Más formas de practicar» de nivel 2; las etapas de nivel 3. |
 | 3.5 | En la práctica, `Mayús+Tab` desde el campo hasta la barra | Botón «Pausar» (con su atajo, Escape) y botón «Inicio». El encabezado de nivel 1 es la lección: «5 · Tildes». Velocidad y precisión dicen «todavía no» hasta llevar 20 caracteres. |
-| 3.6 | «Inicio» con más de 20 caracteres escritos | Grupo «¿Lo dejamos aquí?», «Este intento no se guardará.», con el foco en «Seguir practicando». |
+| 3.6 | «Inicio» con más de 20 caracteres escritos | Grupo «¿Lo dejamos aquí?», «Esta práctica no se guardará.», con el foco en «Seguir practicando». |
 | 3.7 | En «Repasar lo aprendido», el desplegable «Con lo aprendido hasta:» y flecha abajo | Se anuncia la opción y la pista «Pulsa Intro para usarlo · Esc para volver». El texto **no cambia** hasta pulsar `Intro`. |
 
 ## 4. Práctica
@@ -91,7 +91,7 @@ palabras («botón», «button», «pulsador»).
 | 4.3 | `Esc` en el campo | Se pausa: se anuncia «Ejercicio pausado» y el foco pasa al botón «Seguir». `Intro` o `Esc` siguen y devuelve el foco al campo. |
 | 4.4 | Lección «Tildes» con `´` + `a` | `Esc` a mitad del acento **no** pausa: cancela el acento, como en cualquier campo del sistema. |
 | 4.5 | Termina la lección | Se abre un diálogo con nombre (el titular: «Lección superada», «Has escrito 98 letras a la primera»…) y descripción (el detalle, las teclas aprendidas, la precisión y las palabras por minuto). Se anuncia **una sola vez**, no dos. El foco empieza en el titular y al momento pasa al botón principal: anotar si eso corta la lectura. |
-| 4.6 | Recorre el diálogo | Botones «Siguiente: …» con el nombre de la lección, «Repetir» e «Inicio» (o «Nuevo texto», «Otra tanda»…). Si hubo fallos, se lee «Las teclas que más costaron esta vez: …» y un botón con sus nombres («Practicar la E y la J»). Si hay teclas recién dominadas, «… ya te salen con soltura…». `Esc` vuelve a la misma lección. |
+| 4.6 | Recorre el diálogo | Botones «Siguiente: …» con el nombre de la lección, «Repetir» e «Inicio» (o «Nuevo texto», «Otra práctica»…). Si hubo fallos, se lee «Las teclas que más costaron esta vez: …» y un botón con sus nombres («Practicar la E y la J»). Si hay teclas recién dominadas, «… ya te salen con soltura…». `Esc` vuelve a la misma lección. |
 | 4.7 | Espera el recordatorio de pausa (ponlo a 15 min en Ajustes) | No se anuncia nada mientras se practica. Sale en el siguiente resultado, o al pausar, como parte de la descripción de la tarjeta, y no se lleva el foco. |
 
 ## 5. Ajustes
@@ -112,7 +112,7 @@ palabras («botón», «button», «pulsador»).
 
 | # | Acción | Qué debe anunciarse |
 |---|---|---|
-| 6.1 | Abre «Progreso» con alguna sesión hecha | Diálogo «Progreso» con el título del tono («Tu progreso»; con varios perfiles, seguido del nombre). Un solo encabezado de nivel 2, no dos. |
+| 6.1 | Abre «Progreso» con alguna práctica hecha | Diálogo «Progreso» con el título del tono («Tu progreso»; con varios perfiles, seguido del nombre). Un solo encabezado de nivel 2, no dos. |
 | 6.2 | Lee desde el principio | La frase de resumen; el mapa del teclado, como imagen con cuántas teclas hay en cada grupo; la lista de los tres grupos con el nombre de sus teclas, y las cifras «Teclas con soltura: X de N», «Esta semana» y «Tiempo practicando». Después, el botón «Practicar las que cuestan» o «Seguir practicando». **No aparece ninguna racha.** |
 | 6.3 | La gráfica | Se anuncia como imagen con el nombre «Palabras por minuto, media de cada día» y su descripción (días, primero, último y máximo). No se leen las barras una a una ni números sueltos del SVG. |
 | 6.4 | Abre «Ver el detalle» y recorre las tablas | Se anuncia contraído y expandido. Regiones con nombre («Marca por lección» y la de los días) que se pueden enfocar y desplazar con el teclado; cabeceras de columna y de fila que el lector repite al moverse por las celdas. La nota del umbral se lee entera, con su «Sin velocidad mínima». |

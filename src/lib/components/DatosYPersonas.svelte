@@ -1,10 +1,10 @@
 <script lang="ts" module>
   import type { ResumenCopia } from '../storage/almacen';
 
-  /** «Copia de Carmen: 42 sesiones, la última del 12 de diciembre.» El año, solo si no es este. */
+  /** «Copia de Carmen: 42 prácticas, la última del 12 de diciembre.» El año, solo si no es este. */
   export function frasePara(r: ResumenCopia, hoy = new Date()): string {
     const quien = r.alias ? `Copia de ${r.alias}` : 'Copia sin nombre';
-    const partes = [r.sesiones === 0 ? 'sin ninguna sesión' : `${r.sesiones} ${r.sesiones === 1 ? 'sesión' : 'sesiones'}`];
+    const partes = [r.sesiones === 0 ? 'sin ninguna práctica' : `${r.sesiones} ${r.sesiones === 1 ? 'práctica' : 'prácticas'}`];
     if (r.ultimaSesion) {
       const d = new Date(r.ultimaSesion);
       const fecha = d.toLocaleDateString('es-ES', {
@@ -136,8 +136,8 @@
     const fuera = r?.leccionesSinSitio ?? 0;
     const base = modo === 'sustituir' ? 'Copia de seguridad importada con éxito.'
       : 'Copia combinada con lo que tenías.' + (nuevas === undefined ? ''
-        : nuevas === 0 ? ' No traía ninguna sesión que no estuviera ya.'
-        : nuevas === 1 ? ' Se ha añadido una sesión.' : ` Se han añadido ${nuevas} sesiones.`);
+        : nuevas === 0 ? ' No traía ninguna práctica que no estuviera ya.'
+        : nuevas === 1 ? ' Se ha añadido una práctica.' : ` Se han añadido ${nuevas} prácticas.`);
     return fuera === 0 ? base
       : `${base} ${fuera === 1 ? 'Una lección no ha cabido' : `${fuera} lecciones no han cabido`}, porque el límite son ${LIMITES.lecciones}. Si borras alguna y la importas otra vez, entrarán.`;
   }
@@ -287,7 +287,7 @@
       </div>
     {:else}
       <div class="botones entre">
-        <p class="nota">Borra las sesiones y las teclas aprendidas{perfiles.length > 1 && alias ? ` de ${alias}` : ''}.</p>
+        <p class="nota">Borra las prácticas y las teclas aprendidas{perfiles.length > 1 && alias ? ` de ${alias}` : ''}.</p>
         <button type="button" class="pedir" disabled={ocupado} onclick={pedirBorrado}>Borrar progreso</button>
       </div>
     {/if}

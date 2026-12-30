@@ -115,8 +115,8 @@ describe('fuera del temario', () => {
 
   it.each([
     ['continua', 'Repaso terminado', 'Nuevo texto'],
-    ['fluidez', 'Tanda terminada', 'Otra tanda'],
-    ['refuerzo', 'Refuerzo terminado', 'Volver a la lección'],
+    ['fluidez', 'Práctica terminada', 'Otra práctica'],
+    ['refuerzo', 'Teclas repasadas', 'Volver a la lección'],
     ['propio', 'Texto terminado', 'Cambiar texto'],
     ['propia', 'Lección terminada.', 'Tus lecciones'],
   ] as const)('%s: su mensaje, sin objetivos ni desbloqueos', (modo, titulo, principal) => {

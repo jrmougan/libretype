@@ -99,7 +99,7 @@ describe('comparación con uno mismo', () => {
       ss.push(sesion('2026-09-01', { leccion: l.id, pctAcierto: 95 }));
     });
     expect(comparacionPropia(ss, '2026-09-02'))
-      .toContain('Las primeras lecciones te costaron de media 5 intentos; las dos últimas, 2.');
+      .toContain('Las primeras lecciones te costaron de media 5 prácticas; las dos últimas, 2.');
   });
 
   it('ninguna frase reprende ni compara con nadie más', () => {

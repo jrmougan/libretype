@@ -128,8 +128,8 @@ export function comparacionPropia(
     const ahora = Math.round(media(costes.slice(-2)));
     if (ahora < antes) {
       frases.push(
-        `Las primeras lecciones te costaron de media ${antes} intentos; las dos últimas, ` +
-        `${ahora === 1 ? 'uno' : ahora}.`,
+        `Las primeras lecciones te costaron de media ${antes} prácticas; las dos últimas, ` +
+        `${ahora === 1 ? 'una' : ahora}.`,
       );
     }
   }

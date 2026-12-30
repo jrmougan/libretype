@@ -388,7 +388,7 @@
        incluida la barra. -->
   {#if pausado}
     <div class="pausa-cartel">
-      {#if tarjetaPausa}{@render tarjetaPausa()}{:else}<p>Ejercicio pausado</p>{/if}
+      {#if tarjetaPausa}{@render tarjetaPausa()}{:else}<p>Práctica en pausa</p>{/if}
     </div>
   {/if}
 

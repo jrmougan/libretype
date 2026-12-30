@@ -441,7 +441,7 @@ describe("Progreso.svelte - sesiones recuperadas del respaldo", () => {
     });
     flushSync();
     expect(document.querySelector(".recuperadas")?.textContent?.replace(/\s+/g, " "))
-      .toContain("Se han recuperado 3 sesiones que se guardaron de forma provisional");
+      .toContain("Se han recuperado 3 prácticas que se guardaron de forma provisional");
   });
 
   it("sin nada recuperado no dice nada", () => {
@@ -478,7 +478,7 @@ describe("Progreso.svelte - dirección visual 1a", () => {
     expect(filaDe(LESSONS[1].title).querySelector(".insignia")?.textContent).toBe("›");
     expect(filaDe(LESSONS[1].title).querySelector("small")?.textContent).toBe(FILA_DISPONIBLE);
     expect(filaDe(LESSONS[2].title).querySelector(".insignia")?.textContent).toBe("");
-    expect(filaDe(LESSONS[2].title).querySelector("small")?.textContent).toContain("Bloqueada");
+    expect(filaDe(LESSONS[2].title).querySelector("small")?.textContent).toContain("Se abre al superar la anterior");
   });
 
   it("marca la lección en curso con texto además del fondo", () => {

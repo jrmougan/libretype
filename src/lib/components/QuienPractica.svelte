@@ -8,6 +8,7 @@
    * cual: en un equipo compartido cualquiera puede abrir cualquiera.
    */
   import { onMount, tick } from 'svelte';
+  import type { Finger } from '../keyboard/layouts';
   import { MAX_ALIAS, type Perfil } from '../storage/almacen';
 
   interface Props {
@@ -18,6 +19,14 @@
   }
 
   let { perfiles, onElegir, onCrear }: Props = $props();
+
+  /**
+   * Una tecla de color para reconocerse de un vistazo, también quien aún no lee. Sale del
+   * id, que no cambia al renombrar, y no se guarda nada nuevo. El color no dice nada solo.
+   */
+  const COLORES: Finger[] = ['l-ring', 'r-middle', 'l-index', 'r-pinky', 'l-middle', 'r-index', 'l-pinky', 'r-ring'];
+  const colorDe = (id: number): string => `var(--finger-${COLORES[Math.abs(id) % COLORES.length]})`;
+  const inicial = (alias: string): string => ([...alias.trim()][0] ?? '').toLocaleUpperCase('es');
 
   let lista = $state<HTMLUListElement | null>(null);
   let creando = $state(false);
@@ -52,7 +61,12 @@
 
   <ul class="perfiles" bind:this={lista}>
     {#each perfiles as p (p.id)}
-      <li><button type="button" class="perfil" onclick={() => onElegir(p.id)}>{p.alias}</button></li>
+      <!-- La inicial va por CSS y escondida: leída, el nombre sería «A Ana». -->
+      <li>
+        <button type="button" class="perfil" onclick={() => onElegir(p.id)}><span
+          class="tecla" aria-hidden="true" data-inicial={inicial(p.alias)} style:--color={colorDe(p.id)}
+        ></span><span class="alias">{p.alias}</span></button>
+      </li>
     {/each}
   </ul>
 
@@ -107,7 +121,7 @@
     gap: var(--space-2);
   }
   :global(.app.compacta) .perfil { min-height: calc(var(--target-min) * 1.25); padding: var(--space-2) var(--space-3); }
-  :global(.app.compacta) .nota { padding-top: var(--space-2); }
+  :global(.app.compacta) .nota { padding-top: var(--space-1); line-height: 1.35; }
 
   .perfiles {
     list-style: none;
@@ -130,10 +144,38 @@
     border-width: var(--borde-grueso);
     border-radius: var(--radius-card);
     box-shadow: 0 2px 0 var(--border-strong);
-    overflow-wrap: anywhere;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
   }
+  .alias { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+  .tecla {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: calc(2.75rem * var(--ui-scale));
+    height: calc(2.75rem * var(--ui-scale));
+    background: var(--color);
+    color: var(--on-finger);
+    border-radius: var(--radius);
+    box-shadow: 0 3px 0 var(--scrim), 0 3px 0 var(--color);
+    font-family: var(--font-key);
+    font-size: var(--text-cifra);
+    line-height: 1;
+  }
+  .tecla::before { content: attr(data-inicial); }
+  :global(.app.compacta) .tecla { width: calc(1.75rem * var(--ui-scale)); height: calc(1.75rem * var(--ui-scale)); font-size: var(--text-base); }
+  @media (forced-colors: active) { .tecla { border: 2px solid CanvasText; box-shadow: none; } }
   .perfil:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
   .otro { justify-self: start; }
+
+  /* En una ventana baja, seis nombres tienen que caber sin desplazarse. */
+  @media (max-height: 700px) {
+    .quien { padding: var(--space-4); gap: var(--space-2); }
+    h2 { font-size: var(--text-xl); }
+    .perfil { min-height: calc(var(--target-min) * 1.25); padding-block: var(--space-2); }
+  }
+  :global(.app.compacta) .intro { font-size: var(--text-base); line-height: 1.3; }
 
   .nuevo { display: grid; gap: var(--space-2); }
   .nuevo label { font-weight: 700; }

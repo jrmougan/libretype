@@ -184,8 +184,9 @@ que cede es el título, que parte en dos líneas y se recorta. Medido con Chromi
 desplazarse a 1280x800 y 1024x640, también al 200%. Con la barra extra de práctica
 continua o texto propio, a 1024x640 al 200% sobran unos 50px y actúa el paso 4.
 
-Las pantallas de entrada (tono y «¿Quién practica?») también tienen modo compacto: el
-título del tamaño va al lado de sus botones y los nombres en tres columnas. Caben a
+Las pantallas de entrada (tono y «¿Quién practica?») también tienen modo compacto: la
+pregunta del tamaño va al lado de sus botones y los nombres en tres columnas. La primera
+dice qué es LibreType antes de pedir nada. Caben a
 1280x800 al 200%; a 1024x640 al 200%, o con OpenDyslexic, se desplazan.
 
 Los paneles miden en función de `--ui-scale`, como la letra; fijos, al 200% cabían
@@ -320,10 +321,10 @@ los nombres de siempre (`sesion`, `refuerzo`, `fluidez`): cambiarlos rompería e
 Practicar unas teclas se titula igual que el botón que lleva allí («Practicar la E y la
 J»), y la explicación no lo repite.
 
-`glosario.test.ts` recorre el código sin comentarios buscando los términos retirados, y es
-más estricto con Inicio, el camino, «Tus lecciones», el texto propio, la prueba y los
-títulos y explicaciones de cada forma de practicar. Progreso, la pausa y el resultado aún
-dicen «intento», «sesión» o «tanda» en algún sitio: al tocarlos, aplicarlo y añadirlos.
+`glosario.test.ts` recorre el código sin comentarios buscando los términos retirados, y
+mira además el marcado y las cadenas de todos los componentes, las dos voces, el resultado,
+los objetivos, el informe, los avisos de las copias y los títulos y explicaciones de cada
+forma de practicar. Un componente nuevo queda vigilado sin añadirlo a ninguna lista.
 
 ## El resultado
 
@@ -402,29 +403,50 @@ aproximación deliberada.
 ## Lección cero
 
 `src/lib/components/LeccionCero.svelte`, con el contenido en
-`src/lib/leccion-cero.ts` para poder probarlo. Es la pantalla de colocación de
-manos: postura, la fila de reposo, los relieves de la F y la J, y el espacio con
-el pulgar. Los pasos 3 y 4 comprueban de verdad la pulsación leyendo `code`.
+`src/lib/leccion-cero.ts` para poder probarlo. **Una idea y una acción por pantalla**, en
+ocho pasos: sentarse (dos), la fila de reposo, los relieves de la F y la J, el espacio,
+«Si te equivocas», mirar la pantalla y el rato de cada día. El título es la frase corta que,
+con el dibujo, basta por sí sola; el texto completo va debajo.
 
-Tres cosas deliberadas que no hay que "optimizar":
+Cuatro cosas deliberadas que no hay que "optimizar":
 
-- **No mide nada.** Ni velocidad ni puntuación. Aquí se coloca a la persona, no
-  se la evalúa.
+- **No mide nada.** Ni velocidad ni puntuación, tampoco en «Si te equivocas», donde se
+  falla a propósito para ver que el cursor espera. Aquí se coloca a la persona, no se la
+  evalúa.
 - **El texto es largo a propósito.** Al contrario que el tópico del onboarding,
-  las personas mayores sí leen las instrucciones, y son buena parte del público.
+  las personas mayores sí leen las instrucciones, y son buena parte del público. Si no
+  cabe, se reparte en más pasos: no se recorta.
 - **Se llega sola la primera vez**, y solo hasta terminarla o irse a Inicio, que cuenta
   como saltársela. Dejada a medias, se vuelve al mismo paso. Sigue accesible desde el
   camino, porque la investigación dice que hay que poder volver a las instrucciones, no
   solo verlas una vez.
+- **Mientras falte algo por pulsar, el botón de seguir se llama «Saltar esta
+  comprobación»**: uno solo y en el mismo sitio, por si una tecla no responde. Las ocho de
+  la fila de reposo se piden de una en una, pero valen en cualquier orden.
 
-Cada paso interactivo tiene salida (*Saltar esta comprobación*) por si una tecla
-no responde: nunca se puede quedar nadie encallado.
+Teclado y foco:
+
+- `esRespuesta()` deja pasar sin mensaje los modificadores, Tab, Esc y todo lo que lleve
+  Ctrl, Alt o Meta. Mayús+Tab contestaba «Esa no es» y Ctrl y + no agrandaba la letra.
+- Al cambiar de paso el foco va al campo o, si no hay, al título, sin desplazar y con el
+  texto arriba. Con la comprobación hecha, Intro sigue.
+
+Los dibujos son SVG propios, de línea y con tokens, y **decorativos**: lo que enseñan está
+escrito al lado. `Postura.svelte` no tiene rasgos ni edad a propósito. `Manos.svelte` pone
+las puntas a la distancia de dos teclas, y la lección cero las coloca sobre la fila de
+reposo leyendo las medidas del teclado ya pintado, no copiándolas. Es también la tarjeta de
+manos de la pista. En `forced-colors` lo señalado va en Highlight.
+
+Cabe entero, también con la comprobación hecha, a 1280x800 (100% y 200%) y a 1024x640 al
+100%. A 1024x640 al 200% se desplaza el texto, no el teclado: la caja se puede enfocar, y
+«Sigue más abajo» está a la vista mientras quede algo. Con el foco en el campo la mueven
+las flechas y las páginas. Al alargar una frase hay que volver a medir.
 
 El suelo del teclado también vale aquí, y aquí lo que limita es el ancho: la
 columna pide `min(34vh, 230px)` pasado a ancho con `--teclado-proporcion`, y por
 debajo de 1120px se apila antes que dejar al texto en una columna de cuatro
-palabras. Quien vuelve a repasar esta pantalla regresa a su lección, no a la
-primera, y sin perder `ultimaLeccion`.
+palabras. Su alto es fijo: si dependiera del texto, saltaría al acertar. Quien vuelve a
+repasar esta pantalla regresa a su lección, no a la primera, y sin perder `ultimaLeccion`.
 
 ## Las lecciones (no reordenar a ojo)
 

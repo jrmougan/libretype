@@ -258,7 +258,7 @@ describe("parsearCopiaSeguridad", () => {
 
   it("valida que sesiones sea un array", () => {
     expect(() => parsearCopiaSeguridad(JSON.stringify({ sesiones: "no-array" }))).toThrow(
-      "Esta copia de seguridad no trae la lista de sesiones",
+      "Esta copia de seguridad no trae la lista de prácticas",
     );
   });
 
@@ -267,7 +267,7 @@ describe("parsearCopiaSeguridad", () => {
       sesiones: [{ leccion: "reposo" }], // faltan ppm, escritos, etc.
     });
     expect(() => parsearCopiaSeguridad(invalido)).toThrow(
-      "Alguna sesión de esta copia de seguridad está dañada",
+      "Alguna práctica de esta copia de seguridad está dañada",
     );
   });
 
@@ -524,7 +524,7 @@ describe("resumirCopia", () => {
 
   it.each([
     ["JSON roto", "{ roto", /no es una copia de seguridad/],
-    ["una lista vacía", "[]", /no trae la lista de sesiones/],
+    ["una lista vacía", "[]", /no trae la lista de prácticas/],
     ["un fichero vacío", "", /está vacío/],
     ["un fichero con solo espacios", " \n", /está vacío/],
     ["una versión más nueva", copia({ version: 2 }), /versión más nueva/],

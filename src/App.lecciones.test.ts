@@ -432,7 +432,7 @@ describe('perder un intento', () => {
     await tick();
     window.dispatchEvent(new Event('blur'));
     await tick();
-    expect(pausa()?.textContent).toContain('Este intento no se guardará.');
+    expect(pausa()?.textContent).toContain('Esta práctica no se guardará.');
   });
 
   it('Esc en la tarjeta sigue, pero mantenido no: pausaría y seguiría sin parar', async () => {

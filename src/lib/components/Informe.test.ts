@@ -46,7 +46,7 @@ describe('Informe.svelte', () => {
     boton('Informe de Ana para imprimir').click();
     await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('Informe de práctica de Ana'));
     const hoja = document.querySelector('.informe')!;
-    expect(hoja.textContent).toContain('2 días de práctica');
+    expect(hoja.textContent).toContain('2 días practicados');
     expect(hoja.textContent).toMatch(/1 de \d+ lecciones superadas/);
     // El umbral va en su frase, nunca como cifra suelta.
     expect(hoja.textContent).toContain('Sin velocidad mínima');

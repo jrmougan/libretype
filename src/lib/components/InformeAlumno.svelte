@@ -59,8 +59,8 @@
   <h3>Resumen</h3>
   <ul>
     <li>
-      {informe.diasPracticados} {informe.diasPracticados === 1 ? 'día' : 'días'} de práctica,
-      {informe.sesiones} {informe.sesiones === 1 ? 'ejercicio' : 'ejercicios'} y
+      {informe.diasPracticados} {informe.diasPracticados === 1 ? 'día practicado' : 'días practicados'},
+      {informe.sesiones} {informe.sesiones === 1 ? 'práctica' : 'prácticas'} y
       {formatearDuracion(informe.msTotales)} en total.
     </li>
     <li>{informe.superadas} de {informe.totalLecciones} lecciones superadas.</li>

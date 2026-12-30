@@ -128,7 +128,7 @@ describe('Esc para pausar desde el campo', () => {
     campo().dispatchEvent(esc());
     await tick();
     await tick();
-    expect(document.querySelector('.pausa-cartel')?.textContent).toContain('Ejercicio pausado');
+    expect(document.querySelector('.pausa-cartel')?.textContent).toContain('Práctica en pausa');
     expect(campo().disabled).toBe(true);
     const seguirBoton = document.querySelector<HTMLButtonElement>('.pausa-cartel button')!;
     expect(seguirBoton.textContent?.trim()).toBe('Seguir');
@@ -272,7 +272,7 @@ describe('fluidez', () => {
     expect(dialogo()).toContain('Este es tu ritmo de hoy');
     expect(guardadas().at(-1)?.leccion).toBe('fluidez');
 
-    boton('Otra tanda').click();
+    boton('Otra práctica').click();
     await tick();
     await tick();
     expect(document.querySelector('#dialogo-resultado')).toBeNull();
@@ -441,7 +441,7 @@ describe('importar combinando', () => {
     });
     const guardadas = (): unknown[] => JSON.parse(localStorage.getItem('libretype.sesiones')!);
 
-    for (const esperado of ['Se ha añadido una sesión.', 'No traía ninguna sesión que no estuviera ya.']) {
+    for (const esperado of ['Se ha añadido una práctica.', 'No traía ninguna práctica que no estuviera ya.']) {
       const input = document.querySelector<HTMLInputElement>('.copias input[type="file"]')!;
       Object.defineProperty(input, 'files', { configurable: true, value: [new File([copia], 'c.json')] });
       input.dispatchEvent(new Event('change', { bubbles: true }));

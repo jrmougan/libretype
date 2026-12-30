@@ -33,7 +33,7 @@ export function objetivoLeccion(queSePractica: string): string {
 /** Diálogo de resultado cuando el intento se quedó por debajo del umbral. */
 export const OBJETIVO_PENDIENTE =
   `Objetivo: ${PCT_OBJETIVO}% de precisión. ` +
-  'Puedes repetir a tu ritmo para desbloquear la siguiente lección.';
+  'Puedes repetir a tu ritmo: la siguiente lección se abre al superar esta.';
 
 /** Lo mismo en la última lección del curso, donde ya no queda ninguna por desbloquear. */
 export const OBJETIVO_PENDIENTE_ULTIMA =
@@ -43,7 +43,7 @@ export const OBJETIVO_PENDIENTE_ULTIMA =
 /** Nota del panel de progreso, justo encima de la tabla de lecciones. */
 export const OBJETIVO_PANEL =
   `Objetivo: terminar cada lección con al menos un ${PCT_OBJETIVO}% de precisión ` +
-  'para desbloquear la siguiente. Sin velocidad mínima.';
+  'para que se abra la siguiente. Sin velocidad mínima.';
 
 /**
  * Etiqueta corta de la fila disponible. Es el único sitio donde el umbral no

@@ -106,7 +106,7 @@ describe('elegir un fichero', () => {
   it('de una copia válida dice de quién es, cuánto trae y de cuándo, antes de tocar nada', async () => {
     const { onImportar } = montar();
     await elegirValida();
-    expect(document.querySelector('#copia-frase')?.textContent).toMatch(/^Copia de Carmen: 1 sesión, del 1 de septiembre/);
+    expect(document.querySelector('#copia-frase')?.textContent).toMatch(/^Copia de Carmen: 1 práctica, del 1 de septiembre/);
     expect(onImportar).not.toHaveBeenCalled();
     const botones = [...pregunta()!.querySelectorAll('button')];
     expect(botones.map((b) => b.textContent)).toEqual(['Combinar', 'Sustituir lo que hay', 'Cancelar']);
@@ -126,10 +126,10 @@ describe('elegir un fichero', () => {
   it('la frase cuenta bien con una, con ninguna, sin alias y de otro año', () => {
     const hoy = new Date('2026-12-30T12:00:00Z');
     const r = { alias: 'Carmen', sesiones: 42, ultimaSesion: '2026-12-12T10:00:00.000Z', leccionesPropias: 0 };
-    expect(frasePara(r, hoy)).toBe('Copia de Carmen: 42 sesiones, la última del 12 de diciembre.');
+    expect(frasePara(r, hoy)).toBe('Copia de Carmen: 42 prácticas, la última del 12 de diciembre.');
     expect(frasePara({ ...r, ultimaSesion: '2025-12-12T10:00:00.000Z' }, hoy)).toContain('del 12 de diciembre de 2025');
     expect(frasePara({ alias: null, sesiones: 0, ultimaSesion: null, leccionesPropias: 2 }, hoy))
-      .toBe('Copia sin nombre: sin ninguna sesión. Trae también 2 lecciones propias.');
+      .toBe('Copia sin nombre: sin ninguna práctica. Trae también 2 lecciones propias.');
   });
 });
 
@@ -143,7 +143,7 @@ describe('importar', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(boton('Importar copia de seguridad')));
   });
 
-  it.each([[3, 'Se han añadido 3 sesiones.'], [0, 'No traía ninguna sesión que no estuviera ya.']])(
+  it.each([[3, 'Se han añadido 3 prácticas.'], [0, 'No traía ninguna práctica que no estuviera ya.']])(
     'combinar dice cuántas ha añadido: %i', async (sesionesNuevas, frase) => {
       montar({ onImportar: async () => ({ leccionesSinSitio: 0, sesionesNuevas }) });
       await elegirValida();
@@ -159,7 +159,7 @@ describe('importar', () => {
       version: 1, sesiones: [SESION, { ...SESION, terminadaEn: '2026-09-02T12:00:00.000Z' }], teclas: {},
     }));
     boton('Combinar').click();
-    await vi.waitFor(() => expect(estado()).toContain('Se ha añadido una sesión.'));
+    await vi.waitFor(() => expect(estado()).toContain('Se ha añadido una práctica.'));
     expect(await almacen.leerTodas()).toHaveLength(2);
   });
 

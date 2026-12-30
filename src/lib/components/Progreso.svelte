@@ -179,8 +179,8 @@
     {#if recuperadas > 0}
       <p class="nota aviso recuperadas">
         {recuperadas === 1
-          ? 'Se ha recuperado una sesión que se guardó'
-          : `Se han recuperado ${recuperadas} sesiones que se guardaron`}
+          ? 'Se ha recuperado una práctica que se guardó'
+          : `Se han recuperado ${recuperadas} prácticas que se guardaron`}
         de forma provisional mientras la base de datos de este equipo no estaba disponible.
       </p>
     {/if}
@@ -201,7 +201,7 @@
       <summary>Ver el detalle</summary>
       <div class="dentro">
         <dl class="totales">
-          <div><dt>Ejercicios terminados</dt><dd>{global.sesiones}</dd></div>
+          <div><dt>Prácticas terminadas</dt><dd>{global.sesiones}</dd></div>
           <div><dt>Días practicados</dt><dd>{evolucion.diasPracticados}</dd></div>
           <div><dt>Mejor marca</dt><dd>{global.mejorPpm > 0 ? `${global.mejorPpm} ppm` : 'todavía sin marca'}</dd></div>
         </dl>
@@ -221,7 +221,7 @@
           <thead>
             <tr>
               <th scope="col">Lección</th>
-              <th scope="col">Intentos</th>
+              <th scope="col">Prácticas</th>
               <th scope="col">Hasta superar</th>
               <th scope="col">Mejor</th>
               <th scope="col">Última</th>
@@ -236,7 +236,7 @@
               <tr class:actual={leccionActual === l.id}>
                 <!-- La insignia acompaña a la etiqueta escrita: no es lo único que dice
                      el estado. Y la fila en curso lo dice con texto, no solo con el fondo. -->
-                <th scope="row"><span class="fila-tit"><span class="insignia {estado}" aria-hidden="true">{estado === 'superada' ? '✓' : estado === 'abierta' ? '›' : ''}</span><span class="nombre">{l.title}{#if leccionActual === l.id}{' '}<span class="aqui">Estás aquí</span>{/if}</span></span><small class="con-insignia">{estado === 'cerrada' ? 'Bloqueada · supera las anteriores' : estado === 'superada' ? 'Superada' : FILA_DISPONIBLE}</small></th>
+                <th scope="row"><span class="fila-tit"><span class="insignia {estado}" aria-hidden="true">{estado === 'superada' ? '✓' : estado === 'abierta' ? '›' : ''}</span><span class="nombre">{l.title}{#if leccionActual === l.id}{' '}<span class="aqui">Estás aquí</span>{/if}</span></span><small class="con-insignia">{estado === 'cerrada' ? 'Se abre al superar la anterior' : estado === 'superada' ? 'Superada' : FILA_DISPONIBLE}</small></th>
                 <td>{r.intentos}</td>
                 <td>
                   {#if d}
@@ -293,14 +293,14 @@
 
         <p class="nota">
           Aquí salen solo las lecciones que has practicado; el camino entero está en Inicio.
-          Solo cuentan para la marca los intentos con al menos un 90% de precisión,
+          Solo cuentan para la marca las prácticas con al menos un 90% de precisión,
           sin prisa: ir rápido con muchos fallos no es escribir mejor.
         </p>
 
         <p class="nota">
-          «Hasta superar» cuenta los intentos que costó llegar al objetivo la
+          «Hasta superar» cuenta las prácticas que hicieron falta para superar cada lección la
           primera vez: seguir practicando una lección ya superada no suma ahí. Es lo
-          que permite ver cuál está costando más que las demás. Si faltan sesiones
+          que permite ver cuál está costando más que las demás. Si faltan prácticas
           antiguas en el historial, el recuento puede ser menor que el real.
         </p>
         {/if}
@@ -314,8 +314,8 @@
               {/if}
             </div>
             <p class="nota">
-              Cuentan en las sesiones y en el tiempo, y cada una tiene su marca. No
-              desbloquean el temario, ni fijan la mejor marca, ni entran en la media
+              Cuentan en las prácticas y en el tiempo, y cada una tiene su marca. No
+              abren otras lecciones, ni fijan la mejor marca, ni entran en la media
               diaria, ni hacen que el teclado retire letras.
             </p>
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -325,7 +325,7 @@
                 <thead>
                   <tr>
                     <th scope="col">Lección</th>
-                    <th scope="col">Intentos</th>
+                    <th scope="col">Prácticas</th>
                     <th scope="col">Mejor</th>
                     <th scope="col">Última</th>
                     <th scope="col">Cuándo</th>
@@ -363,7 +363,7 @@
                 <thead>
                   <tr>
                     <th scope="col">Fecha</th>
-                    <th scope="col">Sesiones</th>
+                    <th scope="col">Prácticas</th>
                     <th scope="col">Mejor</th>
                     <th scope="col">Media</th>
                     <th scope="col">Tiempo</th>

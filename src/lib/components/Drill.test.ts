@@ -308,7 +308,7 @@ describe('reiniciar y pausar lección (issue #24)', () => {
 
     const cartel = document.querySelector('.pausa-cartel');
     expect(cartel).not.toBeNull();
-    expect(cartel?.textContent).toContain('Ejercicio pausado');
+    expect(cartel?.textContent).toContain('Práctica en pausa');
   });
 });
 

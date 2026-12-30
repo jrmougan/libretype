@@ -345,13 +345,13 @@ export function parsearCopiaSeguridad(json: string): {
   }
 
   if (!Array.isArray(obj.sesiones)) {
-    throw new Error("Esta copia de seguridad no trae la lista de sesiones, así que no se ha importado.");
+    throw new Error("Esta copia de seguridad no trae la lista de prácticas, así que no se ha importado.");
   }
 
   const sesionesValidas: Sesion[] = [];
   for (const s of obj.sesiones) {
     if (!sesionValida(s)) {
-      throw new Error("Alguna sesión de esta copia de seguridad está dañada, así que no se ha importado.");
+      throw new Error("Alguna práctica de esta copia de seguridad está dañada, así que no se ha importado.");
     }
     sesionesValidas.push({
       leccion: s.leccion,

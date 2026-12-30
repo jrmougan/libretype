@@ -363,7 +363,7 @@ describe("Progreso: los modos de práctica no son lecciones retiradas", () => {
       },
     });
     const fila = document.querySelector("tr.retirada")!;
-    expect(fila.textContent).toContain("Refuerzo de teclas");
+    expect(fila.textContent).toContain("Practicar unas teclas");
     expect(fila.textContent).toContain("práctica libre");
     expect(fila.textContent).not.toContain("retirada");
     expect(document.body.textContent).not.toContain("versión anterior");

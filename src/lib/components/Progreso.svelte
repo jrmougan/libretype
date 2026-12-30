@@ -86,8 +86,8 @@
     [ID_PRACTICA_CONTINUA, nombreModo("continua")],
     [ID_FLUIDEZ, nombreModo("fluidez")],
     [ID_TEXTO_PROPIO, nombreModo("propio")],
-    [ID_REFUERZO, "Refuerzo de teclas"],
-    [ID_REFUERZO_SUELTO, "Refuerzo con texto repetido"],
+    [ID_REFUERZO, "Practicar unas teclas"],
+    [ID_REFUERZO_SUELTO, "Practicar una tecla suelta"],
   ]);
 
   /**

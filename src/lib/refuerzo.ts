@@ -1,3 +1,4 @@
+import { enumerar, nombreTecla } from './fallos';
 import { dominioDe, DOMINADA, INTENTOS_MINIMOS, PRECISION_MINIMA, type EstadoTecla } from './keyboard/dominio';
 import { buildIndex, ES_ISO, type KeyStep, type Layout } from './keyboard/layouts';
 import { catalogo as catalogoApp, type Catalogo } from './lecciones/catalogo';
@@ -103,7 +104,7 @@ export interface EjercicioRefuerzo {
  * espacio ya está entre dos palabras cualesquiera.
  */
 interface Objetivo {
-  /** La tecla, tal como se le nombra al alumno. */
+  /** La tecla, tal como se le nombra al alumno, con su artículo: «la E». */
   nombre: string;
   /** El carácter que la representa en `teclasFlojas`. */
   char: string;
@@ -114,7 +115,11 @@ interface Objetivo {
   pasos: ReadonlyMap<string, readonly KeyStep[]>;
 }
 
-function objetivoDe(t: InfoTeclaDificultad, index: ReadonlyMap<string, readonly KeyStep[]>): Objetivo | null {
+function objetivoDe(
+  t: InfoTeclaDificultad,
+  index: ReadonlyMap<string, readonly KeyStep[]>,
+  layout: Layout,
+): Objetivo | null {
   const propios = index.get(t.char);
   if (!propios) return null; // Intro, Mayús…: ningún carácter de una palabra se apunta a ellas.
   const esEspacio = t.char === ' ';
@@ -127,8 +132,7 @@ function objetivoDe(t: InfoTeclaDificultad, index: ReadonlyMap<string, readonly 
     caracteres.add(ch);
     pasos.set(ch, p);
   }
-  const nombre = esEspacio ? 'espacio' : esAcento ? 'acento' : t.char.toUpperCase();
-  return { nombre, char: t.char, caracteres, esEspacio, esAcento, pasos };
+  return { nombre: nombreTecla(t.code, layout), char: t.char, caracteres, esEspacio, esAcento, pasos };
 }
 
 /**
@@ -209,7 +213,7 @@ export function generarEjercicioRefuerzo(
   const curso = catalogo.cursos.find((c) => c.id === cursoId) ?? catalogo.principal;
   const index = buildIndex(layout);
   const practicables = obtenerTeclasOrdenadas(estados, layout)
-    .map((t) => ({ t, objetivo: objetivoDe(t, index) }))
+    .map((t) => ({ t, objetivo: objetivoDe(t, index, layout) }))
     .filter((x): x is { t: InfoTeclaDificultad; objetivo: Objetivo } => x.objetivo !== null);
   if (practicables.length === 0) return null;
 
@@ -255,12 +259,14 @@ export function generarEjercicioRefuerzo(
   const texto = hayQueRepetir
     ? Array.from({ length: 12 }, (_, i) => palabras[i % palabras.length])
     : palabras;
-  const lista = cubiertos.map((o) => o.nombre).join(', ');
 
   return {
     id: ID_REFUERZO,
-    titulo: `Refuerzo de teclas (${lista})`,
-    focus: `Práctica intensiva de las teclas que más te cuestan: ${lista}.`,
+    // Las mismas palabras que el botón del resultado que trae hasta aquí.
+    titulo: `Practicar ${enumerar(cubiertos.map((o) => o.nombre))}`,
+    focus: suelto
+      ? 'Unas pocas repeticiones, para que el dedo aprenda el camino. Sin prisa.'
+      : 'Palabras escogidas para que salgan a menudo. Sin prisa: lo primero es acertar.',
     text: texto.join(' '),
     teclasFlojas: cubiertos.map((o) => o.char),
     suelto,

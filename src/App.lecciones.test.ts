@@ -644,7 +644,7 @@ describe('refuerzo abandonado', () => {
     boton('Progreso').click();
     await vi.waitFor(() => expect(boton('Practicar las que cuestan')).toBeTruthy());
     boton('Practicar las que cuestan').click();
-    await vi.waitFor(() => expect(titulo()).toMatch(/^Refuerzo/));
+    await vi.waitFor(() => expect(titulo()).toMatch(/^Practicar la/));
 
     await elegir('continua');
     expect(titulo()).toBe('Repasar lo aprendido');

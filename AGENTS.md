@@ -294,8 +294,8 @@ Reglas del tono, que no son negociables sin rehacer el razonamiento:
 solo lo pinta y `App` traduce cada botón a lo que hace. Es una función pura porque cada
 pieza por su lado era correcta y juntas decían «0% de precisión» y «Lección superada».
 
-- **Un caso, un mensaje principal y, como mucho, uno secundario**: el logro o las teclas que
-  costaron. Una tecla no sale nunca en los dos (`Intento.balance` la quita), y con un solo
+- **Un caso, un mensaje principal y, como mucho, uno secundario**: el logro, las teclas que
+  costaron o, si no hay nada de eso, la invitación a repasar. Una tecla no sale nunca en los dos (`Intento.balance` la quita), y con un solo
   fallo no se nombra.
 - «Lección superada» es solo de la primera vez. Repetida por debajo del objetivo, ni elogio
   ni reproche: ya la tiene superada. Sin superar, primero algo cierto y bueno.

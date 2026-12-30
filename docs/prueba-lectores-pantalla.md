@@ -90,8 +90,8 @@ palabras («botón», «button», «pulsador»).
 | 4.2 | Teclea una letra | Se anuncia la pista de la siguiente tecla («s · anular izquierdo» o similar) por la región viva, sin interrumpir a lo bruto. |
 | 4.3 | `Esc` en el campo | Se pausa: se anuncia «Ejercicio pausado» y el foco pasa al botón «Seguir». `Intro` o `Esc` siguen y devuelve el foco al campo. |
 | 4.4 | Lección «Tildes» con `´` + `a` | `Esc` a mitad del acento **no** pausa: cancela el acento, como en cualquier campo del sistema. |
-| 4.5 | Termina la lección | Se abre un diálogo con nombre (el titular: «Lección terminada.» o la marca) y descripción (palabras por minuto, precisión y ánimo). Se anuncia **una sola vez**, no dos. |
-| 4.6 | Recorre el diálogo | Botones «Repetir» y «Siguiente lección» (o «Nuevo texto», «Otra tanda», «Ver tu progreso»…). Si hubo fallos, se lee «Las teclas que más costaron esta vez: …» y el botón «Practicar estas teclas». Si hay teclas recién dominadas, «Ya escribes sin mirar…». `Esc` vuelve a la misma lección. |
+| 4.5 | Termina la lección | Se abre un diálogo con nombre (el titular: «Lección superada», «Has escrito 98 letras a la primera»…) y descripción (el detalle, las teclas aprendidas, la precisión y las palabras por minuto). Se anuncia **una sola vez**, no dos. El foco empieza en el titular y al momento pasa al botón principal: anotar si eso corta la lectura. |
+| 4.6 | Recorre el diálogo | Botones «Siguiente: …» con el nombre de la lección, «Repetir» e «Inicio» (o «Nuevo texto», «Otra tanda»…). Si hubo fallos, se lee «Las teclas que más costaron esta vez: …» y un botón con sus nombres («Practicar la E y la J»). Si hay teclas recién dominadas, «… ya te salen con soltura…». `Esc` vuelve a la misma lección. |
 | 4.7 | Espera el recordatorio de pausa (ponlo a 15 min en Ajustes) | No se anuncia nada mientras se practica. Sale en el siguiente resultado, o al pausar, como parte de la descripción de la tarjeta, y no se lleva el foco. |
 
 ## 5. Ajustes

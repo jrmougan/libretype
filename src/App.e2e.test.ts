@@ -3,7 +3,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import App from './App.svelte';
 import { LESSONS } from './lib/lessons';
 import { abrirAlmacen } from './lib/storage/almacen';
-import { abrirPanel, elegir, irAInicio, queToca, seguir, tituloPractica } from './pruebas/navegar';
+import { abrirPanel, elegir, irAInicio, queToca, saltarPresentacion, seguir, tituloPractica } from './pruebas/navegar';
 
 let app: ReturnType<typeof App>;
 
@@ -139,8 +139,10 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
     await tick();
     flushSync();
 
-    // 10. Verifica que el resultado se ha cerrado y la lección 2 está activa
+    // 10. El resultado se ha cerrado, se presentan las teclas y la lección 2 está activa
     expect(document.querySelector('#dialogo-resultado')).toBeNull();
+    expect(document.querySelector('.presentacion h2')?.textContent).toBe('Teclas nuevas: E y O');
+    await saltarPresentacion();
     expect(tituloPractica()).toBe(LESSONS[1].title);
 
     const campoNuevo = campoCaptura();

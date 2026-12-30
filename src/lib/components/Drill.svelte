@@ -40,6 +40,11 @@
     titulo?: string;
     explicacion?: string;
     /**
+     * Un botón en lugar del que abre y cierra la explicación, para lo que tiene algo
+     * mejor que enseñar que ese párrafo: «Ver las teclas» o salir del calentamiento.
+     */
+    accion?: { texto: string; onclick: () => void } | null;
+    /**
      * Con la letra muy grande no cabe todo. El orden de sacrificio es
      * explícito: primero se pliega la explicación, luego el texto se desplaza
      * dentro de su caja, y el teclado nunca baja de legible. Esto lo decide
@@ -69,7 +74,7 @@
 
   let {
     layout, target, activo = true, onDone, onTecla, dominios, onStats,
-    titulo = '', explicacion = '', espacioJusto = false,
+    titulo = '', explicacion = '', accion = null, espacioJusto = false,
     movimiento = 'auto', animaciones = 'auto', pausado = false, tarjetaPausa, onPausar,
     ignorarRepeticion = false,
   }: Props = $props();
@@ -363,7 +368,9 @@
 <div class="drill" class:sin-animaciones={sinAnimaciones} class:compacta={espacioJusto}>
   <!-- El título va en la barra de arriba y no se repite aquí. -->
   <header class="cab">
-    {#if explicacion}
+    {#if accion}
+      <button class="enlace explica" onclick={accion.onclick}>{accion.texto}</button>
+    {:else if explicacion}
       <button class="enlace explica" aria-expanded={explicacionAbierta}
               onclick={() => (decisionManual = !explicacionAbierta)}>
         {explicacionAbierta ? 'Ocultar' : '¿Qué se practica?'}

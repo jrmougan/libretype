@@ -424,7 +424,38 @@ determinista con la semilla, y el identificador de sesión no cambia.
 El público incluye menores y el corpus son subtítulos, con tacos entre las
 palabras frecuentes: `lecciones/contenido.test.ts` tiene una lista de exclusión
 para lecciones, vocabulario y prosa, y vigila que toda pregunta o exclamación abra
-y cierre. `mayusculas` no lleva puntuación porque todavía no se ha enseñado.
+y cierre.
+
+`mayusculas` no lleva puntuación porque todavía no se ha enseñado, y por eso son
+**listas de nombres propios, no oraciones**: pegadas y sin punto son español mal
+escrito. `garantias.ts` lo exige a las `frases` de cualquier curso (acaban en signo o son
+una lista de nombres). Sus 33 iniciales no caben en un texto de largo normal: las raras
+se reparten entre los intentos, y la garantía es que salgan en el texto o en las frases.
+
+El `focus` de una lección empieza por el gesto, en una frase llana; la frecuencia, si va,
+es el remate. Una estadística no le dice a nadie qué hacer con los dedos.
+
+### Las teclas se presentan antes de pedirlas
+
+La primera vez que un perfil abre una lección del temario (tiene `nuevas` y ninguna
+sesión) pasa por `etapaLeccion`, en `App.svelte`: `presentacion`, `calentamiento`,
+`conocidas` y `texto`. Con una sesión guardada se entra directo al texto, y «Ver las
+teclas» vuelve a la presentación. Si había texto a medias no se tira: se queda montado
+debajo, y desde ahí no se ofrece el calentamiento, que sí lo perdería.
+
+- `lecciones/tecnica.ts` **deduce** la frase de cada tecla de `layouts.ts` (dedo, tecla de
+  reposo y hacia dónde se mueve). No escribas una tabla a mano: acabaría diciendo otra
+  cosa que el teclado de al lado. Nunca más de cinco frases; con más teclas, se agrupan.
+- `lecciones/calentamiento.ts` es puro y determinista, de unas 20-30 pulsaciones. **Nunca
+  lleva un acento suelto** (hallazgo 2 de los spikes) y los signos dobles salen abriendo y
+  cerrando.
+- **El calentamiento no cuenta para nada**: ni sesión, ni dominio, ni «las que más
+  costaron», ni cifras en la barra, ni resultado. Son sílabas, no destreza.
+- Cada paso se hace con Intro y tiene su salida a la vista. Cabe sin desplazarse en las
+  cuatro vistas; la más justa es «Puntuación» a 1024x640 al 200%, donde el teclado baja a
+  176px. Si se alarga una frase, hay que volver a medir. Con OpenDyslexic a 1024x640 no
+  cabe en algunas lecciones: el teclado tiene suelo, se desplaza la escena y los botones
+  se quedan a la vista.
 
 ### Cómo está montado el temario
 

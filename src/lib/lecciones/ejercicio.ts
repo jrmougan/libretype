@@ -9,7 +9,7 @@ import { objetivoLeccion } from '../storage/objetivos';
 import { catalogo as catalogoApp, type Catalogo } from './catalogo';
 import { tramoDe } from './colocacion';
 import { explicacionFluidez } from './fluidez';
-import { esIdPropio, ID_FLUIDEZ, ID_PRACTICA_CONTINUA, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_TEXTO_PROPIO } from './ids';
+import { esIdPropio, ID_CALENTAMIENTO, ID_FLUIDEZ, ID_PRACTICA_CONTINUA, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_TEXTO_PROPIO } from './ids';
 import { activas, problemasDeTexto, type LeccionPropia } from './personalizadas';
 
 export interface Ejercicio {
@@ -29,6 +29,8 @@ export type Seleccion =
    * temario: una lección del alumno es siempre su texto.
    */
   | { tipo: 'leccion'; id: string; texto?: string | null; intento?: number }
+  /** Las teclas nuevas de esa lección, antes de su texto (`calentamiento.ts`). */
+  | { tipo: 'calentamiento'; id: string; texto: string }
   | { tipo: 'refuerzo'; ejercicio: EjercicioRefuerzo }
   | { tipo: 'continua'; hasta: string; texto: string; intento: number }
   /** Una tanda de fluidez. `referencia` es el ritmo de las tandas anteriores, o null. */
@@ -52,6 +54,14 @@ export function ejercicioDe(
         titulo: s.ejercicio.titulo,
         texto: s.ejercicio.text,
         explicacion: s.ejercicio.focus,
+      };
+    case 'calentamiento':
+      return {
+        clave: `calentamiento:${s.id}:${s.texto}`,
+        idSesion: ID_CALENTAMIENTO,
+        titulo: (catalogo.leccion(s.id) ?? catalogo.primera).title,
+        texto: s.texto,
+        explicacion: 'Un calentamiento corto para que los dedos conozcan las teclas. Aquí no se mide nada.',
       };
     case 'continua': {
       const hasta = catalogo.leccion(s.hasta) ?? catalogo.primera;

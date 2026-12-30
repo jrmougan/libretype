@@ -4,7 +4,7 @@ import App from './App.svelte';
 import { LESSONS } from './lib/lessons';
 import { guardar, POR_DEFECTO } from './lib/preferencias';
 import { PCT_OBJETIVO, SIN_PRESION } from './lib/storage/objetivos';
-import { boton, botonPausar, desdePausa, elegir, estado, irAInicio, queToca, tituloPractica } from './pruebas/navegar';
+import { boton, botonPausar, desdePausa, elegir, estado, irAInicio, queToca, saltarPresentacion, tituloPractica } from './pruebas/navegar';
 import { conFallos } from './pruebas/teclear';
 
 let app: ReturnType<typeof App>;
@@ -140,6 +140,9 @@ describe('captura y paneles', () => {
     boton(accion).click();
     await tick();
     expect(document.querySelector('dialog')).toBeNull();
+    // La siguiente es nueva: antes de su texto enseña sus teclas.
+    expect(document.querySelector('.presentacion') !== null).toBe(accion !== 'Repetir');
+    await saltarPresentacion();
     expect(document.activeElement).toBe(campo());
     expect(campo().value).toBe('');
     expect(tituloPractica()).toBe(
@@ -172,6 +175,7 @@ describe('captura y paneles', () => {
     // En WKWebView, retirar primero el campo hace que la restauración nativa
     // del diálogo termine quitándole el foco a la captura de la nueva lección.
     expect(cerradoAntesDeSustituir).toBe(true);
+    await saltarPresentacion();
     expect(campo()).not.toBe(anterior);
     expect(document.activeElement).toBe(campo());
   });

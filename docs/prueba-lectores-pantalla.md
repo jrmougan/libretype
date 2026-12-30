@@ -92,7 +92,7 @@ palabras («botón», «button», «pulsador»).
 | 4.4 | Lección «Tildes» con `´` + `a` | `Esc` a mitad del acento **no** pausa: cancela el acento, como en cualquier campo del sistema. |
 | 4.5 | Termina la lección | Se abre un diálogo con nombre (el titular: «Lección terminada.» o la marca) y descripción (palabras por minuto, precisión y ánimo). Se anuncia **una sola vez**, no dos. |
 | 4.6 | Recorre el diálogo | Botones «Repetir» y «Siguiente lección» (o «Nuevo texto», «Otra tanda», «Ver tu progreso»…). Si hubo fallos, se lee «Las teclas que más costaron esta vez: …» y el botón «Practicar estas teclas». Si hay teclas recién dominadas, «Ya escribes sin mirar…». `Esc` vuelve a la misma lección. |
-| 4.7 | Espera el recordatorio de pausa (ponlo a 15 min en Ajustes) | Se anuncia una vez, cuando el lector termina lo que esté diciendo. No se lleva el foco del campo. Su botón «Vale» se alcanza con `Tab`. |
+| 4.7 | Espera el recordatorio de pausa (ponlo a 15 min en Ajustes) | No se anuncia nada mientras se practica. Sale en el siguiente resultado, o al pausar, como parte de la descripción de la tarjeta, y no se lleva el foco. |
 
 ## 5. Ajustes
 

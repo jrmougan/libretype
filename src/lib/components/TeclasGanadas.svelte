@@ -19,7 +19,7 @@
 
 <div class="ganadas" class:salta style:--n={teclas.length}>
   <p id="ganadas-tit">{teclas.length === 1 ? 'Tecla que has aprendido' : 'Teclas que has aprendido'}</p>
-  <ul aria-labelledby="ganadas-tit">
+  <ul aria-labelledby="ganadas-tit" class:muchas={teclas.length > 8}>
     {#each teclas as t, i (t.etiqueta)}
       <li>
         <span class="sr-only">{t.nombre}, </span>
@@ -34,7 +34,9 @@
 <style>
   .ganadas { display: grid; gap: var(--space-2); }
   p { margin: 0; font-size: var(--text-sm); font-weight: 700; color: var(--fg-muted); }
-  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-1); }
+  /* Las diez cifras, de cinco en cinco: ocho y dos sueltas parecería que sobran. */
+  .muchas { display: grid; grid-template-columns: repeat(5, max-content); }
   li { display: grid; justify-items: center; align-content: start; gap: var(--space-1); }
   .tecla {
     display: grid;
@@ -64,7 +66,7 @@
   /* Con la letra grande no caben los nombres: se quedan para el lector de pantalla y la
      tecla se identifica por su letra. */
   :global(.compacta) .ganadas { gap: var(--space-1); }
-  :global(.compacta) ul { gap: var(--space-2); }
+  :global(.compacta) ul { display: flex; gap: var(--space-2); }
   :global(.compacta) .tecla { min-width: calc(2rem * var(--ui-scale)); height: calc(2rem * var(--ui-scale)); padding: 0 var(--space-2); }
   :global(.compacta) .dedo {
     position: absolute; width: 1px; min-width: 0; height: 1px;
@@ -76,7 +78,7 @@
     animation-delay: calc(min(110ms, var(--celebra-reparto) / var(--n)) * var(--i));
   }
   @keyframes saltar {
-    40% { transform: translateY(-45%) scale(1.12); }
+    40% { transform: translateY(-22%) scale(1.14); }
     75% { transform: translateY(6%) scale(0.97); }
   }
   @media (prefers-reduced-motion: reduce) { .salta .tecla { animation: none; } }

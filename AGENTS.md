@@ -221,7 +221,8 @@ pantalla sí se desplaza**; la práctica no.
 **La barra de práctica** (`BarraSuperior.svelte`) solo lleva Inicio, el título (único, y
 el `h1`), velocidad y precisión —una raya hasta 20 caracteres— y Pausar. Empezar de
 nuevo, Ajustes y salir están en `TarjetaPausa.svelte`, sobre el texto y sin mover nada.
-**Un intento con más de 20 caracteres no se tira sin preguntar**, y el foco va siempre a
+**Un intento con más de 20 caracteres no se tira sin preguntar**, tampoco al cambiar de
+texto en el repaso o en el texto propio, y el foco va siempre a
 lo que no pierde nada. El aviso de actualización no sale durante la práctica: reiniciar
 se saltaría esa pregunta. Sigue al volver a Inicio.
 
@@ -286,6 +287,33 @@ Reglas del tono, que no son negociables sin rehacer el razonamiento:
   convertiría cada lección en un examen. Lo vigilan `objetivos.test.ts`, que
   recorre `src/` buscando quién interpola el umbral, y los tests de `App` y
   `Progreso` que recorren el DOM montado.
+
+## El resultado
+
+`src/lib/resultado.ts` decide qué se dice al acabar y qué se ofrece; `ResultadoLeccion.svelte`
+solo lo pinta y `App` traduce cada botón a lo que hace. Es una función pura porque cada
+pieza por su lado era correcta y juntas decían «0% de precisión» y «Lección superada».
+
+- **Un caso, un mensaje principal y, como mucho, uno secundario**: el logro o las teclas que
+  costaron. Una tecla no sale nunca en los dos (`Intento.balance` la quita), y con un solo
+  fallo no se nombra.
+- «Lección superada» es solo de la primera vez. Repetida por debajo del objetivo, ni elogio
+  ni reproche: ya la tiene superada. Sin superar, primero algo cierto y bueno.
+- **Un récord necesita una marca anterior válida** (`esRecord`): el primer intento no lo es.
+- El logro dice lo que se mide y lo que se verá en el teclado. La aplicación no sabe si
+  alguien mira: «sin mirar» no se afirma aquí.
+- El botón principal nombra a dónde va. Por debajo del objetivo es repetir, y **a partir del
+  segundo intento seguido sin llegar**, un refuerzo corto con esas teclas, del que se vuelve
+  a la misma lección.
+- **Durante 700 ms, y mientras siga pulsada la última tecla, Espacio e Intro no hacen nada**:
+  quien teclea va lanzado y cerraba el resultado sin verlo. El foco va primero al título y
+  luego al principal. Hay un tope de 5 s por si el sistema se come el `keyup`.
+- Los botones van fuera de lo que se desplaza: es lo único que no puede quedar escondido.
+- La celebración (las teclas ganadas saltan, `--celebra-salto` y `--celebra-reparto`) dura
+  menos de 1,2 s y no esconde nada mientras tanto. En los dos tonos hay lo mismo que leer.
+
+**El descanso** (`descanso.svelte.ts`) se cuenta al practicar y se sugiere en el siguiente
+resultado o en la tarjeta de pausa. Nunca sobre la práctica: tapaba la tecla que tocaba.
 
 ## Retirada de la ayuda visual
 

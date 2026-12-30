@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { flushSync, mount, tick, unmount } from "svelte";
 import Progreso from "./Progreso.svelte";
-import { LIMITES } from "../lecciones/personalizadas";
 import { LESSONS } from "../lessons";
-import { AlmacenMemoria } from "../storage/almacen";
 import { FILA_DISPONIBLE, PCT_OBJETIVO, SIN_PRESION } from "../storage/objetivos";
 import type { Sesion } from "../storage/progreso";
 
@@ -33,9 +31,7 @@ describe("Progreso.svelte - Aviso de degradación (Issue #29)", () => {
       props: {
         sesiones: [],
         lecciones: LESSONS,
-        tipoAlmacen: "local",
         errorAlmacen: true,
-        onBorrar: () => {},
       },
     });
     flushSync();
@@ -46,281 +42,6 @@ describe("Progreso.svelte - Aviso de degradación (Issue #29)", () => {
     expect(alerta?.textContent?.replace(/\s+/g, " ")).toContain("almacén provisional de la aplicación");
   });
 
-  it("muestra el aviso normal de navegador si es local sin errorAlmacen", () => {
-    componente = mount(Progreso, {
-      target: document.body,
-      props: {
-        sesiones: [],
-        lecciones: LESSONS,
-        tipoAlmacen: "local",
-        errorAlmacen: false,
-        onBorrar: () => {},
-      },
-    });
-    flushSync();
-
-    const aviso = document.querySelector(".aviso");
-    expect(aviso).not.toBeNull();
-    expect(aviso?.textContent).toContain("Tu progreso se guarda en este navegador");
-    expect(document.querySelector("[role='alert']")).toBeNull();
-  });
-
-  it("no muestra ningún aviso de degradación o navegador cuando tipoAlmacen es sqlite", () => {
-    componente = mount(Progreso, {
-      target: document.body,
-      props: {
-        sesiones: [],
-        lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
-        errorAlmacen: false,
-        onBorrar: () => {},
-      },
-    });
-    flushSync();
-
-    expect(document.querySelector(".aviso")).toBeNull();
-  });
-});
-
-describe("Progreso.svelte - Exportación e importación (Issue #28)", () => {
-  it("el botón de exportar está deshabilitado si no hay sesiones", () => {
-    componente = mount(Progreso, {
-      target: document.body,
-      props: {
-        sesiones: [],
-        lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
-        onBorrar: () => {},
-      },
-    });
-    flushSync();
-
-    const botonExportar = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent?.includes("Exportar copia de seguridad"),
-    );
-    expect(botonExportar).not.toBeNull();
-    expect(botonExportar?.disabled).toBe(true);
-  });
-
-  it("exporta la copia de seguridad y muestra mensaje de éxito al hacer clic", async () => {
-    const onExportar = vi.fn().mockResolvedValue(JSON.stringify({
-      version: 1,
-      creadaEn: "2026-09-01T12:00:00.000Z",
-      sesiones: [sesionPrueba],
-      teclas: {},
-    }));
-
-    // Simular URL.createObjectURL y URL.revokeObjectURL
-    globalThis.URL.createObjectURL = vi.fn().mockReturnValue("blob:demo");
-    globalThis.URL.revokeObjectURL = vi.fn();
-
-    componente = mount(Progreso, {
-      target: document.body,
-      props: {
-        sesiones: [sesionPrueba],
-        lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
-        onBorrar: () => {},
-        onExportar,
-      },
-    });
-    flushSync();
-
-    const botonExportar = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent?.includes("Exportar copia de seguridad"),
-    )!;
-    expect(botonExportar.disabled).toBe(false);
-
-    botonExportar.click();
-    // Guardar carga la API de Tauri en diferido: no cabe una espera fija.
-    await vi.waitFor(() =>
-      expect(document.querySelector("[role='status']")?.textContent)
-        .toContain("Copia de seguridad exportada correctamente"));
-
-    expect(onExportar).toHaveBeenCalled();
-  });
-
-  it("importa correctamente un archivo JSON válido", async () => {
-    const onImportar = vi.fn().mockResolvedValue(undefined);
-
-    componente = mount(Progreso, {
-      target: document.body,
-      props: {
-        sesiones: [], // sin sesiones previas: importa directo sin confirmación
-        lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
-        onBorrar: () => {},
-        onImportar,
-      },
-    });
-    flushSync();
-
-    const input = document.querySelector("input[type='file']") as HTMLInputElement;
-    expect(input).not.toBeNull();
-
-    const contenidoValido = JSON.stringify({
-      version: 1,
-      creadaEn: "2026-09-01T12:00:00.000Z",
-      sesiones: [sesionPrueba],
-      teclas: {},
-    });
-
-    const archivo = new File([contenidoValido], "copia.json", { type: "application/json" });
-    Object.defineProperty(input, "files", { value: [archivo] });
-
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await tick();
-    await new Promise((r) => setTimeout(r, 20));
-
-    expect(onImportar).toHaveBeenCalledWith(contenidoValido, "sustituir");
-    const mensaje = document.querySelector("[role='status']");
-    expect(mensaje?.textContent).toContain("Copia de seguridad importada con éxito");
-  });
-
-  it("muestra alerta de error si el archivo contiene JSON inválido", async () => {
-    const onImportar = vi.fn();
-
-    componente = mount(Progreso, {
-      target: document.body,
-      props: {
-        sesiones: [],
-        lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
-        onBorrar: () => {},
-        onImportar: () => {
-          throw new Error("El archivo no contiene un JSON válido.");
-        },
-      },
-    });
-    flushSync();
-
-    const input = document.querySelector("input[type='file']") as HTMLInputElement;
-    const archivoInvalido = new File(["no es json"], "copia.json", { type: "application/json" });
-    Object.defineProperty(input, "files", { value: [archivoInvalido] });
-
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await tick();
-    await new Promise((r) => setTimeout(r, 20));
-
-    const alerta = document.querySelector("[role='alert']");
-    expect(alerta?.textContent).toContain("El archivo no contiene un JSON válido.");
-  });
-
-  it("pide confirmación antes de importar si ya existen sesiones previas", async () => {
-    const onImportar = vi.fn().mockResolvedValue(undefined);
-
-    componente = mount(Progreso, {
-      target: document.body,
-      props: {
-        sesiones: [sesionPrueba],
-        lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
-        onBorrar: () => {},
-        onImportar,
-      },
-    });
-    flushSync();
-
-    const input = document.querySelector("input[type='file']") as HTMLInputElement;
-    const contenido = JSON.stringify({
-      version: 1,
-      sesiones: [sesionPrueba],
-      teclas: {},
-    });
-    const archivo = new File([contenido], "copia.json", { type: "application/json" });
-    Object.defineProperty(input, "files", { value: [archivo] });
-
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await tick();
-    await new Promise((r) => setTimeout(r, 20));
-
-    // Aún no ha importado porque espera confirmación
-    expect(onImportar).not.toHaveBeenCalled();
-    const alerta = document.querySelector(".confirmacion[role='alert']");
-    expect(alerta?.textContent).toContain("se sustituirá el progreso actual");
-
-    // Usuario confirma
-    const botonConfirmar = [...document.querySelectorAll<HTMLButtonElement>(".confirmacion button")].find(
-      (b) => b.textContent?.includes("Sí, importar"),
-    )!;
-    botonConfirmar.click();
-    await tick();
-    await new Promise((r) => setTimeout(r, 20));
-
-    expect(onImportar).toHaveBeenCalledWith(contenido, "sustituir");
-    expect(document.querySelector("[role='status']")?.textContent).toContain("con éxito");
-  });
-});
-
-describe("Progreso.svelte - restaurar sin pisarse", () => {
-  async function hastaConfirmar(onImportar: (j: string) => Promise<void>): Promise<void> {
-    componente = mount(Progreso, {
-      target: document.body,
-      props: { sesiones: [sesionPrueba], lecciones: LESSONS, tipoAlmacen: "sqlite", onBorrar: () => {}, onImportar },
-    });
-    flushSync();
-    const input = document.querySelector("input[type='file']") as HTMLInputElement;
-    Object.defineProperty(input, "files", { value: [new File(["{}"], "c.json")] });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await vi.waitFor(() => expect(document.querySelector(".confirmacion")).not.toBeNull());
-  }
-  const confirmar = () => [...document.querySelectorAll<HTMLButtonElement>(".confirmacion button")]
-    .find((b) => b.textContent?.includes("Sí, importar"))!;
-
-  it("un doble clic solo importa una vez, y mientras dura lo dice y no se puede pulsar nada", async () => {
-    let acabar = (): void => {};
-    const onImportar = vi.fn(() => new Promise<void>((r) => { acabar = r; }));
-    await hastaConfirmar(onImportar);
-
-    const boton = confirmar();
-    boton.click();
-    boton.click();
-    flushSync();
-
-    expect(onImportar).toHaveBeenCalledTimes(1);
-    expect(document.querySelector("[role='status']")?.textContent).toContain("Importando");
-    for (const b of document.querySelectorAll<HTMLButtonElement>(".confirmacion button")) expect(b.disabled).toBe(true);
-    expect(document.querySelector<HTMLButtonElement>(".importar")!.disabled).toBe(true);
-
-    acabar();
-    await vi.waitFor(() => expect(document.querySelector("[role='status']")?.textContent).toContain("con éxito"));
-    expect(document.querySelector<HTMLButtonElement>(".importar")!.disabled).toBe(false);
-  });
-
-  it("mientras se restaura tampoco responden gestionar ni borrar", async () => {
-    let acabar = (): void => {};
-    const onImportar = vi.fn(() => new Promise<void>((r) => { acabar = r; }));
-    componente = mount(Progreso, {
-      target: document.body,
-      props: {
-        sesiones: [sesionPrueba, { ...sesionPrueba, leccion: "propia:a" }], lecciones: LESSONS, tipoAlmacen: "sqlite", onBorrar: () => {}, onImportar,
-        onGestionarLecciones: () => {},
-        leccionesPropias: [{ id: "propia:a", titulo: "Mía", descripcion: "", texto: "la sal", creadaEn: "2026-01-01T00:00:00.000Z", actualizadaEn: "2026-01-01T00:00:00.000Z", borradaEn: null }],
-      },
-    });
-    flushSync();
-    const boton = (t: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === t)!;
-    boton("Borrar progreso").click();
-    flushSync();
-    const input = document.querySelector("input[type='file']") as HTMLInputElement;
-    Object.defineProperty(input, "files", { value: [new File(["{}"], "c.json")] });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await vi.waitFor(() => expect(document.querySelector(".confirmacion")).not.toBeNull());
-    confirmar().click();
-    flushSync();
-
-    for (const t of ["Gestionar", "Sí, borrar"]) expect(boton(t).disabled, t).toBe(true);
-
-    acabar();
-    await vi.waitFor(() => expect(boton("Gestionar").disabled).toBe(false));
-  });
-
-  it("si falla, se puede volver a intentar", async () => {
-    await hastaConfirmar(() => Promise.reject(new Error("Tu historial sigue como estaba.")));
-    confirmar().click();
-    await vi.waitFor(() => expect(document.querySelector("[role='alert']")?.textContent).toContain("sigue como estaba"));
-    expect(document.querySelector<HTMLButtonElement>(".importar")!.disabled).toBe(false);
-  });
 });
 
 describe("Progreso.svelte - Evolución temporal (Issue #26) y Teclas flojas (Issue #22)", () => {
@@ -330,26 +51,25 @@ describe("Progreso.svelte - Evolución temporal (Issue #26) y Teclas flojas (Iss
       props: {
         sesiones: [sesionPrueba],
         lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
-        onBorrar: () => {},
       },
     });
     flushSync();
 
-    const dtDias = [...document.querySelectorAll("dt")].find(
+    const dtDias = [...document.querySelectorAll(".detalle dt")].find(
       (dt) => dt.textContent?.includes("Días practicados"),
     );
-    expect(dtDias).not.toBeNull();
+    expect(dtDias).toBeDefined();
     expect(dtDias?.nextElementSibling?.textContent).toContain("1");
 
-    // La racha que volvía a 0 se cambió por constancia semanal: nada que perder.
+    // La racha que volvía a 0 se cambió por constancia semanal, y una semana sin
+    // practicar ni se menciona: nada que perder.
     const rotulos = [...document.querySelectorAll("dl.global dt")].map((dt) => dt.textContent);
-    expect(rotulos).toContain("Esta semana");
+    expect(rotulos).toEqual(["Teclas con soltura", "Tiempo practicando"]);
     expect(rotulos.join(" ")).not.toMatch(/racha/i);
 
     const tituloEvolucion = document.querySelector("#titulo-evolucion");
     expect(tituloEvolucion).not.toBeNull();
-    expect(tituloEvolucion?.textContent).toContain("Evolución por días");
+    expect(tituloEvolucion?.textContent).toBe("Día a día");
   });
 
   it("un día de refuerzo con texto repetido no se atribuye al alumno", () => {
@@ -358,8 +78,6 @@ describe("Progreso.svelte - Evolución temporal (Issue #26) y Teclas flojas (Iss
       props: {
         sesiones: [{ ...sesionPrueba, leccion: "refuerzo-suelto" }],
         lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
-        onBorrar: () => {},
       },
     });
     flushSync();
@@ -370,7 +88,7 @@ describe("Progreso.svelte - Evolución temporal (Issue #26) y Teclas flojas (Iss
     expect(document.body.textContent).not.toContain("textos tuyos");
   });
 
-  it("muestra la lista de teclas y permite iniciar ejercicio de refuerzo", async () => {
+  it("el mapa marca la tecla que se falla y permite practicarla", async () => {
     const onPracticarRefuerzo = vi.fn();
     const teclas = new Map([
       ["KeyP", { intentos: 10, aciertos: 6, msTotal: 8000 }], // floja (60%)
@@ -382,27 +100,18 @@ describe("Progreso.svelte - Evolución temporal (Issue #26) y Teclas flojas (Iss
       props: {
         sesiones: [sesionPrueba],
         lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
         teclas,
-        onBorrar: () => {},
         onPracticarRefuerzo,
       },
     });
     flushSync();
 
-    // Comprobar que aparece la sección de teclas
-    const tituloTeclas = document.querySelector("#titulo-teclas");
-    expect(tituloTeclas).not.toBeNull();
-
-    // Comprobar que la tecla floja está destacada
-    const teclaFloja = document.querySelector(".tecla-card.tecla-floja");
-    expect(teclaFloja).not.toBeNull();
-    expect(teclaFloja?.textContent).toContain("P");
-    expect(teclaFloja?.textContent).toContain("reforzar");
+    expect(document.querySelector('.mapa [data-code="KeyP"]')?.getAttribute("data-grupo")).toBe("repasar");
+    expect(document.querySelector('.mapa li[data-grupo="repasar"]')?.textContent?.trim()).toBe("Conviene repasar: 1. la P");
 
     // Comprobar que existe el botón de refuerzo y funciona
     const btnRefuerzo = document.querySelector(".btn-refuerzo") as HTMLButtonElement;
-    expect(btnRefuerzo).not.toBeNull();
+    expect(btnRefuerzo.textContent).toBe("Practicar las que cuestan");
 
     btnRefuerzo.click();
     await tick();
@@ -421,7 +130,7 @@ describe("Progreso.svelte - El umbral nunca se muestra como número aislado (Iss
   function montar(sesiones: readonly Sesion[]): void {
     componente = mount(Progreso, {
       target: document.body,
-      props: { sesiones, lecciones: LESSONS, tipoAlmacen: "sqlite", onBorrar: () => {} },
+      props: { sesiones, lecciones: LESSONS },
     });
     flushSync();
   }
@@ -444,17 +153,19 @@ describe("Progreso.svelte - El umbral nunca se muestra como número aislado (Iss
   }
 
   it("sin lecciones superadas anuncia el umbral una sola vez y sin velocidad mínima", () => {
-    montar([]);
+    montar([{ ...sesionPrueba, pctAcierto: 60 }]);
 
     const nota = document.querySelector("p.nota");
     expect(nota?.textContent).toContain(`${PCT_OBJETIVO}% de precisión`);
     expect(nota?.textContent).toMatch(RE_SIN_PRESION);
-    expect(document.querySelectorAll("tbody th small")).toHaveLength(0);
+    // Encima de la tabla de lecciones, no en la primera vista.
+    expect(nota?.closest("details")).not.toBeNull();
+    expect(nota?.nextElementSibling?.querySelector("table")).not.toBeNull();
     ningunaCifraSuelta();
   });
 
   it("con lecciones superadas no repite el umbral en ninguna fila de la tabla", () => {
-    montar([sesionPrueba]);
+    montar([sesionPrueba, { ...sesionPrueba, leccion: LESSONS[1].id, pctAcierto: 60 }]);
 
     const etiquetas = [...document.querySelectorAll("tbody th small")]
       .map((small) => small.textContent ?? "");
@@ -483,8 +194,6 @@ describe("Progreso.svelte - Intentos hasta superar (Issue #53)", () => {
       props: {
         sesiones,
         lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
-        onBorrar: () => {},
       },
     });
     flushSync();
@@ -529,8 +238,10 @@ describe("Progreso.svelte - Intentos hasta superar (Issue #53)", () => {
     ]);
 
     const col = columnaHastaSuperar();
-    expect(celdaDe("Práctica continua", col)).toBe("—");
-    expect(celdaDe("Las vocales que mandan", col)).toBe("—");
+    // Con el mismo nombre que en Inicio.
+    expect(celdaDe("Repasar lo aprendido", col)).toBe("—");
+    // Y lo que no se ha practicado no ocupa una fila entera de rayas.
+    expect(celdaDe("Las vocales que mandan", col)).toBeUndefined();
   });
 });
 
@@ -545,7 +256,7 @@ describe("Progreso: lecciones personalizadas", () => {
   const montar = (sesiones: Sesion[], extra: Record<string, unknown> = {}) => {
     const c = mount(Progreso, {
       target: document.body,
-      props: { sesiones, lecciones: LESSONS, tipoAlmacen: "local", onBorrar: () => {}, ...extra },
+      props: { sesiones, lecciones: LESSONS, ...extra },
     });
     flushSync();
     return c;
@@ -578,9 +289,9 @@ describe("Progreso: lecciones personalizadas", () => {
 
   it("no cuentan como lección practicada del temario ni fijan la mejor marca", async () => {
     const c = montar([sesionDe("propia:a", { ppm: 900 })], { leccionesPropias: [propia("propia:a", "Refranes")] });
-    const global = document.querySelector("dl.global")!.textContent!;
-    expect(global).toContain(`0 de ${LESSONS.length}`);
-    expect(global).toContain("Mejor marca0 ppm");
+    expect(document.querySelector(".resumen")!.textContent).toContain("Todavía no has superado ninguna lección");
+    expect(document.querySelector(".totales")!.textContent).toContain("Mejor marcatodavía sin marca");
+    expect(document.querySelector('[aria-label="Marca por lección"]')).toBeNull();
     expect(seccion()?.textContent).toContain("900");
     await unmount(c);
   });
@@ -616,9 +327,7 @@ describe("Progreso: lecciones personalizadas", () => {
       props: {
         sesiones: [sesionDe("reposo")],
         lecciones: LESSONS,
-        tipoAlmacen: "local",
         teclas: new Map([["Enter", { intentos: 20, aciertos: 8, msTotal: 20000 }]]),
-        onBorrar: () => {},
         onPracticarRefuerzo,
       },
     });
@@ -651,8 +360,6 @@ describe("Progreso: los modos de práctica no son lecciones retiradas", () => {
       props: {
         sesiones: [{ ...base, leccion: "reposo" }, { ...base, leccion: "refuerzo" }],
         lecciones: LESSONS,
-        tipoAlmacen: "sqlite",
-        onBorrar: () => {},
       },
     });
     const fila = document.querySelector("tr.retirada")!;
@@ -660,21 +367,6 @@ describe("Progreso: los modos de práctica no son lecciones retiradas", () => {
     expect(fila.textContent).toContain("práctica libre");
     expect(fila.textContent).not.toContain("retirada");
     expect(document.body.textContent).not.toContain("versión anterior");
-  });
-
-  it("un fichero demasiado grande no se llega a leer", async () => {
-    const onImportar = vi.fn();
-    componente = mount(Progreso, {
-      target: document.body,
-      props: { sesiones: [], lecciones: LESSONS, tipoAlmacen: "sqlite", onBorrar: () => {}, onImportar },
-    });
-    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-    const archivo = new File(["{}"], "copia.json");
-    Object.defineProperty(archivo, "size", { value: LIMITES.copiaBytes + 1 });
-    Object.defineProperty(input, "files", { configurable: true, value: [archivo] });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await vi.waitFor(() => expect(document.querySelector("[role='alert']")?.textContent).toContain("demasiado grande"));
-    expect(onImportar).not.toHaveBeenCalled();
   });
 });
 
@@ -686,18 +378,20 @@ describe("Progreso.svelte - comparado con uno mismo", () => {
   function montar(sesiones: Sesion[], teclas = new Map<string, typeof dominada>()): void {
     componente = mount(Progreso, {
       target: document.body,
-      props: { sesiones, lecciones: LESSONS, tipoAlmacen: "sqlite", teclas, onBorrar: () => {} },
+      props: { sesiones, lecciones: LESSONS, teclas },
     });
     flushSync();
   }
 
-  it("abre con una frase que resume lo conseguido y dice cuántas teclas salen ya sin mirar", () => {
+  it("abre con una frase que resume lo conseguido y dice cuántas teclas salen con soltura", () => {
     montar([sesionPrueba], new Map([["KeyA", dominada], ["KeyS", dominada]]));
     const resumen = document.querySelector(".resumen")?.textContent ?? "";
     expect(resumen).toContain(`Has superado 1 de ${LESSONS.length} lecciones`);
+    expect(resumen).toContain("ya te salen 2 teclas con soltura");
+    // La aplicación no sabe dónde mira nadie.
+    expect(document.body.textContent).not.toContain("sin mirar");
     // Con «reposo» superada está abierta la segunda: asdfjklñ más la e y la o.
-    expect(resumen).toContain("ya escribes 2 de 10 teclas sin mirar");
-    const dt = [...document.querySelectorAll("dl.global dt")].find((x) => x.textContent === "Teclas que ya escribes sin mirar");
+    const dt = [...document.querySelectorAll("dl.global dt")].find((x) => x.textContent === "Teclas con soltura");
     expect(dt?.nextElementSibling?.textContent?.replace(/\s+/g, " ").trim()).toBe("2 de 10");
   });
 
@@ -739,68 +433,11 @@ describe("Progreso.svelte - comparado con uno mismo", () => {
   });
 });
 
-describe("Progreso.svelte - combinar una copia con lo que hay", () => {
-  async function hastaConfirmar(props: Record<string, unknown>): Promise<string> {
-    componente = mount(Progreso, {
-      target: document.body,
-      props: { sesiones: [sesionPrueba], lecciones: LESSONS, tipoAlmacen: "sqlite", onBorrar: () => {}, ...props },
-    });
-    flushSync();
-    const contenido = JSON.stringify({
-      version: 1, sesiones: [{ ...sesionPrueba, terminadaEn: "2026-09-02T12:00:00.000Z" }], teclas: {},
-    });
-    const input = document.querySelector("input[type='file']") as HTMLInputElement;
-    Object.defineProperty(input, "files", { value: [new File([contenido], "c.json")] });
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await vi.waitFor(() => expect(document.querySelector(".confirmacion")).not.toBeNull());
-    return contenido;
-  }
-  const botonDe = (texto: string) => [...document.querySelectorAll<HTMLButtonElement>(".confirmacion button")]
-    .find((b) => b.textContent?.trim() === texto)!;
-
-  it("ofrece sustituir o combinar, y explica la diferencia sin tecnicismos", async () => {
-    await hastaConfirmar({ onImportar: vi.fn() });
-    expect(document.querySelector(".confirmacion")?.textContent).toContain("juntar los dos");
-    expect(botonDe("Sí, importar")).toBeDefined();
-    expect(botonDe("Combinar con lo que hay")).toBeDefined();
-    // El foco sigue yendo a la salida segura.
-    await tick();
-    expect(document.activeElement).toBe(botonDe("Cancelar"));
-  });
-
-  it("combinar llama con ese modo y dice cuántas sesiones ha añadido", async () => {
-    const onImportar = vi.fn().mockResolvedValue({ leccionesSinSitio: 0, sesionesNuevas: 3 });
-    const contenido = await hastaConfirmar({ onImportar });
-    botonDe("Combinar con lo que hay").click();
-    await vi.waitFor(() => expect(document.querySelector("[role='status']")?.textContent).toContain("Copia combinada"));
-    expect(onImportar).toHaveBeenCalledWith(contenido, "combinar");
-    expect(document.querySelector("[role='status']")?.textContent).toContain("Se han añadido 3 sesiones.");
-  });
-
-  it("combinar una copia que no trae nada nuevo lo dice tal cual", async () => {
-    const onImportar = vi.fn().mockResolvedValue({ leccionesSinSitio: 0, sesionesNuevas: 0 });
-    await hastaConfirmar({ onImportar });
-    botonDe("Combinar con lo que hay").click();
-    await vi.waitFor(() => expect(document.querySelector("[role='status']")?.textContent)
-      .toContain("No traía ninguna sesión que no estuviera ya."));
-  });
-
-  it("sin manejador propio combina directamente en el almacén, sin duplicar", async () => {
-    const almacen = new AlmacenMemoria();
-    await almacen.guardar(sesionPrueba);
-    await hastaConfirmar({ almacen });
-    botonDe("Combinar con lo que hay").click();
-    await vi.waitFor(() => expect(document.querySelector("[role='status']")?.textContent).toContain("Se ha añadido una sesión."));
-    expect(await almacen.leerTodas()).toHaveLength(2);
-  });
-});
-
 describe("Progreso.svelte - sesiones recuperadas del respaldo", () => {
   it("dice cuántas sesiones se han recuperado tras un fallo de la base de datos", () => {
-    const almacen = Object.assign(new AlmacenMemoria(), { recuperadas: 3 });
     componente = mount(Progreso, {
       target: document.body,
-      props: { sesiones: [sesionPrueba], lecciones: LESSONS, tipoAlmacen: "sqlite", almacen, onBorrar: () => {} },
+      props: { sesiones: [sesionPrueba], lecciones: LESSONS, recuperadas: 3 },
     });
     flushSync();
     expect(document.querySelector(".recuperadas")?.textContent?.replace(/\s+/g, " "))
@@ -810,7 +447,7 @@ describe("Progreso.svelte - sesiones recuperadas del respaldo", () => {
   it("sin nada recuperado no dice nada", () => {
     componente = mount(Progreso, {
       target: document.body,
-      props: { sesiones: [sesionPrueba], lecciones: LESSONS, tipoAlmacen: "sqlite", almacen: new AlmacenMemoria(), onBorrar: () => {} },
+      props: { sesiones: [sesionPrueba], lecciones: LESSONS },
     });
     flushSync();
     expect(document.querySelector(".recuperadas")).toBeNull();
@@ -821,7 +458,7 @@ describe("Progreso.svelte - dirección visual 1a", () => {
   function montar(props: Record<string, unknown> = {}) {
     componente = mount(Progreso, {
       target: document.body,
-      props: { sesiones: [sesionPrueba], lecciones: LESSONS, tipoAlmacen: "sqlite", onBorrar: () => {}, ...props },
+      props: { sesiones: [sesionPrueba], lecciones: LESSONS, ...props },
     });
     flushSync();
   }
@@ -829,8 +466,11 @@ describe("Progreso.svelte - dirección visual 1a", () => {
   const filaDe = (titulo: string) => [...document.querySelectorAll("tbody tr")]
     .find((tr) => tr.querySelector("th")?.textContent?.includes(titulo))!;
 
+  /** Las tres primeras practicadas, y solo la primera superada. */
+  const TRES = LESSONS.slice(0, 3).map((l, i) => ({ ...sesionPrueba, leccion: l.id, pctAcierto: i === 0 ? 95 : 60 }));
+
   it("la insignia de cada fila acompaña a su etiqueta escrita", () => {
-    montar();
+    montar({ sesiones: TRES });
     const reposo = filaDe(LESSONS[0].title).querySelector(".insignia")!;
     expect(reposo.getAttribute("aria-hidden")).toBe("true");
     expect(reposo.textContent).toBe("✓");
@@ -842,7 +482,7 @@ describe("Progreso.svelte - dirección visual 1a", () => {
   });
 
   it("marca la lección en curso con texto además del fondo", () => {
-    montar({ leccionActual: LESSONS[1].id });
+    montar({ sesiones: TRES, leccionActual: LESSONS[1].id });
     expect(filaDe(LESSONS[1].title).classList.contains("actual")).toBe(true);
     expect(filaDe(LESSONS[1].title).querySelector("th")?.textContent).toContain("Estás aquí");
     expect(document.querySelectorAll("tr.actual")).toHaveLength(1);
@@ -854,19 +494,75 @@ describe("Progreso.svelte - dirección visual 1a", () => {
     expect(document.querySelector(".progreso")?.textContent).not.toContain("Estás aquí");
   });
 
-  it("la tarjeta de constancia solo lleva el color de celebración con ese tono", async () => {
-    montar();
+  it("la cifra de la semana solo lleva el color de celebración con ese tono", async () => {
+    const sesiones = [{ ...sesionPrueba, terminadaEn: new Date().toISOString() }];
+    montar({ sesiones });
     expect(document.querySelector(".global .constancia")).toBeNull();
     await unmount(componente!);
     document.body.replaceChildren();
-    montar({ celebra: true });
+    montar({ sesiones, celebra: true });
     expect(document.querySelector(".global .constancia dt")?.textContent).toBe("Esta semana");
   });
+});
 
-  it("las teclas flojas se distinguen con texto y cifra, no solo por color", () => {
-    montar({ teclas: new Map([["KeyA", { intentos: 10, aciertos: 6, msTotal: 8000 }]]) });
-    const floja = document.querySelector(".tecla-card.tecla-floja")!;
-    expect(floja.querySelector(".badge-floja")?.textContent).toBe("reforzar");
-    expect(floja.querySelector(".tecla-pct")?.textContent).toBe("60%");
+describe("Progreso.svelte - el mapa de teclas", () => {
+  const bien = { intentos: 20, aciertos: 20, msTotal: 20 * 250 };
+  function montar(teclas: [string, { intentos: number; aciertos: number; msTotal: number }][], props = {}): void {
+    componente = mount(Progreso, {
+      target: document.body,
+      props: { sesiones: [sesionPrueba], lecciones: LESSONS, teclas: new Map(teclas), ...props },
+    });
+    flushSync();
+  }
+  const grupo = (code: string) => document.querySelector(`.mapa [data-code="${code}"]`)?.getAttribute("data-grupo") ?? null;
+  const leyenda = () => [...document.querySelectorAll(".mapa li")].map((li) => li.textContent?.trim());
+
+  it("solo conviene repasar lo que se falla: pocos intentos o ir despacio es estar en camino", () => {
+    montar([
+      ["KeyA", bien],
+      ["KeyS", { intentos: 3, aciertos: 3, msTotal: 900 }],    // pocos intentos, todos bien
+      ["KeyD", { intentos: 3, aciertos: 0, msTotal: 900 }],    // pocos para decir nada
+      ["KeyF", { intentos: 30, aciertos: 30, msTotal: 60000 }], // lenta, sin un fallo
+      ["KeyJ", { intentos: 10, aciertos: 6, msTotal: 8000 }],  // esta sí
+    ]);
+    expect(["KeyA", "KeyS", "KeyD", "KeyF", "KeyJ", "KeyK"].map(grupo))
+      .toEqual(["soltura", "camino", "camino", "camino", "repasar", null]);
+    expect(leyenda()).toEqual([
+      "Te salen con soltura: 1. la A", "En camino: 3. la S, la D, la F", "Conviene repasar: 1. la J",
+    ]);
+  });
+
+  it("cada grupo lleva su marca además del color, y el dibujo se resume en su nombre", () => {
+    montar([["KeyA", bien], ["KeyS", { intentos: 3, aciertos: 3, msTotal: 900 }], ["KeyJ", { intentos: 10, aciertos: 6, msTotal: 8000 }]]);
+    const marcas = ["KeyA", "KeyS", "KeyJ"].map((c) => document.querySelector(`.mapa [data-code="${c}"] .marca`)?.getAttribute("d"));
+    expect(new Set(marcas).size).toBe(3);
+    expect(document.querySelector(".mapa > svg")?.getAttribute("aria-label"))
+      .toBe("Mapa del teclado. Te salen con soltura: 1. En camino: 1. Conviene repasar: 1.");
+  });
+
+  it("sin nada que repasar, el botón es seguir practicando", () => {
+    const onIrAPracticar = vi.fn();
+    montar([["KeyA", bien], ["KeyS", { intentos: 3, aciertos: 3, msTotal: 900 }]], { onIrAPracticar, onPracticarRefuerzo: () => {} });
+    const principales = [...document.querySelectorAll<HTMLButtonElement>("button.primario")];
+    expect(principales.map((b) => b.textContent)).toEqual(["Seguir practicando"]);
+    principales[0].click();
+    expect(onIrAPracticar).toHaveBeenCalledOnce();
+  });
+
+  it("vacío: el teclado sin colorear, una frase y un botón. Nada más", () => {
+    montar([["KeyA", bien]], { sesiones: [], onIrAPracticar: () => {} });
+    expect(document.querySelectorAll(".mapa [data-grupo]")).toHaveLength(0);
+    expect(document.querySelector(".progreso")?.textContent?.trim().replace(/\s+/g, " "))
+      .toMatch(/Aquí se irán encendiendo tus teclas\. Empezar a practicar$/);
+    expect(document.querySelectorAll("button")).toHaveLength(1);
+    expect(document.querySelector("details, table, dl, .aviso")).toBeNull();
+  });
+
+  it("el detalle empieza plegado y solo trae las lecciones practicadas", () => {
+    montar([]);
+    const detalle = document.querySelector("details")!;
+    expect(detalle.open).toBe(false);
+    expect(detalle.querySelector("summary")?.textContent).toBe("Ver el detalle");
+    expect(detalle.querySelectorAll('[aria-label="Marca por lección"] tbody tr')).toHaveLength(1);
   });
 });

@@ -7,7 +7,7 @@
    * tres maneras, porque el panel de progreso es *chrome* y ahí el lector de
    * pantalla sí importa: `role="img"` con un título y una descripción que dicen
    * lo esencial en una frase, un `<title>` por barra (que también da el aviso al
-   * pasar el ratón) y, debajo, la tabla con los mismos datos.
+   * pasar el ratón) y, en «Ver el detalle», la tabla con los mismos datos.
    *
    * SVG y no canvas, como el teclado: escala nítido al 200 %, se estiliza con
    * tokens y es inspeccionable.

@@ -8,7 +8,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { guardar, POR_DEFECTO, type Preferencias } from './lib/preferencias';
-import { boton, desdePausa, elegir, estado, irAInicio, tituloPractica } from './pruebas/navegar';
+import { abrirEsteEquipo, boton, botonTamano, desdePausa, elegir, estado, irAInicio, tituloPractica } from './pruebas/navegar';
 import { conFallos } from './pruebas/teclear';
 
 const SESION = {
@@ -67,8 +67,8 @@ afterEach(async () => {
 describe('tamaño del texto', () => {
   it('se puede agrandar ya en la primera pantalla, antes de elegir nada', async () => {
     await abrir({ tono: null }, []);
-    const grande = document.querySelector<HTMLButtonElement>('[aria-label="Texto al 200%"]')!;
-    expect(grande).not.toBeNull();
+    const grande = botonTamano('200%');
+    expect(grande).toBeDefined();
     grande.click();
     await tick();
     expect(document.documentElement.style.getPropertyValue('--ui-scale')).toBe('2');
@@ -404,8 +404,7 @@ describe('teclas recién dominadas', () => {
 describe('importar combinando', () => {
   it('junta la copia de otro equipo con lo que hay, y repetirlo no duplica', async () => {
     await abrir();
-    boton('Progreso').click();
-    await tick();
+    await abrirEsteEquipo();
     const copia = JSON.stringify({
       version: 1,
       sesiones: [SESION, { ...SESION, leccion: catalogo.lecciones[1].id, terminadaEn: '2026-11-02T10:00:00.000Z' }],
@@ -414,12 +413,12 @@ describe('importar combinando', () => {
     const guardadas = (): unknown[] => JSON.parse(localStorage.getItem('libretype.sesiones')!);
 
     for (const esperado of ['Se ha añadido una sesión.', 'No traía ninguna sesión que no estuviera ya.']) {
-      const input = document.querySelector<HTMLInputElement>('#panel-dialogo input[type="file"]')!;
+      const input = document.querySelector<HTMLInputElement>('.copias input[type="file"]')!;
       Object.defineProperty(input, 'files', { configurable: true, value: [new File([copia], 'c.json')] });
       input.dispatchEvent(new Event('change', { bubbles: true }));
-      await vi.waitFor(() => expect(boton('Combinar con lo que hay')).toBeDefined());
-      boton('Combinar con lo que hay').click();
-      await vi.waitFor(() => expect(document.querySelector('#panel-dialogo [role="status"].aviso-exito')?.textContent)
+      await vi.waitFor(() => expect(boton('Combinar')).toBeDefined());
+      boton('Combinar').click();
+      await vi.waitFor(() => expect(document.querySelector('.copias [role="status"]')?.textContent)
         .toContain(esperado));
       expect(guardadas()).toHaveLength(2);
     }

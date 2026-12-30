@@ -8,7 +8,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { guardar, POR_DEFECTO } from './lib/preferencias';
-import { abrirPanel, elegir } from './pruebas/navegar';
+import { abrirEsteEquipo, abrirPanel, boton, elegir } from './pruebas/navegar';
 
 vi.mock('./lib/storage/almacen', async (original) => {
   const real = await original<typeof import('./lib/storage/almacen')>();
@@ -93,6 +93,10 @@ describe('practicando en el respaldo', () => {
     await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
     const panel = await abrirPanel('Progreso');
     expect(panel.querySelector('[role="alert"]')?.textContent).toContain('No se ha podido abrir la base de datos');
-    expect(panel.querySelector('.perfiles')).toBeNull();
+    boton('Cerrar').click();
+    await tick();
+    const equipo = await abrirEsteEquipo();
+    expect(equipo.querySelector('.datos')?.textContent).toContain('No se ha podido abrir la base de datos');
+    expect(equipo.querySelector('.perfiles')).toBeNull();
   });
 });

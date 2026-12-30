@@ -1,16 +1,15 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte';
   import BarraSuperior from './lib/components/BarraSuperior.svelte';
+  import DatosYPersonas from './lib/components/DatosYPersonas.svelte';
   import Drill from './lib/components/Drill.svelte';
   import EditorTextoPropio from './lib/components/EditorTextoPropio.svelte';
   import EscenaRota from './lib/components/EscenaRota.svelte';
-  import Informe from './lib/components/Informe.svelte';
   import Inicio from './lib/components/Inicio.svelte';
   import LeccionCero from './lib/components/LeccionCero.svelte';
   import LeccionesPropias from './lib/components/LeccionesPropias.svelte';
   import PanelAjustes from './lib/components/PanelAjustes.svelte';
   import PanelSuperpuesto from './lib/components/PanelSuperpuesto.svelte';
-  import Perfiles from './lib/components/Perfiles.svelte';
   import Progreso from './lib/components/Progreso.svelte';
   import PruebaColocacion from './lib/components/PruebaColocacion.svelte';
   import QuienPractica from './lib/components/QuienPractica.svelte';
@@ -35,7 +34,7 @@
   import { enumerar, nombreTecla } from './lib/fallos';
   import { Intento, sesionDe } from './lib/intento.svelte';
   import type { Stats } from './lib/keyboard/engine';
-  import { contarDominadas, mapaDeDominio } from './lib/keyboard/dominio';
+  import { mapaDeDominio } from './lib/keyboard/dominio';
   import {
     abrirAlmacen, buscarPerfil, cargarDatos, PERFIL_PRINCIPAL,
     type Almacen, type ModoImportacion, type Perfil, type ResultadoRestauracion,
@@ -43,6 +42,7 @@
   import { guardarFichero } from './lib/ficheros';
   import { cargarRecuerdos, olvidarPerfil, olvidarPractica, recordar, SIN_RECUERDOS, type Recuerdos } from './lib/recuerdos';
   import { leerPolitica } from './lib/politica';
+  import { teclasConSoltura } from './lib/storage/comparacion';
   import { leccionesOxidadas } from './lib/storage/repaso';
   import { esRecord, resumirLecciones, type Sesion } from './lib/storage/progreso';
   import { leccionesSuperadas, OBJETIVO_PENDIENTE } from './lib/storage/objetivos';
@@ -69,6 +69,8 @@
 
   /** Solo hay un panel superpuesto a la vez. */
   let panel = $state<'ajustes' | 'progreso' | 'lecciones' | null>(null);
+  /** Con qué sección se abre Ajustes: «Ver mejor» salvo si se viene a traer una copia. */
+  let seccionAjustes = $state<'ver' | 'equipo'>('ver');
   /** Restaurando una copia: el panel que dirá cómo ha ido no se puede cerrar. */
   let importando = $state(false);
   /** Con qué se abre el formulario de «Tus lecciones», si viene de otro sitio. */
@@ -142,7 +144,7 @@
   const dominios = $derived(
     prefs.ayudaTeclado === 'siempre' ? new Map<string, number>() : mapaDeDominio(intento.teclas),
   );
-  const aprendidas = $derived(contarDominadas(mapaDeDominio(intento.teclas)));
+  const aprendidas = $derived(teclasConSoltura(intento.teclas).length);
 
   /**
    * Actualizaciones. Fuera del escritorio no hay nada que hacer, así que el
@@ -482,7 +484,25 @@
     }
   }
 
-  /** Rechaza si no se ha podido, para que el panel lo diga en vez de cerrarse. */
+  /** Desde Inicio, a las copias de «Este equipo» con el foco en el botón que las trae. */
+  async function traerCopia(): Promise<void> {
+    seccionAjustes = 'equipo';
+    panel = 'ajustes';
+    await tick();
+    seccionAjustes = 'ver';
+    document.querySelector<HTMLElement>('.copias .importar')?.focus();
+  }
+
+  /** Desde Progreso, a lo que toca; con el curso acabado, a repasar. */
+  function seguirPracticando(): void {
+    if (toca) void elegirLeccion(toca.id);
+    else void activarContinua();
+  }
+
+  /**
+   * Rechaza si no se ha podido, para que el panel lo diga. Si va bien, el panel sigue
+   * abierto, que es donde se cuenta, con el foco en su título: el botón se ha ido.
+   */
   async function borrarProgreso(): Promise<void> {
     try {
       await almacen?.borrarTodo();
@@ -498,8 +518,12 @@
     textoPropio = '';
     textoPropioActivo = '';
     enEdicionPropio = true;
+    descartarIntento();
+    refuerzo = null;
     fijarLeccion(catalogo.primera.id);
-    await irAInicio();
+    vista = 'inicio';
+    await tick();
+    dialogo?.enfocarTitulo();
   }
 
   /** El último texto propio se recuerda según se escribe: cerrar no puede perderlo. */
@@ -899,7 +923,7 @@
           onCero={abrirCero}
           onColocacion={abrirColocacion}
           onCambiarPersona={() => (vista = 'perfil')}
-          onTraerCopia={() => (panel = 'progreso')}
+          onTraerCopia={() => void traerCopia()}
         />
       {:else if vista === 'tono'}
         <!-- El tamaño va ya aquí: quien necesita la letra grande no puede tener que
@@ -1047,40 +1071,42 @@
           {actualizador}
           {estadoAct}
           onProbarSonido={(cual, volumen) => sonido[cual](volumen)}
-        />
+          seccionInicial={seccionAjustes}
+        >
+          {#snippet equipo()}
+            <DatosYPersonas
+              {sesiones}
+              teclas={intento.teclas}
+              {perfiles}
+              activo={perfilActivo}
+              {tipoAlmacen}
+              {errorAlmacen}
+              onCambiarPerfil={(id) => void cambiarDePerfil(id)}
+              onCrearPerfil={crearPerfil}
+              onRenombrarPerfil={renombrarPerfil}
+              onBorrarPerfil={borrarPerfil}
+              onExportar={exportarProgreso}
+              onImportar={importarProgreso}
+              onBorrar={borrarProgreso}
+            />
+          {/snippet}
+        </PanelAjustes>
       {:else}
         <Progreso
           {sesiones}
           lecciones={catalogo.lecciones}
           leccionesPropias={propias}
-          {tipoAlmacen}
           {errorAlmacen}
-          {almacen}
+          recuperadas={almacen?.recuperadas}
           teclas={intento.teclas}
           cursoActual={catalogo.cursoDe(leccionId)?.id}
           {layout}
-          onBorrar={borrarProgreso}
-          onExportar={exportarProgreso}
-          onImportar={importarProgreso}
           onPracticarRefuerzo={practicarRefuerzo}
           onGestionarLecciones={() => abrirLecciones()}
-          onIrAPracticar={cerrarPanel}
-          alias={perfiles.length > 1 ? aliasActivo : ''}
+          onIrAPracticar={seguirPracticando}
           leccionActual={vista === 'leccion' && !refuerzo ? leccionId : null}
           celebra={prefs.tono === 'juego'}
         />
-        <!-- Con SQLite caído los perfiles de verdad no se pueden leer: no se gestionan. -->
-        {#if !errorAlmacen && perfiles.length > 0}
-          <Perfiles
-            {perfiles}
-            activo={perfilActivo}
-            onCambiar={(id) => void cambiarDePerfil(id)}
-            onCrear={crearPerfil}
-            onRenombrar={renombrarPerfil}
-            onBorrar={borrarPerfil}
-          />
-        {/if}
-        <Informe alias={aliasActivo || 'este equipo'} {sesiones} teclas={intento.teclas} />
       {/if}
     </PanelSuperpuesto>
   {/if}

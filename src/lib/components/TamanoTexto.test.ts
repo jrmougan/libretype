@@ -17,6 +17,13 @@ function montar(props: { escala: number; conDeslizador?: boolean }) {
   return onCambiar;
 }
 
+/** Lo que se anuncia: el contenido visible, sin lo decorativo. */
+function nombre(b: HTMLElement): string {
+  const copia = b.cloneNode(true) as HTMLElement;
+  copia.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+  return copia.textContent!.replace(/\s+/g, ' ').trim();
+}
+
 describe('TamanoTexto.svelte', () => {
   it('ofrece cuatro valores fijos en un grupo con nombre y marca el elegido', () => {
     montar({ escala: 1.5 });
@@ -24,7 +31,7 @@ describe('TamanoTexto.svelte', () => {
     expect(document.getElementById(grupo.getAttribute('aria-labelledby')!)?.textContent)
       .toContain('150%');
     const botones = [...grupo.querySelectorAll('button')];
-    expect(botones.map((b) => b.getAttribute('aria-label')))
+    expect(botones.map((b) => nombre(b)))
       .toEqual(['Texto al 100%', 'Texto al 125%', 'Texto al 150%', 'Texto al 200%']);
     expect(botones.map((b) => b.getAttribute('aria-pressed')))
       .toEqual(['false', 'false', 'true', 'false']);
@@ -32,7 +39,7 @@ describe('TamanoTexto.svelte', () => {
 
   it('un clic fija el valor exacto, sin tener que acertar con el deslizador', () => {
     const onCambiar = montar({ escala: 1 });
-    document.querySelector<HTMLButtonElement>('[aria-label="Texto al 200%"]')!.click();
+    [...document.querySelectorAll('button')].find((b) => nombre(b) === 'Texto al 200%')!.click();
     expect(onCambiar).toHaveBeenCalledWith(2);
   });
 

@@ -70,8 +70,19 @@ export async function desdePausa(texto: string): Promise<void> {
   await pulsar(boton(texto, document.querySelector('.pausa-cartel')!), texto);
 }
 
+/** Los botones de tamaño, por su valor: «200%». Delante llevan una muestra decorativa. */
+export const botonTamano = (valor: string): HTMLButtonElement =>
+  [...document.querySelectorAll('button')].find((b) => limpio(b).endsWith(`Texto al ${valor}`))!;
+
 export async function abrirPanel(cual: 'Progreso' | 'Ajustes'): Promise<HTMLElement> {
   await irAInicio();
   await pulsar(boton(cual), cual);
   return document.querySelector<HTMLElement>('#panel-dialogo')!;
+}
+
+/** Personas, copias, borrado e informe: Ajustes, en la pestaña «Este equipo». */
+export async function abrirEsteEquipo(): Promise<HTMLElement> {
+  const panel = await abrirPanel('Ajustes');
+  await pulsar(boton('Este equipo', panel), 'Este equipo');
+  return panel;
 }

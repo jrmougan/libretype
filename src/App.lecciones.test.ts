@@ -69,20 +69,28 @@ afterEach(async () => {
 });
 
 describe('el camino y tus lecciones', () => {
-  it('desde Inicio se llega en un clic a cada lección, a los cuatro modos, a la colocación y a la lección cero', async () => {
-    await abrir([], undefined, catalogo.lecciones.map((l) => ({ ...SESION, leccion: l.id, pctAcierto: 95 })));
-    for (const l of catalogo.lecciones) {
-      await elegir(l.id);
-      expect(titulo()).toBe(l.title);
-    }
+  const COMPLETO = catalogo.lecciones.map((l) => ({ ...SESION, leccion: l.id, pctAcierto: 95 }));
+
+  // Por etapas: montar dieciséis prácticas en un solo test lo acercaba a su límite.
+  it.each(catalogo.etapas().map((e) => [e.titulo, e.lecciones] as const))(
+    'desde Inicio se llega en un clic a las lecciones de «%s»', async (_n, lecciones) => {
+      await abrir([], undefined, COMPLETO);
+      for (const l of lecciones) {
+        await elegir(l.id);
+        expect(titulo()).toBe(l.title);
+      }
+    }, 15_000);
+
+  it('y a los cuatro modos, a la lección cero y a la colocación', async () => {
+    await abrir();
     for (const [modo, nombre] of [['continua', 'Repasar lo aprendido'], ['fluidez', 'Coger soltura']]) {
       await elegir(modo);
       expect(titulo()).toBe(nombre);
     }
-    await elegir('propio');
-    expect(document.querySelector('#texto-propio-input')).not.toBeNull();
-    await elegir('cero');
-    expect(document.querySelector('.cero')).not.toBeNull();
+    for (const [adonde, senal] of [['propio', '#texto-propio-input'], ['cero', '.cero'], ['colocacion', '.prueba'], ['gestionar', '#panel-dialogo']]) {
+      await elegir(adonde);
+      expect(document.querySelector(senal), adonde).not.toBeNull();
+    }
     expect(document.querySelector('#selector-leccion')).toBeNull();
   });
 

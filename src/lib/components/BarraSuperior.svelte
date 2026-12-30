@@ -71,7 +71,7 @@
       <Icono nombre="pausa" />Pausar<kbd aria-hidden="true">Esc</kbd>
     </button>
   {:else}
-    <h1 class="logo"><Marca tamano={1.75} /><span>Libre<span class="logo-type">Type</span></span></h1>
+    <h1 class="logo"><Marca tamano={1.5} /><span>Libre<span class="logo-type">Type</span></span></h1>
 
     <div class="acciones">
       <!--
@@ -139,6 +139,7 @@
   button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); white-space: nowrap; }
   h1 { margin: 0; }
   .logo {
+    line-height: 1;
     display: flex;
     align-items: center;
     gap: var(--space-2);

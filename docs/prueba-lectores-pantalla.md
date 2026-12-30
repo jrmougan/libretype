@@ -22,7 +22,7 @@ comprueban atributos (`role`, `aria-*`), no lo que de verdad se anuncia.
 **Lo que no se evalúa aquí:** la práctica en sí no está pensada para personas
 ciegas (el modo específico queda fuera de la 1.0). Lo que sí se exige —EN 301
 549, RD 1112/2018— es que el *chrome* sea operable y se entienda: la barra, Inicio,
- Ajustes, Progreso y los diálogos. También lo usan personas
+Ajustes, Progreso y los diálogos. También lo usan personas
 con baja visión que se apoyan en el lector a ratos.
 
 ## Preparación

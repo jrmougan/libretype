@@ -119,6 +119,22 @@ describe('lo que dejaba la pantalla rota', () => {
   });
 });
 
+describe('AvPág en un panel', () => {
+  it('desplaza lo de dentro aunque el foco esté en el título', async () => {
+    await abrir();
+    boton('Progreso').click();
+    await tick();
+    const cuerpo = document.querySelector<HTMLElement>('.panel-cuerpo')!;
+    Object.defineProperty(cuerpo, 'clientHeight', { configurable: true, value: 500 });
+    const e = new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true });
+    document.querySelector('.panel-cab h2')!.dispatchEvent(e);
+    expect(cuerpo.scrollTop).toBe(450);
+    expect(e.defaultPrevented).toBe(true);
+    // Y es la referencia de los `.sr-only`: colgando del diálogo, lo desplazaban a él.
+    expect(panelSvelte).toMatch(/\.panel-cuerpo\s*\{[^}]*position:\s*relative;/);
+  });
+});
+
 describe('controles de la lección', () => {
   it('empezar de nuevo existe una sola vez, en la pausa, y no en la barra', async () => {
     await practicar();

@@ -152,11 +152,13 @@
     color: var(--fg-muted);
   }
   .superada .estado { color: var(--ok); font-weight: 700; }
+  /* Sobre el fondo hundido del ratón, --ok se queda en 4,3:1 en claro. */
+  .superada:hover .estado { color: var(--fg); }
   .disponible .estado, .toca .estado { color: var(--accent-ink); font-weight: 700; }
   /* La que toca se ve de un vistazo: contorno grueso y papel de acento, y lo dice. */
   .toca { background: var(--accent-soft); box-shadow: inset 0 0 0 var(--borde-grueso) var(--accent); border-color: var(--accent); }
   .toca .numero { color: var(--accent-ink); }
-  .toca:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-soft) 88%, var(--accent)); }
+  .toca:hover:not(:disabled) { background: var(--accent-soft); }
   /* Sin caja de papel, pero con todo su texto a la vista: es lo que viene. */
   .cerrada { background: transparent; border-style: dashed; }
   .cerrada .texto { font-weight: 500; }

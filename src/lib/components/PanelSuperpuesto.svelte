@@ -28,6 +28,7 @@
 
   let dialogo = $state<HTMLDialogElement | null>(null);
   let cabecera = $state<HTMLElement | null>(null);
+  let cuerpo = $state<HTMLElement | null>(null);
   /** Lo estamos cerrando nosotros: el `close` que llega después no hay que atenderlo. */
   let cerrando = false;
 
@@ -49,6 +50,13 @@
   /** Para cuando cambia lo de dentro sin cerrarlo: el botón pulsado se ha ido. */
   export function enfocarTitulo(): void {
     cabecera?.focus();
+  }
+
+  /** Al abrir, el foco está en el título, que no se desplaza: AvPág no haría nada. */
+  function alPulsar(e: KeyboardEvent): void {
+    if (!cuerpo || cuerpo.contains(e.target as Node) || (e.key !== 'PageDown' && e.key !== 'PageUp')) return;
+    e.preventDefault();
+    cuerpo.scrollTop += (e.key === 'PageDown' ? 0.9 : -0.9) * cuerpo.clientHeight;
   }
 
   function pedirCierre(): void {
@@ -77,13 +85,14 @@
   aria-label={etiqueta}
   oncancel={(e) => { e.preventDefault(); pedirCierre(); }}
   onclose={alCerrarse}
+  onkeydown={alPulsar}
 >
   <div class="panel-caja caja-{ancho}">
     <div class="panel-cab">
       <h2 tabindex="-1" bind:this={cabecera}>{titulo}</h2>
       <button onclick={pedirCierre} disabled={bloqueado}>Cerrar</button>
     </div>
-    <div class="panel-cuerpo">
+    <div class="panel-cuerpo" bind:this={cuerpo}>
       {@render children()}
     </div>
   </div>
@@ -145,6 +154,9 @@
   .panel-cab h2 { margin: 0; font-size: calc(1.5rem * var(--ui-scale)); line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
   /* El panel sí se desplaza por dentro: es lo que evita que lo haga la página. */
   .panel-cuerpo {
+    /* La referencia de lo que va en `absolute` dentro (los `.sr-only` de las tablas):
+       sin ella cuelgan del diálogo y lo hacen medir lo que el contenido entero. */
+    position: relative;
     min-height: 0;
     overflow-y: auto;
     padding: var(--space-4) var(--space-6) var(--space-6);

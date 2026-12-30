@@ -1,3 +1,4 @@
+import caminoSvelte from "./components/Camino.svelte?raw";
 import barraSvelte from "./components/BarraSuperior.svelte?raw";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -340,6 +341,16 @@ describe("Paleta: texto sobre sus fondos (WCAG 1.4.3, 4,5:1)", () => {
       for (const fondo of ["--accent-soft", "--ok-bg", "--pending-bg", "--error-bg"]) par("--fg", fondo);
     });
 
+    it(`${tema}: el estado de una lección del camino, también con el ratón encima`, () => {
+      // «Superada» en --ok y «Disponible» en --accent-ink. Con el ratón el fondo es el
+      // hundido, donde --ok no llega: ahí «Superada» pasa a --fg.
+      par("--ok", "--surface");
+      par("--accent-ink", "--surface");
+      par("--accent-ink", "--surface-sunken");
+      par("--fg", "--surface-sunken");
+      expect(caminoSvelte).toMatch(/\.superada:hover \.estado \{ color: var\(--fg\); \}/);
+    });
+
     it(`${tema}: el contorno de controles llega a 3:1 (WCAG 1.4.11)`, () => {
       for (const fondo of ["--bg", "--surface", "--surface-sunken"]) {
         expect(contrast(t("--border-strong"), t(fondo))).toBeGreaterThanOrEqual(3);
@@ -450,6 +461,11 @@ describe("Alto contraste propio", () => {
         for (const fondo of ["--accent-soft", "--ok-bg", "--pending-bg", "--error-bg"]) {
           expect(contrast(t["--fg"], t[fondo]), `--fg sobre ${fondo}`).toBeGreaterThanOrEqual(7);
         }
+      });
+
+      it("el estado de una lección del camino también se lee con el ratón encima", () => {
+        expect(contrast(t["--fg"], t["--surface-sunken"])).toBeGreaterThanOrEqual(7);
+        expect(contrast(t["--accent-ink"], t["--surface-sunken"])).toBeGreaterThanOrEqual(7);
       });
 
       it("la letra atenuada de una tecla casi dominada sigue a 4,5:1 o más", () => {

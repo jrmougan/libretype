@@ -12,6 +12,9 @@
    * SVG y no canvas, como el teclado: escala nítido al 200 %, se estiliza con
    * tokens y es inspeccionable.
    *
+   * Con un solo día no hay evolución que enseñar: una barra sola era un bloque de color de
+   * lado a lado que no decía nada. En su lugar va una frase.
+   *
    * Sin metas ni líneas de objetivo: es tu evolución, no una comparación con
    * nadie ni con una cifra que haya que alcanzar.
    */
@@ -33,24 +36,26 @@
 
   const maximo = $derived(Math.max(1, ...dias.map((d) => d.ppmMedia)));
   const paso = $derived((W - 2 * M.lado) / Math.max(dias.length, 1));
-  const ancho = $derived(Math.max(2, paso - 2));
+  /** Con pocos días, tope: una barra más ancha que alta deja de leerse como barra. */
+  const ANCHO_MAX = 28;
+  const ancho = $derived(Math.min(ANCHO_MAX, Math.max(2, paso - 2)));
   const barras = $derived(dias.map((d, i) => {
     const h = Math.max(2, (d.ppmMedia / maximo) * alto);
-    return { d, x: M.lado + i * paso + 1, y: M.arriba + alto - h, h };
+    return { d, x: M.lado + i * paso + (paso - ancho) / 2, y: M.arriba + alto - h, h };
   }));
 
   const descripcion = $derived.by(() => {
-    if (dias.length === 0) return '';
+    if (dias.length < 2) return '';
     const [primero, ultimo] = [dias[0], dias[dias.length - 1]];
-    return dias.length === 1
-      ? `${fecha(primero.fecha)}: ${primero.ppmMedia} palabras por minuto de media.`
-      : `Del ${fecha(primero.fecha)} al ${fecha(ultimo.fecha)}, ${dias.length} días con práctica. ` +
+    return `Del ${fecha(primero.fecha)} al ${fecha(ultimo.fecha)}, ${dias.length} días con práctica. ` +
         `El primero, ${primero.ppmMedia} palabras por minuto de media; el último, ${ultimo.ppmMedia}. ` +
         `El día más alto, ${maximo}.`;
   });
 </script>
 
-{#if dias.length > 0}
+{#if dias.length === 1}
+  <p class="grafica un-dia">Cuando practiques otro día verás aquí cómo vas.</p>
+{:else if dias.length > 1}
   <figure class="grafica">
     <svg viewBox="0 0 {W} {H}" role="img" aria-labelledby="graf-tit graf-desc">
       <title id="graf-tit">Palabras por minuto, media de cada día</title>
@@ -65,7 +70,7 @@
         {#if i === 0 || i === barras.length - 1}
           <text class="valor" x={b.x + ancho / 2} y={b.y - 4} text-anchor="middle">{b.d.ppmMedia}</text>
           <text class="eje" x={b.x + ancho / 2} y={H - 6}
-                text-anchor={barras.length === 1 ? 'middle' : i === 0 ? 'start' : 'end'}>{fecha(b.d.fecha)}</text>
+                text-anchor={ancho === ANCHO_MAX ? 'middle' : i === 0 ? 'start' : 'end'}>{fecha(b.d.fecha)}</text>
         {/if}
       {/each}
     </svg>
@@ -83,6 +88,7 @@
     background: var(--surface-sunken);
     border-radius: var(--radius-card);
   }
+  .un-dia { font-size: var(--text-md); color: var(--fg-muted); }
   /* Con todo el ancho del panel, la proporción del viewBox daría una gráfica
      más alta que la ventana: se acota la altura y se centra. */
   svg {

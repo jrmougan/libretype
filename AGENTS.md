@@ -301,6 +301,30 @@ Reglas del tono, que no son negociables sin rehacer el razonamiento:
   recorre `src/` buscando quién interpola el umbral, y los tests de `App` y
   `Progreso` que recorren el DOM montado.
 
+## Glosario
+
+Una cosa, un nombre. Lo mismo se llamaba texto, tanda, tramo, sesión, intento o ejercicio
+según la pantalla. En lo que lee la persona:
+
+| Se dice | Qué es | No se dice |
+|---|---|---|
+| lección | cada paso del camino, y las que escribe la persona | ejercicio, nivel |
+| práctica | cada vez que se hace algo | tanda, tramo, sesión, intento |
+| superada | la lección terminada con buena precisión | aprobada, completada, desbloqueada |
+| se abre al superar la anterior | lo que le falta a una cerrada | bloqueada, desbloquear |
+| con soltura | la tecla que ya sale bien y a buen ritmo | dominada, sin mirar |
+| repasar | volver sobre lo que ya se conoce | vocabulario acumulado, refuerzo |
+
+«Texto» es solo lo que se teclea. En el código y en los identificadores guardados siguen
+los nombres de siempre (`sesion`, `refuerzo`, `fluidez`): cambiarlos rompería el histórico.
+Practicar unas teclas se titula igual que el botón que lleva allí («Practicar la E y la
+J»), y la explicación no lo repite.
+
+`glosario.test.ts` recorre el código sin comentarios buscando los términos retirados, y es
+más estricto con Inicio, el camino, «Tus lecciones», el texto propio, la prueba y los
+títulos y explicaciones de cada forma de practicar. Progreso, la pausa y el resultado aún
+dicen «intento», «sesión» o «tanda» en algún sitio: al tocarlos, aplicarlo y añadirlos.
+
 ## El resultado
 
 `src/lib/resultado.ts` decide qué se dice al acabar y qué se ofrece; `ResultadoLeccion.svelte`
@@ -512,14 +536,32 @@ si se repiten o si usan uno reservado.
 Todas entran por `lecciones/ejercicio.ts` como un tipo más de `Seleccion`, para que
 `App` siga teniendo un solo `<Drill>`:
 
-- **Fluidez** (`lecciones/fluidez.ts`): tandas de las palabras y bigramas más
-  frecuentes del curso (datos del curso: `frecuentes`, `bigramas`). La meta es el
-  ritmo propio —la mediana de las últimas tandas limpias—, nunca una cifra fija ni a
-  costa de la precisión. No fija marca global: sus textos no se comparan con nada.
-- **Prueba de colocación** (`lecciones/colocacion.ts`): para quien ya escribe algo.
-  Tramos cortos, uno por lección, que se guardan como **sesiones normales de esa
-  lección**; es el catálogo de siempre quien la abre. Se ofrece desde Inicio,
-  nunca por edad, y no enseña cifras.
+- **Fluidez** (`lecciones/fluidez.ts`): las palabras y bigramas más frecuentes del
+  curso (datos del curso: `frecuentes`, `bigramas`). La meta es el ritmo propio —la
+  mediana de las últimas veces con buena precisión—, nunca una cifra fija ni a costa de
+  la precisión. No fija marca global: sus textos no se comparan con nada.
+- **«Busca tu punto de partida»** (`lecciones/colocacion.ts`), la prueba de colocación
+  para quien ya escribe algo. Se ofrece desde Inicio, nunca por edad.
+
+Cómo funciona la prueba:
+
+- **Son partes con texto escrito a mano** (`Curso.colocacion`), cinco en español. Cortar
+  palabras de cada lección daba por superados «Números» con cinco cifras y «Mayúsculas»
+  con cuatro letras. `garantias.ts` exige a cada parte que solo use lo enseñado y que
+  toque **todo** lo que estrenan sus lecciones (de las mayúsculas, doce, entre las dos
+  manos). Un curso sin partes tiene una por lección (`tramoDe`).
+- **Al añadir una lección al final del curso hay que ampliar la última parte** (`hasta` y
+  su texto): si no, la garantía falla.
+- Superar una parte guarda **una sesión normal por cada lección que cubre y no estaba
+  superada**; quien abre es el catálogo de siempre. Caracteres y tiempo se **reparten**
+  (`repartirSesion`), y la velocidad y la precisión son las de la parte entera.
+- Coste asumido: esas sesiones no se anuncian como récord, pero quedan como marca de su
+  lección y cuentan para la mejor marca. Excluirlas pide una columna que diga de dónde
+  viene cada fila; guardar velocidad cero sería mentir en el dato.
+- **Una parte que cuesta no guarda nada.** Se puede repetir una vez; a la segunda se para
+  y dice por qué lección seguir. «Parte 2 de 5» va en el título, porque la explicación se
+  pliega con la letra grande. Ni cifras, ni umbral, ni qué se falló.
+- El foco va al título de cada tarjeta, no al botón: quien teclea va lanzado.
 
 ### Lecciones personalizadas
 

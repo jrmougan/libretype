@@ -52,7 +52,7 @@ distribución (`apt policy libwebkit2gtk-4.1-0`).
 - [ ] Abre en menos de 5 segundos en un equipo de aula normal.
 - [ ] Pregunta cómo prefieres la aplicación y luego enseña la colocación de
   manos.
-- [ ] En Ajustes → Actualizaciones dice que se instaló con apt y que no
+- [ ] En Ajustes → Este equipo → Actualizaciones dice que se instaló con apt y que no
   consulta nada por internet. **No tiene que aparecer el botón «Buscar
   ahora».**
 - [ ] Existe `~/.config/io.github.jrmougan.libretype/libretype.db` después de
@@ -83,7 +83,7 @@ En la lección «Tildes»:
 - [ ] `ñ`, `ü` (con `Mayús`+`´` y `u`) y `¿` `¡` se escriben y cuentan bien.
 - [ ] `Esc` a mitad de un acento (después de `´`, antes de la vocal) cancela
   el acento y **no** pausa; `Esc` sin acento a medias sí pausa.
-- [ ] Con Ajustes → «Ignorar repeticiones muy rápidas» activado, las tildes
+- [ ] Con Ajustes → Practicar → «Ignorar repeticiones muy rápidas» activado, las tildes
   siguen escribiéndose igual.
 - [ ] En la lección «Correo, precios y porcentajes», `@` y `€` salen con
   `AltGr` y el teclado en pantalla resalta `AltGr` y la tecla correcta.
@@ -96,7 +96,7 @@ secuencia exacta y la salida de las órdenes anteriores.
 
 ## 4. Perfiles y equipo compartido
 
-- [ ] Crear dos perfiles desde Progreso → «Quién practica en este equipo». Al
+- [ ] Crear dos perfiles desde Ajustes → Este equipo. Al
   cerrar y volver a abrir, pregunta «¿Quién practica?».
 - [ ] Cada perfil conserva su lección, sus teclas aprendidas y sus lecciones
   propias.
@@ -121,9 +121,9 @@ selector de ficheros del sistema.
   fichero `libretype-progreso-…json` está en Descargas (`xdg-user-dir
   DOWNLOAD`). Exportar dos veces el mismo día no pisa la primera.
 - [ ] Copiarla al USB e importarla en otro equipo recupera el progreso. Con
-  progreso ya en el equipo, «Combinar con lo que hay» junta los dos sin
+  progreso ya en el equipo, «Combinar» junta los dos sin
   duplicar; repetirlo dice que no traía nada nuevo.
-- [ ] Progreso → Para el docente → Abrir copias de varios alumnos permite
+- [ ] Ajustes → Este equipo → Para el docente → Abrir copias de varios alumnos permite
   elegir varios ficheros a la vez en el selector de GTK y los junta en la tabla.
 - [ ] «Guardar como página» deja un `informe-…html` en Descargas que se abre
   en el navegador de la distribución y se imprime desde él.
@@ -133,7 +133,7 @@ selector de ficheros del sistema.
 
 ## 6. Tamaño y accesibilidad
 
-- [ ] Al 200% (Ajustes → Tamaño del texto), en una pantalla de 1366×768,
+- [ ] Al 200% (Ajustes → Ver mejor), en una pantalla de 1366×768,
   se ven a la vez el texto, la pista y el teclado.
 - [ ] Con el lector de pantalla Orca activo, los menús, Ajustes y Progreso se
   leen y se manejan solo con teclado.

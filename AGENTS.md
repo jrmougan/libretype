@@ -100,8 +100,30 @@ mover la posición de la lección**. Los sellos de tiempo van sobre `committed`.
 `input` con el texto final llega *antes* del `compositionend` y si no la lección
 se queda clavada en la letra acentuada.
 
+**El cursor espera** (`keyboard/avance.ts`). Ante un carácter equivocado la posición
+no avanza: se anota el fallo y se sigue al acertar, sin obligar a borrar. Antes se
+comparaba posición a posición, y una letra de más dejaba en rojo el resto de la
+lección. Reglas:
+
+- Es una función pura de `committed` frente al objetivo. **El valor del campo no se
+  toca**: conserva también lo equivocado, y por eso Retroceso funciona solo.
+- **Un fallo por posición y por intento**, y manda el primer intento: diez teclas mal
+  son un fallo, y borrar y repetir ni suma aciertos ni los quita. Precisión =
+  posiciones a la primera entre posiciones intentadas; `Stats.typed` son posiciones
+  completadas y nunca pasa del total. La lección termina al acertar la última.
+- `onTecla` avisa una vez por posición; al corregir, nada.
+- **Bloq Mayús** no es un fallo: se detecta con `getModifierState` y, de respaldo, con
+  dos letras seguidas que solo difieren en la caja. Una sola queda en duda hasta la
+  siguiente. Mientras está puesto se avisa y se señala su tecla.
+- **La pausa no se resta de los sellos**: el tope de 2 s por hueco de `computeStats` ya
+  la descuenta. Hacerlo dos veces regalaba récords.
+
 Otras piezas:
 
+- `pista.ts` — las frases de la pista, en un solo sitio para la vista (`PistaDedo`) y la
+  región viva (`Drill`). La Mayús que se señala es solo la de la mano contraria a la
+  letra, aunque al teclear valga cualquiera. Tras un fallo nombra la salida, no el
+  error. La región viva son dos nodos que se turnan, o una frase repetida quedaría muda.
 - `layouts.ts` — tabla ES-ISO con `code`, modificadores, dedo y fila de reposo,
   más `compose` (los acentos son dos pulsaciones). `buildIndex()` da el índice
   inverso carácter → pasos de tecla.
@@ -138,9 +160,12 @@ Con la letra al 200% no cabe todo a tamaño completo, así que hay un **orden de
 sacrificio explícito** y conviene respetarlo:
 
 1. Se pliega la explicación de la lección (`espacioJusto`).
+   La pista mide siempre 68px (por `--ui-scale`): ni un fallo ni una mayúscula pueden
+   cambiarla de alto, porque saltaría el teclado.
    Con el mismo `espacioJusto`, la pista (`PistaDedo.svelte`) pliega la
    tarjeta de manos, encoge la teja y pasa a una sola línea de alto fijo: el
-   título no se va nunca, y la descripción solo sigue si cabe a su lado. Si la
+   título no se va nunca, y la descripción solo sigue si cabe a su lado. Las frases
+   de esa línea son más cortas y, por debajo de 1180px, abrevian «der.» e «izq.». Si la
    fila pudiera crecer, el teclado saltaría con cada tilde o mayúscula.
 2. El texto se desplaza dentro de su caja (`max-height: 30vh`).
 3. El teclado se encoge, **pero nunca por debajo de `min(34vh, 230px)`**: un
@@ -261,8 +286,9 @@ una media de semanas; esto es solo el intento que acaba.
 
 Los intentos se atribuyen a la tecla del carácter **objetivo**, no al `keydown`:
 los spikes demostraron que no se puede emparejar un carácter confirmado con la
-tecla que lo produjo. En una vocal con tilde cuentan las dos teclas —el acento y
-la vocal— con el mismo resultado; es una aproximación deliberada.
+tecla que lo produjo. Cuenta solo el primer intento de cada posición. En una vocal
+con tilde cuentan las dos teclas —el acento y la vocal— con el mismo resultado; es una
+aproximación deliberada.
 
 ## Lección cero
 
@@ -692,7 +718,9 @@ avise. Los dos bugs que ha tenido el motor están fijados como tests con nombre.
 `App.roadmap.test.ts`, `App.perfiles.test.ts` y `App.respaldo.test.ts` comprueban,
 con la aplicación montada, que cada pieza de las fases 0 a 3 del `ROADMAP.md` está
 conectada. Tecleando en una lección ya practicada hay que escribir el texto que se
-enseña, no `leccion.text`: a partir del segundo intento es uno nuevo.
+enseña, no `leccion.text`: a partir del segundo intento es uno nuevo. Para terminar una
+lección con fallos, `conFallos()` de `src/pruebas/teclear.ts`: como el cursor espera,
+`'x'.repeat(n)` no acaba nunca.
 
 `progreso.test.ts` cubre la agregación y los dos almacenes; el caso que más
 importa es que un intento rápido y lleno de fallos no fije récord.
@@ -708,7 +736,13 @@ Los dos bugs encontrados hasta ahora **compilaban limpios y pasaban
 `svelte-check` sin errores**. Eran de orden y de estado de composición, y solo
 aparecieron ejecutando la app.
 
-`Esc` para pausar y el filtro de rebote se escuchan en el propio `<textarea>` y no
+En el campo se cancelan Intro (si no toca un salto de línea), las flechas, Inicio, Fin,
+las páginas y la autorrepetición de las teclas de un carácter: movían un cursor que no
+se ve o metían letras de más. No se tocan Retroceso, las teclas muertas, Tab ni los
+atajos. El Intro que cierra el resultado puede llegar sin `keydown`, y por eso se corta
+también en `beforeinput`.
+
+Eso, `Esc` para pausar y el filtro de rebote se escuchan en el propio `<textarea>` y no
 tocan una composición a medias (`isComposing`, `keyCode` 229, o una entrada de
 composición): ahí la tecla es del método de entrada. Hay tests con las trazas reales,
 pero es justo lo que hay que probar a mano.

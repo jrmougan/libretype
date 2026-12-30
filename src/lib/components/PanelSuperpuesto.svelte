@@ -144,7 +144,12 @@
     box-shadow: var(--shadow-panel);
   }
   /* Ajustes va en dos columnas al 100% (una con la letra grande). */
-  .panel-caja.caja-ajustes { width: min(calc(65rem * var(--ui-scale)), 100%); }
+  /* Y de alto fijo: cada sección mide lo suyo, y si la caja la siguiera, las pestañas y
+     «Cerrar» se moverían bajo el puntero al cambiar. Lo que se desplaza es el contenido. */
+  .panel-caja.caja-ajustes {
+    width: min(calc(65rem * var(--ui-scale)), 100%);
+    height: min(calc(52rem * var(--ui-scale)), 100%);
+  }
   .panel-caja.caja-lecciones { width: min(calc(44rem * var(--ui-scale)), 100%); }
   .panel-cab {
     display: flex; align-items: center; justify-content: space-between;
@@ -153,6 +158,9 @@
     border-bottom: 1px solid var(--border);
   }
   .panel-cab h2 { margin: 0; font-size: var(--text-panel); line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
+  /* El foco pasa por el título para que se lea, pero no es un control: recuadrado parecía
+     un campo de texto. */
+  .panel-cab h2:focus { outline: none; }
   .panel-cab button { flex: none; display: inline-flex; align-items: center; gap: var(--space-2); }
   /* El panel sí se desplaza por dentro: es lo que evita que lo haga la página. */
   .panel-cuerpo {

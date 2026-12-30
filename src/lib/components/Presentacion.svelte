@@ -107,6 +107,13 @@
 
   .botones button { font-size: var(--text-lg); }
 
+  /* Ventana baja: «Puntuación» tiene cinco frases y a este tamaño le quitaban el sitio al
+     teclado. Se quedan en 20px. */
+  @media (max-height: 700px) {
+    .gestos { font-size: var(--text-lg); }
+    .presentacion { gap: var(--space-3); }
+  }
+
   /* Letra grande: las mismas frases, en la letra pequeña de esa escala, que ya mide
      más que la normal, y a todo el ancho. */
   :global(.app.compacta) .presentacion { gap: var(--space-1); }

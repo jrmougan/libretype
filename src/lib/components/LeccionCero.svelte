@@ -433,20 +433,20 @@
      encima, y no en su propia fila, para que aparecer y desaparecer no mueva nada. */
   .mas {
     position: absolute;
-    bottom: 0;
-    box-shadow: 0 0 0 var(--space-1) var(--bg);
+    bottom: calc(-1 * var(--space-2));
     right: var(--space-4);
-    min-height: 0;
+    /* Se pulsa en 48px, pero solo se pinta la píldora: así tapa menos texto. */
+    border-block: calc((var(--target-min) - 1.2em - 2 * var(--space-1)) / 2) solid transparent;
     padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-chip);
-    border-color: var(--fg);
-    background: var(--fg);
+    border-radius: calc(var(--target-min) / 2);
+    border-inline: 0;
+    background: var(--fg) padding-box;
     color: var(--bg);
     font-size: var(--text-sm);
     line-height: 1.2;
     font-weight: 700;
   }
-  .mas:hover:not(:disabled) { background: var(--fg); }
+  .mas:hover:not(:disabled) { background: var(--fg) padding-box; }
 
   /* Por debajo de esto, con el teclado en su suelo, al texto le quedaría una columna
      de unas cuarenta letras: mejor uno encima del otro. */
@@ -617,6 +617,7 @@
   /* El aspecto es el de `.enlace` de base.css; aquí solo se fija que, por mucho
      que parezca un enlace, mida lo que un botón. */
   .enlace { min-height: var(--target-min); min-width: var(--target-min); white-space: nowrap; }
+  @media (max-width: 1000px) { .enlace { white-space: normal; line-height: 1.1; } }
 
   /* Letra grande. En dos columnas, con el teclado, el texto no cabe ni en una palabra
      por línea: se apila. El teclado se queda en su suelo y el texto baja a la letra

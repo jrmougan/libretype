@@ -320,10 +320,10 @@ los nombres de siempre (`sesion`, `refuerzo`, `fluidez`): cambiarlos rompería e
 Practicar unas teclas se titula igual que el botón que lleva allí («Practicar la E y la
 J»), y la explicación no lo repite.
 
-`glosario.test.ts` recorre el código sin comentarios buscando los términos retirados, y es
-más estricto con Inicio, el camino, «Tus lecciones», el texto propio, la prueba y los
-títulos y explicaciones de cada forma de practicar. Progreso, la pausa y el resultado aún
-dicen «intento», «sesión» o «tanda» en algún sitio: al tocarlos, aplicarlo y añadirlos.
+`glosario.test.ts` recorre el código sin comentarios buscando los términos retirados, y
+mira además el marcado y las cadenas de todos los componentes, las dos voces, el resultado,
+los objetivos, el informe, los avisos de las copias y los títulos y explicaciones de cada
+forma de practicar. Un componente nuevo queda vigilado sin añadirlo a ninguna lista.
 
 ## El resultado
 

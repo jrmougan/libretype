@@ -52,6 +52,12 @@ describe('ejercicioDe', () => {
     }, [])).toMatchObject({ idSesion: 'refuerzo', titulo: 'T', explicacion: 'F', cobertura: '' });
   });
 
+  it('el calentamiento no lleva cobertura ni objetivo, y no se guarda como la lección', () => {
+    const e = ejercicioDe({ tipo: 'calentamiento', id: segunda.id, texto: 'ded lol' }, []);
+    expect(e).toMatchObject({ idSesion: 'calentamiento', titulo: segunda.title, texto: 'ded lol', cobertura: '' });
+    expect(e.explicacion).not.toMatch(/Objetivo|%/);
+  });
+
   it('cada modo tiene su clave, y un intento nuevo la cambia', () => {
     expect(ejercicioDe({ tipo: 'libre', texto: 'a', intento: 1 }, []).clave)
       .not.toBe(ejercicioDe({ tipo: 'libre', texto: 'a', intento: 2 }, []).clave);
@@ -91,7 +97,7 @@ describe('resolverLeccion: la última lección siempre lleva a un sitio seguro',
 
 describe('reglas por familia de identificador', () => {
   it('lo escrito a medida no retira ayudas ni fija la marca global', () => {
-    for (const id of ['propia:x', 'texto-propio']) {
+    for (const id of ['propia:x', 'texto-propio', 'calentamiento']) {
       expect(cuentaParaDominio(id), id).toBe(false);
       expect(cuentaParaMarcaGlobal(id), id).toBe(false);
     }

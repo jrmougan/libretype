@@ -9,6 +9,7 @@
   import LeccionCero from './lib/components/LeccionCero.svelte';
   import LeccionesPropias from './lib/components/LeccionesPropias.svelte';
   import PanelAjustes from './lib/components/PanelAjustes.svelte';
+  import Presentacion from './lib/components/Presentacion.svelte';
   import PanelSuperpuesto from './lib/components/PanelSuperpuesto.svelte';
   import Perfiles from './lib/components/Perfiles.svelte';
   import Progreso from './lib/components/Progreso.svelte';
@@ -23,6 +24,7 @@
   import { escucharAtajosTamano } from './lib/tamano';
   import { obtenerLayout } from './lib/keyboard/layouts';
   import { catalogo } from './lib/lecciones/catalogo';
+  import { generarCalentamiento } from './lib/lecciones/calentamiento';
   import { ejercicioDe, resolverLeccion, type Seleccion } from './lib/lecciones/ejercicio';
   import { inicioDeColocacion, trasTramo, type Colocacion } from './lib/lecciones/colocacion';
   import { generarTanda, ritmoReferencia, valorarTanda } from './lib/lecciones/fluidez';
@@ -84,6 +86,12 @@
    */
   let textoIntento = $state<string | null>(null);
   let numIntento = $state(0);
+  /**
+   * Por dónde va una lección del temario: se presentan sus teclas, se prueban en un
+   * calentamiento que no cuenta para nada, se dan por conocidas y se escribe el texto.
+   * Solo la primera vez; después se entra directamente al texto.
+   */
+  let etapaLeccion = $state<'presentacion' | 'calentamiento' | 'conocidas' | 'texto'>('texto');
   let progresoCargado = $state(false);
   /** Lo que se lleva de este intento, y la única forma de tirarlo o guardarlo. */
   const intento = new Intento();
@@ -168,6 +176,20 @@
   const superadas = $derived(leccionesSuperadas(sesiones));
   const voz = $derived(vozDe(prefs.tono));
 
+  /** Solo el temario habla de objetivos, desbloqueos y lección siguiente. */
+  const enTemario = $derived(vista === 'leccion' && !refuerzo && catalogo.tiene(leccionId));
+  const calentando = $derived(enTemario && etapaLeccion === 'calentamiento');
+  /** Se están enseñando las teclas de la lección: no hay nada que teclear. */
+  const presentada = $derived(
+    enTemario && (etapaLeccion === 'presentacion' || etapaLeccion === 'conocidas')
+      ? (catalogo.leccion(leccionId) ?? null) : null,
+  );
+  const accionDrill = $derived(
+    calentando ? { texto: 'Ir al texto', onclick: () => void irAEtapa('texto') }
+      : enTemario && catalogo.leccion(leccionId)?.nuevas
+        ? { texto: 'Ver las teclas', onclick: verTeclas } : null,
+  );
+
   /** Lo que se está tecleando, venga de donde venga. */
   const seleccion = $derived<Seleccion>(
     vista === 'continua'
@@ -180,6 +202,8 @@
         ? { tipo: 'libre', texto: textoPropioActivo, intento: propioKey }
         : refuerzo
           ? { tipo: 'refuerzo', ejercicio: refuerzo }
+          : calentando
+            ? { tipo: 'calentamiento', id: leccionId, texto: generarCalentamiento(leccionId, numIntento, layout) }
           : { tipo: 'leccion', id: leccionId, texto: textoIntento, intento: numIntento },
   );
   const ejercicio = $derived(ejercicioDe(seleccion, propias));
@@ -192,15 +216,13 @@
   );
   const toca = $derived(catalogo.queToca(superadas, leccionId));
   const propiaReciente = $derived(propias.find((l) => l.id === leccionId && l.borradaEn === null) ?? null);
-  /** Solo el temario habla de objetivos, desbloqueos y lección siguiente. */
-  const enTemario = $derived(vista === 'leccion' && !refuerzo && catalogo.tiene(leccionId));
   const siguiente = $derived.by(() => {
     const s = enTemario ? catalogo.siguiente(leccionId) : undefined;
     return s && catalogo.estaDesbloqueada(s.id, superadas) ? s : undefined;
   });
   /** La captura está activa solo si hay algo que teclear y nada encima. */
   const practicando = $derived(
-    !escenaRota && (vista === 'leccion' || vista === 'continua' || vista === 'fluidez'
+    !escenaRota && ((vista === 'leccion' && !presentada) || vista === 'continua' || vista === 'fluidez'
       || (vista === 'propio' && !enEdicionPropio) || (vista === 'colocacion' && colocacion?.fase === 'tramo')),
   );
   /** Con la letra grande cada fila cuesta el doble: barra y lección se aprietan. */
@@ -411,6 +433,9 @@
   }
 
   async function terminada(stats: Stats): Promise<void> {
+    // El calentamiento no se guarda, no enseña resultado y no cuenta para nada.
+    if (calentando) return irAEtapa('conocidas');
+
     const sesion = sesionDe(ejercicio.idSesion, stats);
 
     // Un tramo de la prueba de colocación no abre el diálogo de resultado: se
@@ -520,6 +545,7 @@
   function fijarLeccion(id: string): void {
     leccionId = id;
     if (prefs.ultimaLeccion !== id) prefs = { ...prefs, ultimaLeccion: id };
+    etapaLeccion = catalogo.leccion(id)?.nuevas && !porLeccion.has(id) ? 'presentacion' : 'texto';
     prepararTextoIntento();
   }
 
@@ -560,6 +586,32 @@
     borradorPanel = null;
   }
 
+  /** De la presentación al calentamiento o al texto. Lo tecleado en otra etapa no cuenta. */
+  async function irAEtapa(etapa: typeof etapaLeccion): Promise<void> {
+    descartarIntento();
+    etapaLeccion = etapa;
+    await tick();
+    drill?.enfocar();
+  }
+
+  /**
+   * «Ver las teclas» desde la práctica. El texto a medias no se tira: se queda montado
+   * debajo, y al volver sigue por donde iba.
+   */
+  function verTeclas(): void {
+    pregunta = null;
+    intento.pausado = false;
+    etapaLeccion = 'presentacion';
+  }
+
+  /** De vuelta al texto; si se estaba a medias, sin perder nada. */
+  async function volverAlTexto(): Promise<void> {
+    if (intento.stats.typed === 0) return irAEtapa('texto');
+    etapaLeccion = 'texto';
+    await tick();
+    drill?.enfocar();
+  }
+
   /** Si la lección es la misma hace falta reiniciarla; si cambia, se monta de cero. */
   async function arrancarDrill(): Promise<void> {
     drill?.restart();
@@ -595,6 +647,9 @@
 
   /** El botón «Inicio» de la barra y el de la tarjeta de pausa. */
   function salir(): void {
+    // Mirando las teclas con el texto a medias también hay algo que perder: se pregunta
+    // sobre el texto, que es de lo que se habla.
+    if (presentada && intento.stats.typed > MUCHO_ESCRITO) etapaLeccion = 'texto';
     if (practicando && pregunta !== 'salir' && intento.stats.typed > MUCHO_ESCRITO) {
       pausar('salir');
       return;
@@ -851,7 +906,7 @@
       : practicando ? 'practica' : vista === 'inicio' && !escenaRota ? 'inicio' : 'aparte'}
     {titulo}
     pausado={intento.pausado}
-    stats={prefs.ocultarMetricas || vista === 'colocacion' ? null : intento.stats}
+    stats={prefs.ocultarMetricas || vista === 'colocacion' || calentando ? null : intento.stats}
     aviso={avisoActualizacion}
     {panel}
     hayProgreso={sesiones.length > 0}
@@ -957,11 +1012,25 @@
             <button onclick={cambiarTexto}>Cambiar texto</button>
           </div>
         {/if}
+        {#if presentada}
+          {#key presentada.id + etapaLeccion}
+            <Presentacion
+              leccion={presentada}
+              {layout}
+              momento={etapaLeccion === 'conocidas' ? 'conocidas' : intento.stats.typed > 0 ? 'consulta' : 'nueva'}
+              onProbar={() => void irAEtapa('calentamiento')}
+              onTexto={() => void volverAlTexto()}
+            />
+          {/key}
+        {/if}
+        <!-- Mirar las teclas a mitad de un texto no lo desmonta, solo lo aparta. -->
+        {#if !presentada || intento.stats.typed > 0}
+        <div class="practica" class:apartada={presentada}>
         {#key ejercicio.clave}
           <Drill
             bind:this={drill}
             {layout}
-            activo={!panel && !intento.resultado}
+            activo={!panel && !intento.resultado && !presentada}
             pausado={intento.pausado}
             {tarjetaPausa}
             onPausar={() => pausar()}
@@ -969,6 +1038,7 @@
             target={ejercicio.texto}
             {titulo}
             explicacion={ejercicio.explicacion}
+            accion={accionDrill}
             cobertura={ejercicio.cobertura}
             idioma={ejercicio.idioma}
             espacioJusto={prefs.escala >= 1.4}
@@ -980,6 +1050,8 @@
             onStats={(s) => (intento.stats = s)}
           />
         {/key}
+        </div>
+        {/if}
       {/if}
 
       {#snippet failed(_error, reset)}
@@ -1124,6 +1196,10 @@
   .centrado { align-self: safe center; justify-self: center; max-width: 72ch; }
   .primera { display: grid; gap: var(--space-6); }
   .compacta .primera { gap: var(--space-3); }
+
+  /* No es una caja: la práctica sigue siendo hija de la escena para la rejilla. */
+  .practica { display: contents; }
+  .practica.apartada { display: none; }
 
   .note { margin: 0; font-size: var(--text-sm); color: var(--fg-muted); }
 

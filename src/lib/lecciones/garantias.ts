@@ -16,6 +16,10 @@ const MIN_CARACTERES = 30;
 /** El temario tradicional estrena diez de golpe; la carga por lección es enorme. */
 const MAX_NUEVAS = 5;
 
+/** Ni acaba en signo ni es una lista de nombres: pegada a otra, se leería mal. */
+const encadenaMal = (frase: string): boolean =>
+  !/[.?!]$/.test(frase) && !frase.split(' ').every((p) => /^\p{Lu}/u.test(p));
+
 export function comprobarCurso(curso: Curso, layouts: readonly Layout[] = LAYOUTS): string[] {
   const problemas: string[] = [];
   const vistas = new Set<string>();
@@ -50,6 +54,17 @@ export function comprobarCurso(curso: Curso, layouts: readonly Layout[] = LAYOUT
     // Las frases sustituyen al texto a partir del segundo intento: lo mismo que a él.
     const frases = l.frases ?? [];
     if (new Set(frases).size !== frases.length) problemas.push(`«${l.title}» repite alguna frase`);
+    // Una tecla nueva que no saliera ni en el texto ni en ninguna frase no se practicaría
+    // nunca. No se le exige al texto que las lleve todas: con treinta y tres mayúsculas
+    // habría que forzarlo, y las raras se reparten mejor entre los intentos.
+    const nunca = [...l.nuevas].filter((ch) => !l.text.includes(ch) && !frases.some((f) => f.includes(ch)));
+    if (nunca.length > 0) problemas.push(`«${l.title}» no practica nunca ${nunca.join(' ')}`);
+
+    // El generador pega las frases una detrás de otra. Sin signo final, dos oraciones
+    // seguidas son español mal escrito: sin él solo valen listas de nombres propios.
+    for (const f of frases.filter(encadenaMal)) {
+      problemas.push(`«${l.title}» tiene «${f}», que no acaba en signo ni es una lista de nombres`);
+    }
     for (const f of frases) {
       const fuera = [...new Set(f)].filter((ch) => ch !== ' ' && !vistas.has(ch));
       if (fuera.length > 0) problemas.push(`«${l.title}» usa ${fuera.join(' ')} en la frase «${f}» antes de enseñarlas`);

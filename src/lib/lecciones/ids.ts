@@ -17,6 +17,8 @@ export const ID_REFUERZO = 'refuerzo';
 export const ID_REFUERZO_SUELTO = 'refuerzo-suelto';
 /** Tandas de palabras muy frecuentes: ver `fluidez.ts`. */
 export const ID_FLUIDEZ = 'fluidez';
+/** El calentamiento de las teclas nuevas. No se guarda nunca: ver `calentamiento.ts`. */
+export const ID_CALENTAMIENTO = 'calentamiento';
 
 /**
  * Lo que un curso no puede usar como identificador de lección: los modos de
@@ -24,12 +26,13 @@ export const ID_FLUIDEZ = 'fluidez';
  */
 export const IDS_RESERVADOS: ReadonlySet<string> = new Set([
   ID_PRACTICA_CONTINUA, ID_TEXTO_PROPIO, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_FLUIDEZ,
-  'cero', 'tono', 'leccion', 'continua', 'propio', 'gestionar', 'colocacion',
+  ID_CALENTAMIENTO, 'cero', 'tono', 'leccion', 'continua', 'propio', 'gestionar', 'colocacion',
 ]);
 
 /** Generan un texto nuevo en cada intento, bajo el mismo identificador. */
 const MODOS_DE_TEXTO_CAMBIANTE: ReadonlySet<string> = new Set([
   ID_PRACTICA_CONTINUA, ID_TEXTO_PROPIO, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_FLUIDEZ,
+  ID_CALENTAMIENTO,
 ]);
 
 export function esIdPropio(id: unknown): id is string {
@@ -39,10 +42,12 @@ export function esIdPropio(id: unknown): id is string {
 /**
  * El texto no dice nada de su destreza. Lo escribió el alumno, y nadie impide que
  * sea «aaaa aaaa», tanto en las lecciones guardadas como en el texto libre de un
- * solo uso; o es el refuerzo sin palabras suficientes, que es exactamente eso.
+ * solo uso; o es el refuerzo sin palabras suficientes, que es exactamente eso; o son las
+ * sílabas del calentamiento, que solo enseñan dónde está cada tecla.
  */
 function esTextoSinVocabulario(id: string): boolean {
-  return id.startsWith(PREFIJO_PROPIA) || id === ID_TEXTO_PROPIO || id === ID_REFUERZO_SUELTO;
+  return id.startsWith(PREFIJO_PROPIA) || id === ID_TEXTO_PROPIO || id === ID_REFUERZO_SUELTO
+    || id === ID_CALENTAMIENTO;
 }
 
 /**

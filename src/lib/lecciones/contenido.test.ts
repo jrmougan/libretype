@@ -99,9 +99,18 @@ describe('afirmaciones del temario', () => {
     expect(cob('consonantes')).toBeLessThan(85);
   });
 
-  it('las mayúsculas se practican todas, con la eñe y las tildes', () => {
+  it('las mayúsculas se practican todas, con la eñe y las tildes, entre el texto y los intentos', () => {
+    // Antes las llevaba todas el texto, y para eso medía 404 caracteres sin un punto.
     const l = catalogo.leccion('mayusculas')!;
-    expect([...l.nuevas].filter((c) => !l.text.includes(c))).toEqual([]);
+    const todo = [l.text, ...l.frases!].join(' ');
+    expect([...l.nuevas].filter((c) => !todo.includes(c))).toEqual([]);
+  });
+
+  it('las explicaciones empiezan por el gesto, no por la estadística', () => {
+    for (const l of lecciones) {
+      expect(l.focus.split(/[.:]/)[0], l.id).not.toMatch(/%|cada (diez|ocho)|palabras/);
+      expect(l.focus.length, l.id).toBeLessThanOrEqual(175);
+    }
   });
 
   it('los números no fijan un año que envejezca', () => {

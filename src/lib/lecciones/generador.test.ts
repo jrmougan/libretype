@@ -152,6 +152,25 @@ describe('texto nuevo en cada intento', () => {
     }
   });
 
+  it('las mayúsculas son nombres sueltos: ninguna semilla encadena oraciones sin punto', () => {
+    const vistas = new Set<string>();
+    for (const s of SEMILLAS) {
+      const texto = generarTextoLeccion('mayusculas', s)!;
+      for (const p of texto.split(' ')) expect(p, `(${s}) ${texto}`).toMatch(/^\p{Lu}\p{Ll}+$/u);
+      for (const ch of texto) vistas.add(ch);
+    }
+    // Las iniciales raras no caben en cada intento, pero se reparten y salen todas.
+    expect([...catalogo.leccion('mayusculas')!.nuevas].filter((ch) => !vistas.has(ch))).toEqual([]);
+  });
+
+  it('en unos pocos intentos salen todas las mayúsculas', () => {
+    const nuevas = [...catalogo.leccion('mayusculas')!.nuevas];
+    for (let i = 0; i + 15 <= SEMILLAS.length; i += 15) {
+      const junto = SEMILLAS.slice(i, i + 15).map((s) => generarTextoLeccion('mayusculas', s)!).join('');
+      expect(nuevas.filter((ch) => !junto.includes(ch)).length, `desde ${i}`).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('la escala alarga o acorta los intentos, sin bajar del mínimo', () => {
     const l = catalogo.leccion('vocales-2')!;
     const corto = generar(l, 7, 0.5).length;

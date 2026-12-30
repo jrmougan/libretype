@@ -8,7 +8,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { guardar, POR_DEFECTO, type Preferencias } from './lib/preferencias';
-import { boton, desdePausa, elegir, estado, irAInicio, tituloPractica } from './pruebas/navegar';
+import { boton, desdePausa, elegir, estado, irAInicio, saltarPresentacion, tituloPractica } from './pruebas/navegar';
 import { conFallos } from './pruebas/teclear';
 
 const SESION = {
@@ -310,6 +310,7 @@ describe('prueba de colocación', () => {
     boton('Mejor empiezo por las lecciones').click();
     await tick();
     await tick();
+    await saltarPresentacion();
     expect(tituloPractica()).toBe(lecciones[0].title);
     expect(guardadas()).toHaveLength(1);
   });

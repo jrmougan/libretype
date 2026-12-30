@@ -117,8 +117,11 @@ describe('los textos son español de verdad', () => {
 
   it('cada lección practica todas las teclas que estrena, no solo alguna', () => {
     // «Fila de reposo» estrenaba la j, la k y la ñ y su texto no usaba ninguna: el
-    // alumno terminaba la lección sin haberlas pulsado.
-    LESSONS.forEach((l) => {
+    // alumno terminaba la lección sin haberlas pulsado. «Mayúsculas» es la excepción: sus
+    // 33 iniciales en un solo texto obligaban a hacerlo el triple de largo que los demás
+    // y a forzarlo, así que las raras se reparten entre los intentos siguientes. Que
+    // salgan todas lo miran `garantias.ts` y `generador.test.ts`.
+    LESSONS.filter((l) => l.id !== 'mayusculas').forEach((l) => {
       const sinPracticar = [...l.nuevas].filter((ch) => !l.text.includes(ch));
       expect(sinPracticar, `"${l.title}" no practica: ${sinPracticar.join(' ')}`).toEqual([]);
     });
@@ -163,13 +166,20 @@ describe('temario ampliado: mayúsculas, puntuación y números (Issue #20)', ()
     }
   });
 
-  it('la lección de mayúsculas practica nombres propios e inicios de frase', () => {
+  it('la lección de mayúsculas es una lista de nombres propios, no oraciones sin punto', () => {
     const l = LESSONS.find((x) => x.id === 'mayusculas')!;
     expect(l).toBeDefined();
     expect(l.text).toContain('Madrid');
     expect(l.text).toContain('Ana');
     const mayusculasEnTexto = [...l.text].filter((c) => c >= 'A' && c <= 'Z');
     expect(mayusculasEnTexto.length).toBeGreaterThan(5);
+    expect(l.text.length).toBeGreaterThanOrEqual(150);
+    expect(l.text.length).toBeLessThanOrEqual(200);
+    for (const p of l.text.split(' ')) expect(p).toMatch(/^\p{Lu}\p{Ll}+$/u);
+    // Las dos Mayús se practican de sobra: hay iniciales de las dos manos.
+    const mano = (izq: boolean) => l.text.split(' ')
+      .filter((p) => index.get(p[0])!.at(-1)!.finger.startsWith('l-') === izq).length;
+    expect(Math.min(mano(true), mano(false))).toBeGreaterThanOrEqual(8);
   });
 
   it('la lección de puntuación practica todos los signos requeridos', () => {

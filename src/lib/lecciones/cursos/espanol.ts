@@ -260,7 +260,7 @@ const LECCIONES: Lesson[] = [
     // Fechas sin año, como en «Números».
     text:
       'Nació el 3/10 y su hermana el 25/12. El teléfono del centro es 912-345-678. ' +
-      'La biblioteca abre de 9 a 14, de lunes a viernes; por la tarde, de 17-20. ' +
+      'La biblioteca abre de 9 a 14, de lunes a viernes; por la tarde, de 17 a 20. ' +
       'El tren Madrid-Toledo sale a las 10:30. Apunta la fecha: 6/4.',
     frases: [
       'Nació el 3/10.', 'La cita es el 14/02.', 'El teléfono es 912-345-678.',

@@ -125,7 +125,7 @@ describe('refuerzo de teclas flojas', () => {
       const ej = generarEjercicioRefuerzo(new Map([['Quote', floja], ['KeyA', fuerte]]), todas)!;
       expect(ej.text).not.toContain('´');
       for (const palabra of ej.text.split(' ')) expect(palabra, palabra).toMatch(VOCALES_CON_TILDE);
-      expect(ej.titulo).toBe('Refuerzo de teclas (acento)');
+      expect(ej.titulo).toBe('Practicar la tilde (´)');
       expect(ej.suelto).toBe(false);
     });
 
@@ -134,7 +134,7 @@ describe('refuerzo de teclas flojas', () => {
       const palabras = ej.text.split(' ');
       expect(palabras.some((p) => VOCALES_CON_TILDE.test(p))).toBe(true);
       expect(palabras.some((p) => /a/.test(p))).toBe(true);
-      expect(ej.titulo).toContain('acento');
+      expect(ej.titulo).toContain('la tilde');
     });
 
     it('sin palabras con tilde a su alcance no se inventa un relleno con el acento', () => {
@@ -144,7 +144,7 @@ describe('refuerzo de teclas flojas', () => {
     it('el título no promete una tecla que el texto no trae', () => {
       const ej = generarEjercicioRefuerzo(new Map([['Quote', floja], ['KeyA', floja]]))!;
       expect(ej.text).not.toContain('´');
-      expect(ej.titulo).toBe('Refuerzo de teclas (A)');
+      expect(ej.titulo).toBe('Practicar la A');
     });
 
     it('el espacio se practica con palabras cortas, no con un texto en blanco', () => {
@@ -152,7 +152,7 @@ describe('refuerzo de teclas flojas', () => {
       expect(ej.text.trim().length).toBe(ej.text.length);
       expect(ej.text.split(' ').length).toBeGreaterThanOrEqual(10);
       expect(ej.text.split(' ').every((p) => p.length > 0 && p.length <= 3)).toBe(true);
-      expect(ej.titulo).toBe('Refuerzo de teclas (espacio)');
+      expect(ej.titulo).toBe('Practicar el espacio');
     });
 
     it('una tecla que ningún carácter usa no impide practicar las demás', () => {

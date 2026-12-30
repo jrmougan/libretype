@@ -20,7 +20,7 @@
  * inventadas: los genera `investigacion/generar_lecciones.py` y luego se
  * revisan a mano.
  */
-import type { Curso, Lesson } from '../tipos';
+import type { Curso, Lesson, ParteColocacion } from '../tipos';
 
 const LECCIONES: Lesson[] = [
   {
@@ -349,6 +349,44 @@ export const BIGRAMAS_FRECUENTES: readonly string[] = [
   'al', 'or', 'nt', 'st', 'ad', 'ci', 'to', 'ca', 'ie', 'io',
 ];
 
+/**
+ * La prueba «Busca tu punto de partida». Cada texto toca todo lo que estrenan sus
+ * lecciones: las letras, las cinco vocales con tilde, los signos, las diez cifras y
+ * doce mayúsculas repartidas entre las dos manos. Hasta la cuarta parte no se ha
+ * enseñado el punto, y por eso las tres primeras son una sola frase, sin signos.
+ */
+const COLOCACION: readonly ParteColocacion[] = [
+  {
+    titulo: 'Letras básicas',
+    hasta: 'vocales-2',
+    texto: 'los niños de la tienda dejan un kilo de fresas rojas junto a la fuente',
+  },
+  {
+    titulo: 'Tildes y consonantes',
+    hasta: 'consonantes',
+    texto: 'un sábado por la tarde mi vecina tomó café con algún amigo en el jardín',
+  },
+  {
+    titulo: 'Alfabeto completo',
+    hasta: 'raras',
+    texto: 'hoy hemos visto en la web a un pingüino muy feliz que explora el hielo',
+  },
+  {
+    titulo: 'Mayúsculas y puntuación',
+    hasta: 'puntuacion',
+    texto:
+      '¡Hola, Ana! ¿Vienen Luis, Marta y Pedro? Sí, con Javier, Nuria, Óscar, Elena, ' +
+      'Bruno y Diego.',
+  },
+  {
+    titulo: 'Números y símbolos',
+    hasta: 'simbolos',
+    texto:
+      'Mi correo es luis@ejemplo.org; mi teléfono, 912-345-678. Cartel: "Café a 1,50 € ' +
+      '(un 20% menos) hasta el 6/4".',
+  },
+];
+
 export const CURSO_ESPANOL: Curso = {
   id: 'espanol',
   titulo: 'Temario de español',
@@ -365,4 +403,5 @@ export const CURSO_ESPANOL: Curso = {
     { titulo: 'Escribir de verdad', desde: 'mayusculas' },
     { titulo: 'Para el día a día', desde: 'numeros-2' },
   ],
+  colocacion: COLOCACION,
 };

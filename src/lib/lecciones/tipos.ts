@@ -41,6 +41,22 @@ export interface Etapa {
 }
 
 /**
+ * Una parte de la prueba «Busca tu punto de partida». Su texto está escrito a mano:
+ * superarla da por superadas todas sus lecciones, así que tiene que tocar de verdad lo
+ * que enseñan. `garantias.ts` lo comprueba en cualquier curso.
+ */
+export interface ParteColocacion {
+  titulo: string;
+  /**
+   * Última lección que cubre. Empieza donde acaba la parte anterior, y la última parte
+   * llega al final del curso: al añadirle una lección hay que ampliarla.
+   */
+  hasta: string;
+  /** Frases o listas completas, de 12 a 18 palabras, solo con lo enseñado hasta ahí. */
+  texto: string;
+}
+
+/**
  * Un recorrido completo. Cada curso se desbloquea por su cuenta y acumula sus
  * propias teclas: lo aprendido en otro curso no le cuenta al alfabeto de este.
  */
@@ -56,8 +72,8 @@ export interface Curso {
   /** Palabras extra para el refuerzo de teclas, aparte de las de las lecciones. */
   palabrasRefuerzo?: readonly string[];
   /**
-   * Las palabras más frecuentes del idioma, de más a menos, para las tandas de
-   * fluidez. Sin ellas, la fluidez usa el vocabulario acumulado.
+   * Las palabras más frecuentes del idioma, de más a menos, para coger
+   * soltura (`fluidez.ts`). Sin ellas, se usa el vocabulario de las lecciones.
    */
   frecuentes?: readonly string[];
   /** Pares de letras que más se encadenan; cada uno se practica con palabras de `frecuentes`. */
@@ -70,4 +86,6 @@ export interface Curso {
   finAlfabeto?: string;
   /** Las etapas, en orden. Sin ellas, el camino enseña el curso seguido. */
   etapas?: readonly Etapa[];
+  /** Las partes de la prueba de nivel, en orden. Sin ellas, hay una por lección. */
+  colocacion?: readonly ParteColocacion[];
 }

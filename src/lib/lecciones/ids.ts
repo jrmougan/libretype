@@ -19,6 +19,8 @@ export const ID_REFUERZO_SUELTO = 'refuerzo-suelto';
 export const ID_FLUIDEZ = 'fluidez';
 /** El calentamiento de las teclas nuevas. No se guarda nunca: ver `calentamiento.ts`. */
 export const ID_CALENTAMIENTO = 'calentamiento';
+/** La prueba de nivel. No se guarda nunca: ver `colocacion.ts`, que reparte lo tecleado. */
+export const ID_COLOCACION = 'colocacion';
 
 /**
  * Lo que un curso no puede usar como identificador de lección: los modos de
@@ -26,7 +28,7 @@ export const ID_CALENTAMIENTO = 'calentamiento';
  */
 export const IDS_RESERVADOS: ReadonlySet<string> = new Set([
   ID_PRACTICA_CONTINUA, ID_TEXTO_PROPIO, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_FLUIDEZ,
-  ID_CALENTAMIENTO, 'cero', 'tono', 'leccion', 'continua', 'propio', 'gestionar', 'colocacion',
+  ID_CALENTAMIENTO, 'cero', 'tono', 'leccion', 'continua', 'propio', 'gestionar', ID_COLOCACION,
 ]);
 
 /** Generan un texto nuevo en cada intento, bajo el mismo identificador. */

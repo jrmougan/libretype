@@ -43,7 +43,7 @@
   let preguntada = $state<string | null>(null);
   const faltaPara = (l: Lesson): string => {
     const antes = catalogo.ultimaDisponible(superadas, catalogo.cursoDe(l.id)?.id);
-    return `Se abre más adelante. Ahora toca «${antes.title}».`;
+    return `Se abre al superar la anterior. Ahora toca «${antes.title}».`;
   };
   const respuesta = $derived.by(() => {
     const l = preguntada === null ? undefined : catalogo.leccion(preguntada);

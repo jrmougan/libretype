@@ -303,7 +303,7 @@
   {#if modo === 'lista'}
     <p class="note">
       Lecciones con el texto que tú quieras. Son para practicar a tu ritmo: no
-      desbloquean el temario ni hacen que el teclado retire letras.
+      abren lecciones de tu camino ni quitan letras del teclado.
     </p>
 
     <div class="fila">
@@ -336,7 +336,7 @@
             <p class="note">
               {[
                 `${contar(l.texto)} caracteres`,
-                marca && `${marca.intentos} ${marca.intentos === 1 ? 'intento' : 'intentos'}`,
+                marca && `${marca.intentos} ${marca.intentos === 1 ? 'práctica' : 'prácticas'}`,
                 marca && marca.mejorPpm > 0 && `mejor ${marca.mejorPpm} ppm`,
               ].filter(Boolean).join(' · ')}
             </p>
@@ -346,7 +346,7 @@
             {/if}
             {#if confirmarBorrado === l.id}
               <div class="confirmar" role="group" aria-label={`Confirmar borrado de ${l.titulo}`}>
-                <p>¿Borrar «{l.titulo}»? Su texto se perderá. Tus intentos seguirán en Progreso, con este nombre, hasta que borres el progreso.</p>
+                <p>¿Borrar «{l.titulo}»? Su texto se perderá. Lo que has practicado con ella seguirá en Progreso, con este nombre, hasta que borres el progreso.</p>
                 <div class="fila">
                   <button class="peligro" onclick={() => borrar(l)}>Sí, borrar</button>
                   <button class="cancelar" onclick={() => cancelarBorrado(l.id)}>No, conservarla</button>

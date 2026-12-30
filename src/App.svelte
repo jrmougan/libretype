@@ -24,7 +24,7 @@
   import { catalogo } from './lib/lecciones/catalogo';
   import { generarCalentamiento } from './lib/lecciones/calentamiento';
   import { ejercicioDe, resolverLeccion, type Seleccion } from './lib/lecciones/ejercicio';
-  import { inicioDeColocacion, trasTramo, type Colocacion } from './lib/lecciones/colocacion';
+  import { prepararColocacion, trasParte, type Colocacion } from './lib/lecciones/colocacion';
   import { generarTanda, ritmoReferencia, valorarTanda } from './lib/lecciones/fluidez';
   import { semillaNueva, textoDeIntento } from './lib/lecciones/generador';
   import { cuentaParaDominio, esIdPropio } from './lib/lecciones/ids';
@@ -131,7 +131,7 @@
 
   /** La prueba de colocación en curso; solo cuenta mientras `vista` es 'colocacion'. */
   let colocacion = $state<Colocacion | null>(null);
-  /** Algún tramo de esa prueba no se guardó: que el siguiente sí no lo arregla. */
+  /** Alguna parte de esa prueba no se guardó: que la siguiente sí no lo arregla. */
   let errorColocacion = $state(false);
 
   /** Tandas de fluidez: el texto, la clave para rehacer la práctica y el ritmo con el que se compara. */
@@ -199,9 +199,12 @@
   /** Lo que se está tecleando, venga de donde venga. */
   const seleccion = $derived<Seleccion>(
     vista === 'continua'
-      ? { tipo: 'continua', hasta: nivelPractica, texto: textoContinua, intento: continuaKey }
+      ? { tipo: 'continua', texto: textoContinua, intento: continuaKey }
       : vista === 'colocacion' && colocacion
-        ? { tipo: 'colocacion', id: colocacion.actual, tramo: colocacion.abiertas + 1 }
+        ? {
+          tipo: 'colocacion', parte: colocacion.partes[colocacion.actual],
+          numero: colocacion.actual + 1, total: colocacion.partes.length, repetida: colocacion.repetida,
+        }
       : vista === 'fluidez'
         ? { tipo: 'fluidez', texto: textoFluidez, intento: fluidezKey, referencia: ritmoFluidez }
       : vista === 'propio'
@@ -229,7 +232,7 @@
   /** La captura está activa solo si hay algo que teclear y nada encima. */
   const practicando = $derived(
     !escenaRota && ((vista === 'leccion' && !presentada) || vista === 'continua' || vista === 'fluidez'
-      || (vista === 'propio' && !enEdicionPropio) || (vista === 'colocacion' && colocacion?.fase === 'tramo')),
+      || (vista === 'propio' && !enEdicionPropio) || (vista === 'colocacion' && colocacion?.fase === 'parte')),
   );
   /** Con la letra grande cada fila cuesta el doble: barra y lección se aprietan. */
   const compacta = $derived(prefs.escala >= 1.4);
@@ -479,18 +482,19 @@
 
     const sesion = sesionDe(ejercicio.idSesion, stats);
 
-    // Un tramo de la prueba de colocación no abre el diálogo de resultado: se
-    // guarda como una sesión normal y se pasa al siguiente, o la prueba se para.
+    // Una parte de la prueba no abre el diálogo de resultado: se guarda repartida entre
+    // sus lecciones y se pasa a la siguiente, o se ofrece repetirla, o se acaba.
     if (vista === 'colocacion' && colocacion) {
-      sesiones = [...sesiones, sesion];
-      colocacion = trasTramo(colocacion, sesion);
-      const guardado = intento.guardar(almacen, sesion);
+      const { estado, sesiones: nuevas } = trasParte(colocacion, sesion, superadas);
+      sesiones = [...sesiones, ...nuevas];
+      colocacion = estado;
+      const guardado = nuevas.length > 0
+        ? intento.guardar(almacen, ...nuevas).then(() => intento.errorGuardado) : null;
       intento.descartar();
-      await guardado;
-      if (intento.errorGuardado) errorColocacion = true;
       await tick();
-      if (colocacion?.fase === 'tramo') drill?.enfocar();
-      else document.querySelector<HTMLElement>('.prueba .primario')?.focus();
+      // Las tarjetas se llevan el foco solas.
+      if (estado.fase === 'parte') drill?.enfocar();
+      if (await guardado) errorColocacion = true;
       return;
     }
 
@@ -774,28 +778,30 @@
     await arrancarDrill();
   }
 
-  /** Enseña la tarjeta de la prueba de colocación; los tramos empiezan al pulsar su botón. */
+  /** Enseña la tarjeta de la prueba; las partes empiezan al pulsar su botón. */
   function abrirColocacion(): void {
-    const inicio = inicioDeColocacion(superadas, catalogo.cursoDe(leccionId)?.id);
-    if (!progresoCargado || inicio === null) return;
+    const prueba = prepararColocacion(superadas, catalogo.cursoDe(leccionId)?.id);
+    if (!progresoCargado || prueba === null) return;
     soltarIntento();
     refuerzo = null;
     errorColocacion = false;
-    colocacion = { fase: 'antes', inicio, actual: inicio, abiertas: 0 };
+    colocacion = prueba;
     vista = 'colocacion';
   }
 
+  /** Empieza la prueba o, si una parte ha costado, la repite. */
   async function empezarColocacion(): Promise<void> {
     if (!colocacion) return;
-    colocacion = { ...colocacion, fase: 'tramo' };
+    colocacion = { ...colocacion, fase: 'parte', repetida: colocacion.fase === 'otra' };
     await tick();
     drill?.enfocar();
   }
 
-  /** Al salir de la prueba, a la lección más avanzada que haya quedado abierta. */
-  function seguirTrasColocacion(): void {
-    void elegirLeccion(catalogo.ultimaDisponible(superadas, catalogo.cursoDe(colocacion?.inicio ?? leccionId)?.id).id);
-  }
+  /** Por dónde seguir tras la prueba: la primera lección nueva, o `null` si no queda ninguna. */
+  const trasColocacion = $derived.by(() => {
+    const destino = catalogo.ultimaDisponible(superadas, catalogo.cursoDe(leccionId)?.id);
+    return superadas.has(destino.id) ? null : destino;
+  });
 
   /** Empieza o repite una tanda de fluidez con lo que hay abierto en el curso que se sigue. */
   async function nuevaFluidez(): Promise<void> {
@@ -1047,17 +1053,17 @@
           onPaso={(paso) => { if (recuerdos.cero !== 'hecha') recuerdos = recordar(perfilActivo, { paso }); }}
           onTerminar={terminarCero}
         />
-      {:else if vista === 'colocacion' && colocacion && colocacion.fase !== 'tramo'}
-        {@const destino = catalogo.ultimaDisponible(superadas, catalogo.cursoDe(colocacion.inicio)?.id)}
+      {:else if vista === 'colocacion' && colocacion && colocacion.fase !== 'parte'}
         <PruebaColocacion
           fase={colocacion.fase}
-          primera={catalogo.leccion(colocacion.inicio)?.title ?? ''}
-          seguirEn={destino.title}
-          abiertas={colocacion.abiertas}
-          completo={inicioDeColocacion(superadas, catalogo.cursoDe(colocacion.inicio)?.id) === null}
+          partes={colocacion.partes.map((p) => p.titulo)}
+          actual={colocacion.actual}
+          avanza={colocacion.avanza}
+          seguirEn={trasColocacion?.title ?? null}
           errorGuardado={errorColocacion}
-          onEmpezar={empezarColocacion}
-          onSeguir={seguirTrasColocacion}
+          onEmpezar={() => void empezarColocacion()}
+          onSeguir={() => trasColocacion && void elegirLeccion(trasColocacion.id)}
+          onModo={abrirModo}
         />
       {:else if vista === 'propio' && enEdicionPropio}
         <EditorTextoPropio
@@ -1069,7 +1075,7 @@
       {:else}
         {#if vista === 'continua'}
           <div class="barra-practica">
-            <label for="selector-nivel-practica">Con lo aprendido hasta:</label>
+            <label for="selector-nivel-practica">Hasta la lección:</label>
             <SelectConfirmado
               id="selector-nivel-practica"
               valor={nivelPractica}

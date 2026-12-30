@@ -39,8 +39,7 @@ describe('ejercicioDe', () => {
 
   it('la práctica libre, la continua y el refuerzo guardan su identificador de siempre', () => {
     expect(ejercicioDe({ tipo: 'libre', texto: 'hola', intento: 1 }, [])).toMatchObject({ idSesion: 'texto-propio', texto: 'hola' });
-    expect(ejercicioDe({ tipo: 'continua', hasta: segunda.id, texto: 'la', intento: 1 }, [])).toMatchObject({ idSesion: 'practica-continua', titulo: 'Práctica continua' });
-    expect(ejercicioDe({ tipo: 'continua', hasta: 'nada', texto: 'la', intento: 1 }, []).explicacion).toContain(primera.title);
+    expect(ejercicioDe({ tipo: 'continua', texto: 'la', intento: 1 }, [])).toMatchObject({ idSesion: 'practica-continua', titulo: 'Repasar lo aprendido' });
     expect(ejercicioDe({
       tipo: 'refuerzo',
       ejercicio: { id: 'refuerzo', titulo: 'T', focus: 'F', text: 'xy', teclasFlojas: ['x'] },
@@ -56,8 +55,8 @@ describe('ejercicioDe', () => {
   it('cada modo tiene su clave, y un intento nuevo la cambia', () => {
     expect(ejercicioDe({ tipo: 'libre', texto: 'a', intento: 1 }, []).clave)
       .not.toBe(ejercicioDe({ tipo: 'libre', texto: 'a', intento: 2 }, []).clave);
-    expect(ejercicioDe({ tipo: 'continua', hasta: primera.id, texto: 'a', intento: 1 }, []).clave)
-      .not.toBe(ejercicioDe({ tipo: 'continua', hasta: primera.id, texto: 'a', intento: 2 }, []).clave);
+    expect(ejercicioDe({ tipo: 'continua', texto: 'a', intento: 1 }, []).clave)
+      .not.toBe(ejercicioDe({ tipo: 'continua', texto: 'a', intento: 2 }, []).clave);
   });
 });
 

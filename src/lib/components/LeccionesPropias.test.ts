@@ -232,7 +232,7 @@ describe('duplicar y borrar', () => {
     montar([leccion()]);
     porEtiqueta('Borrar Primera').click();
     flushSync();
-    expect(document.body.textContent).toContain('Tus intentos seguirán en Progreso');
+    expect(document.body.textContent).toContain('Lo que has practicado con ella seguirá en Progreso');
     expect(onBorrada).not.toHaveBeenCalled();
 
     boton('No, conservarla').click();
@@ -405,6 +405,6 @@ describe('importar y exportar', () => {
     montar([l], {
       porLeccion: new Map([[l.id, { leccion: l.id, intentos: 2, mejorPpm: 30, mejorPct: 95, ultimaPpm: 30, ultimaPct: 95, ultimaEn: AHORA }]]),
     });
-    expect(document.querySelector('.lista .note')?.textContent).toMatch(/\d+ caracteres · 2 intentos · mejor 30 ppm/);
+    expect(document.querySelector('.lista .note')?.textContent).toMatch(/\d+ caracteres · 2 prácticas · mejor 30 ppm/);
   });
 });

@@ -114,12 +114,12 @@ export function ritmoReferencia(sesiones: readonly Sesion[]): number | null {
   return limpias.length % 2 ? limpias[mitad] : Math.round((limpias[mitad - 1] + limpias[mitad]) / 2);
 }
 
-/** Qué se dice antes de empezar una tanda. */
+/** Qué se dice antes de empezar. En la interfaz no se habla de tandas (glosario de AGENTS.md). */
 export function explicacionFluidez(referencia: number | null): string {
-  const base = 'Palabras muy frecuentes, para que salgan sin pensar letra a letra. Primero, escribir bien.';
+  const base = 'Palabras que se usan mucho.';
   return referencia === null
-    ? `${base} Tu primera tanda limpia será tu ritmo de referencia: aquí solo te comparas contigo.`
-    : `${base} Tu ritmo habitual en estas tandas es de unas ${referencia} palabras por minuto; ` +
+    ? `${base} La próxima vez podrás compararte con tu ritmo de hoy.`
+    : `${base} Tu ritmo habitual aquí es de unas ${referencia} palabras por minuto; ` +
       'si te sale natural, intenta igualarlo sin perder precisión.';
 }
 
@@ -129,11 +129,11 @@ export function explicacionFluidez(referencia: number | null): string {
  */
 export function valorarTanda(ppm: number, precision: number, referencia: number | null): string {
   if (precision < PCT_MINIMO_PARA_RECORD) {
-    return 'En esta tanda se han escapado bastantes teclas. Para la soltura cuenta antes escribir bien: ' +
+    return 'Esta vez se han escapado bastantes teclas. Para coger soltura, lo primero es escribir bien: ' +
       'prueba la siguiente un poco más despacio.';
   }
   if (referencia === null) {
-    return 'Primera tanda limpia. Desde aquí, cada tanda se compara con tu propio ritmo.';
+    return 'Este es tu ritmo de hoy. La próxima vez podrás compararte con él.';
   }
   if (ppm >= referencia) {
     return `Por encima de tu ritmo habitual (${referencia} palabras por minuto) y sin perder precisión.`;

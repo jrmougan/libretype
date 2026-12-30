@@ -116,7 +116,7 @@ describe('meta contra el propio ritmo, nunca a costa de la precisión', () => {
   it('compara contra el ritmo propio, en las dos direcciones sin reprender', () => {
     expect(valorarTanda(22, 96, 20)).toContain('Por encima de tu ritmo habitual');
     expect(valorarTanda(15, 96, 20)).toContain('Sin prisa');
-    expect(valorarTanda(15, 96, null)).toContain('Primera tanda limpia');
+    expect(valorarTanda(15, 96, null)).toContain('tu ritmo de hoy');
   });
 
   it('la explicación nunca da una meta fija de velocidad', () => {
@@ -129,7 +129,7 @@ describe('la fluidez como un ejercicio más', () => {
   it('es un tipo de selección: mismo Drill, su propio identificador de sesión', () => {
     const e = ejercicioDe({ tipo: 'fluidez', texto: 'de la que', intento: 3, referencia: 18 }, []);
     expect(e.idSesion).toBe(ID_FLUIDEZ);
-    expect(e.titulo).toBe('Fluidez');
+    expect(e.titulo).toBe('Coger soltura');
     expect(e.texto).toBe('de la que');
     expect(e.clave).toBe('fluidez:3');
     expect(e.explicacion).toBe(explicacionFluidez(18));

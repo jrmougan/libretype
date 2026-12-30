@@ -11,6 +11,7 @@ import ResultadoLeccion from './lib/components/ResultadoLeccion.svelte';
 import type { Stats } from './lib/keyboard/engine';
 import { VOCES } from './lib/voz';
 import appSvelte from './App.svelte?raw';
+import panelSvelte from './lib/components/PanelSuperpuesto.svelte?raw';
 import leccionCeroSvelte from './lib/components/LeccionCero.svelte?raw';
 import progresoSvelte from './lib/components/Progreso.svelte?raw';
 import { catalogo } from './lib/lecciones/catalogo';
@@ -103,7 +104,7 @@ describe('lo que dejaba la pantalla rota', () => {
 
   it('el ancho de los paneles crece con la letra', () => {
     // La caja centrada es quien mide ahora; el <dialog> ocupa la ventana y pinta el velo.
-    const anchos = [...appSvelte.matchAll(/\.panel-caja[.\w-]*\s*\{[^}]*?width:\s*([^;]+);/g)].map((m) => m[1]);
+    const anchos = [...panelSvelte.matchAll(/\.panel-caja[.\w-]*\s*\{[^}]*?width:\s*([^;]+);/g)].map((m) => m[1]);
     expect(anchos).toHaveLength(3);
     for (const ancho of anchos) {
       expect(ancho).toMatch(/^min\(calc\(\d+rem \* var\(--ui-scale\)\), 100%\)$/);

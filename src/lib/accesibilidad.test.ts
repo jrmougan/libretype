@@ -1,6 +1,7 @@
 import appSvelte from "../App.svelte?raw";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import panelSvelte from "./components/PanelSuperpuesto.svelte?raw";
 import drillSvelte from "./components/Drill.svelte?raw";
 import resultadoSvelte from "./components/ResultadoLeccion.svelte?raw";
 import leccionCeroSvelte from "./components/LeccionCero.svelte?raw";
@@ -154,8 +155,8 @@ describe("Accesibilidad visual (WCAG 2.2)", () => {
       expect(appSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*Ajustes\s*<\/button>/);
     });
 
-    it("App.svelte: el panel lateral tiene id='panel-dialogo'", () => {
-      expect(appSvelte).toContain('id="panel-dialogo"');
+    it("PanelSuperpuesto: el panel tiene id='panel-dialogo'", () => {
+      expect(panelSvelte).toContain('id="panel-dialogo"');
     });
 
     it("ResultadoLeccion: el diálogo de resultado anuncia estado con aria-live y aria-describedby", () => {

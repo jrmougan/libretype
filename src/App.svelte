@@ -6,6 +6,7 @@
   import LeccionCero from './lib/components/LeccionCero.svelte';
   import LeccionesPropias from './lib/components/LeccionesPropias.svelte';
   import PanelAjustes from './lib/components/PanelAjustes.svelte';
+  import PanelSuperpuesto from './lib/components/PanelSuperpuesto.svelte';
   import Perfiles from './lib/components/Perfiles.svelte';
   import Progreso from './lib/components/Progreso.svelte';
   import PruebaColocacion from './lib/components/PruebaColocacion.svelte';
@@ -81,7 +82,7 @@
   /** Lo que se lleva de este intento, y la única forma de tirarlo o guardarlo. */
   const intento = new Intento();
   let drill = $state<ReturnType<typeof Drill> | null>(null);
-  let dialogoPanel = $state<HTMLDialogElement | null>(null);
+  let dialogo = $state<ReturnType<typeof PanelSuperpuesto> | null>(null);
   let panelLecciones = $state<ReturnType<typeof LeccionesPropias> | null>(null);
 
   let almacen = $state<Almacen | null>(null);
@@ -500,7 +501,7 @@
    */
   function soltarIntento(): void {
     descartarIntento();
-    dialogoPanel?.close();
+    dialogo?.cerrar();
     panel = null;
     borradorPanel = null;
   }
@@ -547,7 +548,7 @@
     // El diálogo sigue abierto y solo cambia lo de dentro: el botón pulsado se ha ido
     // y con él el foco, que caería al documento. El título, además, dice dónde se está.
     await tick();
-    dialogoPanel?.querySelector<HTMLElement>('.panel-cab h2')?.focus();
+    dialogo?.enfocarTitulo();
   }
 
   async function activarContinua(): Promise<void> {
@@ -712,42 +713,18 @@
     if (vista === 'leccion' && !refuerzo) intento.descartar();
   }
 
-  // El diálogo nativo lleva el foco al primer control, mantiene Tab dentro y
-  // hace inerte el fondo. Al desmontarlo restaura el foco de quien lo abrió.
-  function abrirDialogo(dialogo: HTMLDialogElement): { destroy: () => void } {
-    dialogo.showModal();
-    return { destroy: () => dialogo.close() };
-  }
-
   function cambiarAjustes(cambios: Partial<Preferencias>): void {
     if (cambios.layout) layout = obtenerLayout(cambios.layout);
     prefs = { ...prefs, ...cambios };
   }
 
-  /**
-   * Chromium, y con él WebView2, deja de avisar con `cancel` tras varios Escape y
-   * cierra el diálogo por su cuenta. Sin esto, `panel` seguiría abierto en un diálogo
-   * que ya no es modal: fondo sin inertizar, Tab fuera y Escape sin efecto. Un cierre
-   * nuestro también pasa por aquí, pero para entonces `panel` ya es null.
-   */
-  function alCerrarseDialogo(e: Event): void {
-    const dialogo = e.currentTarget as HTMLDialogElement;
-    if (!panel || dialogo !== dialogoPanel || dialogo.open) return;
-    if (importando) dialogo.showModal();
-    else if (panelLecciones && !panelLecciones.intentarCerrar()) dialogo.showModal();
-    else void cerrarPanelYa();
-  }
-
   /** Lo que se esté escribiendo en «Tus lecciones» no se pierde por un Escape. */
-  async function cerrarPanel(): Promise<void> {
-    if (panelLecciones && !panelLecciones.intentarCerrar()) return;
-    await cerrarPanelYa();
-  }
+  const sePuedeCerrar = (): boolean => !panelLecciones || panelLecciones.intentarCerrar();
 
-  async function cerrarPanelYa(): Promise<void> {
+  async function cerrarPanel(): Promise<void> {
     // El resultado de restaurar una copia se dice en este panel: no puede irse antes.
     if (importando) return;
-    dialogoPanel?.close();
+    dialogo?.cerrar();
     panel = null;
     borradorPanel = null;
     await tick();
@@ -983,86 +960,76 @@
   />
 
   {#if panel}
-    <!-- El <dialog> ocupa la ventana y pinta el velo; la caja va centrada
-         encima. Así el velo no depende de que ::backdrop herede los tokens. -->
-    <dialog
-      id="panel-dialogo"
-      class="panel"
-      bind:this={dialogoPanel}
-      use:abrirDialogo
-      aria-label={panel === 'ajustes' ? 'Ajustes' : panel === 'lecciones' ? 'Tus lecciones' : 'Progreso'}
-      oncancel={(e) => { e.preventDefault(); cerrarPanel(); }}
-      onclose={alCerrarseDialogo}
+    <!-- Con más de un perfil, el título dice de quién es lo que se enseña. -->
+    <PanelSuperpuesto
+      bind:this={dialogo}
+      ancho={panel === 'progreso' ? 'normal' : panel}
+      etiqueta={panel === 'ajustes' ? 'Ajustes' : panel === 'lecciones' ? 'Tus lecciones' : 'Progreso'}
+      titulo={(panel === 'ajustes' ? 'Ajustes' : panel === 'lecciones' ? 'Tus lecciones' : voz.progreso)
+        + (panel !== 'ajustes' && perfiles.length > 1 && aliasActivo ? ` · ${aliasActivo}` : '')}
+      bloqueado={importando}
+      {sePuedeCerrar}
+      onCerrar={() => void cerrarPanel()}
     >
-      <div class="panel-caja" class:caja-ajustes={panel === 'ajustes'} class:caja-lecciones={panel === 'lecciones'}>
-      <div class="panel-cab">
-        <!-- Con más de un perfil, el título dice de quién es lo que se enseña. -->
-        <h2 tabindex="-1">{panel === 'ajustes' ? 'Ajustes' : panel === 'lecciones' ? 'Tus lecciones' : voz.progreso}{#if panel !== 'ajustes' && perfiles.length > 1 && aliasActivo}{' · '}{aliasActivo}{/if}</h2>
-        <button onclick={cerrarPanel} disabled={importando}>Cerrar</button>
-      </div>
-
-      <div class="panel-cuerpo">
-        {#if panel === 'lecciones'}
-          <LeccionesPropias
-            bind:this={panelLecciones}
-            {almacen}
-            lecciones={propias}
-            {layout}
-            {porLeccion}
-            borradorInicial={borradorPanel}
-            onCambio={alCambiarPropias}
-            onBorrada={alBorrarPropia}
-            onPracticar={elegirLeccion}
-            onCerrar={cerrarPanelYa}
+      {#if panel === 'lecciones'}
+        <LeccionesPropias
+          bind:this={panelLecciones}
+          {almacen}
+          lecciones={propias}
+          {layout}
+          {porLeccion}
+          borradorInicial={borradorPanel}
+          onCambio={alCambiarPropias}
+          onBorrada={alBorrarPropia}
+          onPracticar={elegirLeccion}
+          onCerrar={cerrarPanel}
+        />
+      {:else if panel === 'ajustes'}
+        <PanelAjustes
+          {prefs}
+          onCambiar={cambiarAjustes}
+          layoutId={layout.id}
+          {aprendidas}
+          {gestorDelSistema}
+          {actualizador}
+          {estadoAct}
+          onProbarSonido={(cual, volumen) => sonido[cual](volumen)}
+        />
+      {:else}
+        <Progreso
+          {sesiones}
+          lecciones={catalogo.lecciones}
+          leccionesPropias={propias}
+          {tipoAlmacen}
+          {errorAlmacen}
+          {almacen}
+          teclas={intento.teclas}
+          cursoActual={catalogo.cursoDe(leccionId)?.id}
+          {layout}
+          onBorrar={borrarProgreso}
+          onExportar={exportarProgreso}
+          onImportar={importarProgreso}
+          onPracticarRefuerzo={practicarRefuerzo}
+          onGestionarLecciones={() => abrirLecciones()}
+          onIrAPracticar={cerrarPanel}
+          alias={perfiles.length > 1 ? aliasActivo : ''}
+          leccionActual={vista === 'leccion' && !refuerzo ? leccionId : null}
+          celebra={prefs.tono === 'juego'}
+        />
+        <!-- Con SQLite caído los perfiles de verdad no se pueden leer: no se gestionan. -->
+        {#if !errorAlmacen && perfiles.length > 0}
+          <Perfiles
+            {perfiles}
+            activo={perfilActivo}
+            onCambiar={(id) => void cambiarDePerfil(id)}
+            onCrear={crearPerfil}
+            onRenombrar={renombrarPerfil}
+            onBorrar={borrarPerfil}
           />
-        {:else if panel === 'ajustes'}
-          <PanelAjustes
-            {prefs}
-            onCambiar={cambiarAjustes}
-            layoutId={layout.id}
-            {aprendidas}
-            {gestorDelSistema}
-            {actualizador}
-            {estadoAct}
-            onProbarSonido={(cual, volumen) => sonido[cual](volumen)}
-          />
-        {:else}
-          <Progreso
-            {sesiones}
-            lecciones={catalogo.lecciones}
-            leccionesPropias={propias}
-            {tipoAlmacen}
-            {errorAlmacen}
-            {almacen}
-            teclas={intento.teclas}
-            cursoActual={catalogo.cursoDe(leccionId)?.id}
-            {layout}
-            onBorrar={borrarProgreso}
-            onExportar={exportarProgreso}
-            onImportar={importarProgreso}
-            onPracticarRefuerzo={practicarRefuerzo}
-            onGestionarLecciones={() => abrirLecciones()}
-            onIrAPracticar={cerrarPanelYa}
-            alias={perfiles.length > 1 ? aliasActivo : ''}
-            leccionActual={vista === 'leccion' && !refuerzo ? leccionId : null}
-            celebra={prefs.tono === 'juego'}
-          />
-          <!-- Con SQLite caído los perfiles de verdad no se pueden leer: no se gestionan. -->
-          {#if !errorAlmacen && perfiles.length > 0}
-            <Perfiles
-              {perfiles}
-              activo={perfilActivo}
-              onCambiar={(id) => void cambiarDePerfil(id)}
-              onCrear={crearPerfil}
-              onRenombrar={renombrarPerfil}
-              onBorrar={borrarPerfil}
-            />
-          {/if}
-          <Informe alias={aliasActivo || 'este equipo'} {sesiones} teclas={intento.teclas} />
         {/if}
-      </div>
-      </div>
-    </dialog>
+        <Informe alias={aliasActivo || 'este equipo'} {sesiones} teclas={intento.teclas} />
+      {/if}
+    </PanelSuperpuesto>
   {/if}
 </div>
 
@@ -1234,68 +1201,6 @@
   .centrado { align-self: safe center; justify-self: center; max-width: 72ch; }
   .primera { display: grid; gap: var(--space-6); }
   .compacta .primera { gap: var(--space-3); }
-
-  /* --- Panel superpuesto -------------------------------------------------
-   * El <dialog> ocupa la ventana y pinta el velo (--scrim), y la caja va
-   * centrada encima, igual que el diálogo de resultado. El velo va en el propio
-   * diálogo y no en ::backdrop porque este no hereda los tokens en todos los
-   * WebKit que soportamos. */
-  dialog {
-    color: var(--fg);
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  dialog::backdrop { background: transparent; }
-  .panel {
-    position: fixed; inset: 0;
-    width: 100%; height: 100%;
-    display: grid; place-items: center;
-    background: var(--scrim);
-    padding: var(--space-4);
-  }
-
-  /* El ancho va en función de `--ui-scale`, como la letra: fijo, al 200% cabían
-     dos palabras por línea y el panel de progreso medía casi 8000px de alto. */
-  .panel-caja {
-    width: min(calc(60rem * var(--ui-scale)), 100%);
-    max-height: 100%;
-    min-height: 0;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    overflow: hidden;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-panel);
-  }
-  /* Ajustes va en dos columnas al 100% (una con la letra grande). */
-  .panel-caja.caja-ajustes { width: min(calc(65rem * var(--ui-scale)), 100%); }
-  .panel-caja.caja-lecciones { width: min(calc(44rem * var(--ui-scale)), 100%); }
-  .panel-cab {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-4) var(--space-6);
-    border-bottom: 1px solid var(--border);
-  }
-  .panel-cab h2 { margin: 0; font-size: calc(1.5rem * var(--ui-scale)); line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
-  /* El panel sí se desplaza por dentro: es lo que evita que lo haga la página. */
-  .panel-cuerpo {
-    min-height: 0;
-    overflow-y: auto;
-    padding: var(--space-4) var(--space-6) var(--space-6);
-    display: grid;
-    gap: var(--space-6);
-    align-content: start;
-  }
-  .compacta .panel { padding: var(--space-2); }
-  .compacta .panel-cab { padding: var(--space-2) var(--space-4); }
-  .compacta .panel-cuerpo { padding: var(--space-3) var(--space-4) var(--space-4); }
-  @media (forced-colors: active) {
-    .panel-caja { border-color: CanvasText; }
-  }
 
   .note { margin: 0; font-size: var(--text-sm); color: var(--fg-muted); }
 

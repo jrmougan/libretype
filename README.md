@@ -1,6 +1,8 @@
 # LibreType
 
-LibreType es un tutor de mecanografía multiplataforma para escritorio, diseñado primero para el español, altamente visual y accesible para todas las edades, desde niños hasta personas mayores.
+LibreType es un tutor de mecanografía en español para todas las edades, de niños a personas mayores. Enseña a escribir sin mirar el teclado, a tu ritmo. No recoge ningún dato: tu progreso se queda en tu ordenador.
+
+Funciona en Windows, macOS y Linux: ver [Instalación y actualizaciones](#instalación-y-actualizaciones).
 
 Construido sobre **Tauri v2**, **Svelte 5** y **Rust**, LibreType combina la ligereza y seguridad de un backend nativo con una interfaz reactiva, moderna y accesible.
 
@@ -9,7 +11,7 @@ Construido sobre **Tauri v2**, **Svelte 5** y **Rust**, LibreType combina la lig
 ## Características principales
 
 - **Español primero**: El temario de aprendizaje no sigue el orden tradicional en inglés (reposo, superior, inferior), sino uno derivado de frecuencias reales sobre un corpus de 50.000 palabras en español (`investigacion/frecuencias.py`). El **13 %** de las palabras en español contienen tildes, diéresis o eñe, y la tecla `´` se pulsa con más frecuencia que la `p`. Por ello, las tildes se enseñan temprano (lección 5 de 16) utilizando palabras reales.
-- **Todo cabe en la ventana, sin scroll**: Para aprender mecanografía sin mirarse las manos, el alumno debe ver en un solo golpe de vista el texto objetivo, la pista del dedo y el teclado en pantalla. La ventana tiene un tamaño mínimo garantizado de 800×600 y una jerarquía de adaptación que evita que el teclado se vuelva ilegible.
+- **Todo cabe en la ventana, sin scroll**: Para aprender mecanografía sin mirarse las manos, el alumno debe ver en un solo golpe de vista el texto objetivo, la pista del dedo y el teclado en pantalla. La ventana tiene un tamaño mínimo de 960×600 (se abre a 1280×800) y una jerarquía de adaptación que evita que el teclado se vuelva ilegible.
 - **Retirada progresiva de ayudas visuales**: El teclado en pantalla actúa como apoyo inicial. A medida que el alumno demuestra dominio sobre una tecla (precisión ≥ 90 % y al menos 8 intentos), su letra se desvanece y se sustituye por un punto discreto para romper el hábito de buscar la tecla en la pantalla.
 - **Tono y preferencias respetuosas**: Evita la *design disqualification* (la sensación de exclusión al enfrentarse a interfaces infantiles o condescendientes). Permite alternar entre tono sobrio y tono lúdico por preferencia explícita (sin preguntar jamás la edad).
 - **Accesibilidad desde los cimientos**: Diseñada siguiendo las pautas WCAG 2.2 y el estándar europeo EN 301 549 (RD 1112/2018), aunque sin auditoría externa. Escalado de interfaz (100 % a 200 %), tipografía para dislexia, modos de alto contraste, reducción de movimiento y ningún estado transmitido únicamente por color.
@@ -177,7 +179,18 @@ orb -m spike bash linux/run.sh
 
 ## Instalación y actualizaciones
 
-Hay dos caminos, y la aplicación sabe en cuál está.
+LibreType es gratis y no pide crear ninguna cuenta. No recoge ningún dato: tu progreso se queda en tu ordenador.
+
+| Tu ordenador | Cómo se instala |
+| --- | --- |
+| Windows | El `.exe` de la [última versión](https://github.com/jrmougan/libretype/releases/latest) |
+| macOS | El `.dmg` de la [última versión](https://github.com/jrmougan/libretype/releases/latest) |
+| Debian y Ubuntu | El repositorio apt, aquí debajo |
+| Otro Linux | El `.AppImage` de la [última versión](https://github.com/jrmougan/libretype/releases/latest) |
+
+Los instaladores todavía van sin firmar, así que el sistema avisa la primera vez. En Windows, en el aviso de SmartScreen, pulsa «Más información» y «Ejecutar de todas formas». En macOS, intenta abrirla una vez y después ve a Ajustes del Sistema, «Privacidad y seguridad», «Abrir igualmente». En los Mac con chip de Apple el aviso puede decir que la aplicación está dañada: no lo está, pero todavía no hay una forma sencilla de abrirla (punto 4.2 del [ROADMAP](ROADMAP.md)).
+
+Para las actualizaciones hay dos caminos, y la aplicación sabe en cuál está.
 
 ### Debian y Ubuntu: repositorio apt
 
@@ -198,7 +211,7 @@ El paquete se llama **`libre-type`**, con guion: lo deriva Tauri del `productNam
 
 Requiere `libwebkit2gtk-4.1-0`, así que funciona en Ubuntu 22.04+ y Debian 12+, y solo se publica para **amd64**. `sudo apt upgrade` trae las versiones nuevas; que se instalen solas requiere configurar `unattended-upgrades` para orígenes de terceros, cosa que por defecto no hace.
 
-### El resto: la aplicación te avisa
+### Windows, macOS y AppImage: la aplicación te avisa
 
 En AppImage, macOS y Windows, LibreType mira al arrancar si hay una versión nueva y lo avisa en la barra de arriba. Nunca instala ni reinicia por su cuenta: las dos cosas son un clic, porque reiniciar a mitad de una lección tiraría el intento por la borda.
 

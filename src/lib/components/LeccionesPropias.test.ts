@@ -378,6 +378,26 @@ describe('importar y exportar', () => {
       expect(document.activeElement).toBe(porEtiqueta('Borrar Primera'));
     });
 
+    it('Escape cancela la pregunta de borrar, y nada más', async () => {
+      montar([leccion()]);
+      const escape = () => {
+        const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        document.activeElement!.dispatchEvent(e);
+        return e.defaultPrevented;
+      };
+      // Sin pregunta, la tecla es del panel, que se cierra.
+      expect(escape()).toBe(false);
+      porEtiqueta('Borrar Primera').click();
+      await tick();
+      await tick();
+      expect(escape()).toBe(true);
+      await tick();
+      await tick();
+      expect(document.querySelector('.confirmar')).toBeNull();
+      expect(document.activeElement).toBe(porEtiqueta('Borrar Primera'));
+      expect(onBorrada).not.toHaveBeenCalled();
+    });
+
     it('cancelar una edición vuelve a su botón', async () => {
       montar([leccion()]);
       porEtiqueta('Editar Primera').click();

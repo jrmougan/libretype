@@ -16,6 +16,7 @@
   import type { Lesson } from '../lecciones/tipos';
   import Camino from './Camino.svelte';
   import Icono from './Icono.svelte';
+  import RotuloTecla from './RotuloTecla.svelte';
 
   interface Props {
     /** La lección que toca, o `null` si el curso está completo. */
@@ -97,7 +98,7 @@
           {#each teclas as t (t.etiqueta)}
             <li>
               <span class="sr-only">{t.nombre}, </span>
-              <span class={['tecla', { larga: t.etiqueta.length > 1 }]} style:--dedo="var(--finger-{t.dedo})" aria-hidden="true">{t.etiqueta}</span>
+              <span class={['tecla', { larga: t.etiqueta.length > 1 }]} style:--dedo="var(--finger-{t.dedo})" aria-hidden="true"><RotuloTecla texto={t.etiqueta} /></span>
               <span class="dedo">{t.etiqueta === 'Mayús' ? 'los dos meñiques' : FINGER_NAMES[t.dedo]}</span>
             </li>
           {/each}
@@ -264,7 +265,7 @@
   :global(.app.compacta) .principal h2 { font-size: var(--text-xl); }
   :global(.app.compacta) .foco { font-size: var(--text-base); line-height: 1.35; }
   :global(.app.compacta) .nuevas ul, :global(.app.compacta) .nuevas ul.muchas { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  :global(.app.compacta) .nuevas .tecla { min-width: calc(2rem * var(--ui-scale)); height: calc(2rem * var(--ui-scale)); padding: 0 var(--space-2); }
+  :global(.app.compacta) .nuevas .tecla { --ajuste-acento: 0.8; min-width: calc(2rem * var(--ui-scale)); height: calc(2rem * var(--ui-scale)); padding: 0 var(--space-2); }
   :global(.app.compacta) .dedo {
     position: absolute; width: 1px; min-width: 0; height: 1px;
     overflow: hidden; clip-path: inset(50%);

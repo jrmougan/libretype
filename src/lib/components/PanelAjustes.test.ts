@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import PanelAjustes, { rutasDeRebote } from './PanelAjustes.svelte';
+import panelSvelte from './PanelSuperpuesto.svelte?raw';
 import { ES_ISO } from '../keyboard/layouts';
 import { POR_DEFECTO, type Preferencias } from '../preferencias';
 import { version } from '../../../package.json';
@@ -133,5 +134,11 @@ describe('la distribución', () => {
     select.value = 'otra';
     select.dispatchEvent(new Event('change', { bubbles: true }));
     expect(onCambiar).toHaveBeenCalledWith({ layout: 'otra' });
+  });
+});
+
+describe('la caja del panel', () => {
+  it('la de Ajustes tiene alto fijo: cambiar de sección no puede mover las pestañas', () => {
+    expect(panelSvelte).toMatch(/\.caja-ajustes\s*\{[^}]*\n\s*height:\s*min\(/);
   });
 });

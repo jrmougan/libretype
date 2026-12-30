@@ -9,6 +9,7 @@
    */
   import { FINGER_NAMES } from '../keyboard/layouts';
   import type { TeclaNueva } from '../lecciones/teclas-nuevas';
+  import RotuloTecla from './RotuloTecla.svelte';
 
   interface Props {
     teclas: readonly TeclaNueva[];
@@ -24,7 +25,7 @@
       <li>
         <span class="sr-only">{t.nombre}, </span>
         <span class="tecla" class:larga={t.etiqueta.length > 1} aria-hidden="true"
-              style:--dedo="var(--finger-{t.dedo})" style:--i={i}>{t.etiqueta}</span>
+              style:--dedo="var(--finger-{t.dedo})" style:--i={i}><RotuloTecla texto={t.etiqueta} /></span>
         <span class="dedo">{t.etiqueta === 'Mayús' ? 'los dos meñiques' : FINGER_NAMES[t.dedo]}</span>
       </li>
     {/each}
@@ -67,7 +68,7 @@
      tecla se identifica por su letra. */
   :global(.compacta) .ganadas { gap: var(--space-1); }
   :global(.compacta) ul { display: flex; gap: var(--space-2); }
-  :global(.compacta) .tecla { min-width: calc(2rem * var(--ui-scale)); height: calc(2rem * var(--ui-scale)); padding: 0 var(--space-2); }
+  :global(.compacta) .tecla { --ajuste-acento: 0.8; min-width: calc(2rem * var(--ui-scale)); height: calc(2rem * var(--ui-scale)); padding: 0 var(--space-2); }
   :global(.compacta) .dedo {
     position: absolute; width: 1px; min-width: 0; height: 1px;
     overflow: hidden; clip-path: inset(50%);

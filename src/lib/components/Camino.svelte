@@ -13,6 +13,7 @@
   import { teclasNuevas } from '../lecciones/teclas-nuevas';
   import type { Lesson } from '../lecciones/tipos';
   import Icono, { type NombreIcono } from './Icono.svelte';
+  import RotuloTecla, { ACENTOS } from './RotuloTecla.svelte';
 
   interface Props {
     superadas: ReadonlySet<string>;
@@ -77,7 +78,7 @@
               <span class="sr-only">. Teclas nuevas: {teclas.map((t) => t.nombre).join(', ')}. </span>
               <span class="teclas" aria-hidden="true">
                 {#each teclas as t (t.etiqueta)}
-                  <span class={['tecla', { signo: !/[\p{L}\p{N}]/u.test(t.etiqueta) }]} style:--dedo="var(--finger-{t.dedo})">{t.etiqueta}</span>
+                  <span class={['tecla', { signo: !ACENTOS[t.etiqueta] && !/[\p{L}\p{N}]/u.test(t.etiqueta) }]} style:--dedo="var(--finger-{t.dedo})"><RotuloTecla texto={t.etiqueta} /></span>
                 {/each}
               </span>
               <span class="estado">
@@ -144,7 +145,7 @@
     border-radius: var(--radius-sm);
   }
 
-  /* Un acento o una coma, al tamaño de una letra, son una mota. */
+  /* Una coma, al tamaño de una letra, es una mota. El acento lo agranda RotuloTecla. */
   .tecla.signo { font-size: var(--text-lg); line-height: calc(1.6 * var(--text-rotulo)); }
 
   .estado {

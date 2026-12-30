@@ -351,3 +351,46 @@ describe('contraste de la tecla pulsada', () => {
     expect(svg.querySelector('g.key.pressed text.alt')?.getAttribute('fill')).toBe('var(--fg-muted)');
   });
 });
+
+describe('acentos sueltos', () => {
+  const tecla = (svg: SVGSVGElement, code: string) => svg.querySelector(`g[data-code="${code}"]`)!;
+  const veces = (t: Element | null) => Number((t as SVGElement).style.getPropertyValue('--veces'));
+
+  it('la tilde va agrandada y centrada, sin que cambie su tecla', () => {
+    const svg = montar();
+    const quote = tecla(svg, 'Quote');
+    const cap = quote.querySelector('rect.cap')!;
+    const tilde = quote.querySelector('text.main')!;
+    expect(tilde.textContent).toBe('´');
+    expect(veces(tilde)).toBeGreaterThan(3);
+    expect(Number(tilde.getAttribute('x'))).toBe(Number(cap.getAttribute('x')) + Number(cap.getAttribute('width')) / 2);
+    expect(cap.getAttribute('width')).toBe(tecla(svg, 'KeyA').querySelector('rect.cap')!.getAttribute('width'));
+    expect(veces(quote.querySelector('text.sup'))).toBeGreaterThan(1);
+    // Una letra corriente no lleva nada.
+    expect((tecla(svg, 'KeyA').querySelector('text.main') as SVGElement).style.getPropertyValue('--veces')).toBe('');
+  });
+
+  it('en la lección cero, donde no se señala, sigue como estaba', () => {
+    const svg = montar({ variante: 'reposo', guia: new Set(['KeyF', 'KeyJ']) });
+    expect(veces(tecla(svg, 'Quote').querySelector('text.main'))).toBe(0);
+  });
+});
+
+describe('los signos que se estrenan', () => {
+  const rotulos = (code: string) =>
+    [...document.querySelectorAll(`g[data-code="${code}"] text`)].map((t) => t.textContent);
+
+  it('se escriben en su esquina, y solo ellos', () => {
+    montar({ variante: 'reposo', guia: new Set(['Digit2', 'Digit5', 'AltRight']), signos: new Set(['@', '€', '%']) });
+    expect(rotulos('Digit2')).toEqual(['2', '@']);
+    expect(rotulos('Digit5')).toEqual(['5', '%', '€']);
+    // La E también lleva el euro, pero no está señalada.
+    expect(rotulos('KeyE')).toEqual(['E']);
+    expect(document.querySelectorAll('text.estrena')).toHaveLength(3);
+  });
+
+  it('sin decir cuáles, no sale ninguno', () => {
+    montar({ variante: 'reposo', guia: new Set(['Digit2']) });
+    expect(rotulos('Digit2')).toEqual(['2']);
+  });
+});

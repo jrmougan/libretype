@@ -8,7 +8,7 @@
    * ni umbral ni medida: se presenta, no se examina.
    */
   import { onMount } from 'svelte';
-  import type { Layout } from '../keyboard/layouts';
+  import { buildIndex, type Layout } from '../keyboard/layouts';
   import { MAX_GESTOS, tecnicaDe } from '../lecciones/tecnica';
   import type { Lesson } from '../lecciones/tipos';
   import Keyboard from './Keyboard.svelte';
@@ -30,6 +30,11 @@
   const uid = $props.id();
   const tecnica = $derived(tecnicaDe(leccion, layout));
   const senaladas = $derived(new Set([...tecnica.teclas, ...tecnica.modificadores]));
+  /** Lo que se estrena, tal como está en la tecla: de una vocal con tilde, el acento. */
+  const signos = $derived.by(() => {
+    const indice = buildIndex(layout);
+    return new Set([...leccion.nuevas].flatMap((ch) => indice.get(ch)?.[0].char ?? []));
+  });
   /** Con muchas, señalarlas todas como «la siguiente» no señala ninguna. */
   const objetivos = $derived(tecnica.teclas.size > MAX_GESTOS ? undefined : tecnica.teclas);
 
@@ -64,6 +69,7 @@
       variante="reposo"
       guia={senaladas}
       {objetivos}
+      {signos}
       etiqueta="Teclado en pantalla con las teclas nuevas señaladas."
     />
   </div>
@@ -87,8 +93,17 @@
      suelo: si ni así cabe (OpenDyslexic al 200% en una ventana baja), se desplaza la
      escena, que es mejor que un teclado que no se ve. */
   .presentacion {
+    /* Cerca de lo que mide en la práctica, donde se va a usar. En una ventana normal son
+       los 68rem de siempre. */
+    --ancho-teclado: min(100cqw, max(68rem * var(--ui-scale), min(145vh, 100rem * var(--ui-scale))));
+    /* Ancho entre alto del dibujo, algo por debajo del real (2,92) para que quepa entero.
+       Lo comprueba geometria.test.ts. */
+    --proporcion: 2.9;
     display: grid;
-    grid-template-rows: auto auto minmax(min(26vh, 200px), 1fr) auto;
+    /* La fila del teclado crece hasta lo que mide a ese ancho y no más: lo que sobra se
+       reparte fuera del conjunto, y no entre la frase y la tecla de la que habla. */
+    grid-template-rows: auto auto minmax(min(26vh, 200px), calc(var(--ancho-teclado) / var(--proporcion))) auto;
+    align-content: safe center;
     gap: var(--space-4);
     min-height: 0;
     justify-items: center;
@@ -101,11 +116,18 @@
   /* Sangría francesa: al partirse una frase se sigue viendo dónde empieza la siguiente. */
   li { padding-left: 1em; text-indent: -1em; }
   p.gestos { text-align: center; }
-  /* Aquí el teclado ilustra la frase: a todo el ancho se comía la pantalla. */
-  .teclado { width: min(100%, 68rem * var(--ui-scale)); justify-self: center; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+  .teclado { width: min(100%, var(--ancho-teclado)); justify-self: center; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
   .botones { position: sticky; bottom: 0; z-index: 1; background: var(--bg); box-shadow: 0 var(--space-3) 0 var(--bg); width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2) var(--space-4); }
 
   .botones button { font-size: var(--text-lg); }
+
+  /* Pantalla grande: hay sitio para separar las partes, y las frases van centradas bajo su
+     título. Con la letra grande no sobra nada: se queda como en las demás. */
+  @media (min-height: 900px) {
+    :global(.app:not(.compacta)) .presentacion { gap: var(--space-8); }
+    :global(.app:not(.compacta)) h2 { margin-bottom: calc(-1 * var(--space-4)); }
+    :global(.app:not(.compacta)) li { padding-left: 0; text-indent: 0; text-align: center; text-wrap: balance; }
+  }
 
   /* Ventana baja: «Puntuación» tiene cinco frases y a este tamaño le quitaban el sitio al
      teclado. Se quedan en 20px. */

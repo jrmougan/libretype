@@ -75,6 +75,7 @@ import { LAYOUTS } from './layouts';
 import teclado from '../components/Keyboard.svelte?raw';
 import drill from '../components/Drill.svelte?raw';
 import leccionCero from '../components/LeccionCero.svelte?raw';
+import presentacion from '../components/Presentacion.svelte?raw';
 
 const tokens = (() => {
   try {
@@ -355,6 +356,20 @@ describe('las dos palancas siguen enchufadas', () => {
         fila.reduce((s, k) => s + (k.width ?? 1) * U + ((k.width ?? 1) - 1) * GAP + GAP, 0))) - GAP;
       const alto = layout.rows.length * (H + GAP) - GAP + MARGEN_ARRIBA;
       expect(proporcion, layout.id).toBeGreaterThanOrEqual(ancho / alto);
+    }
+  });
+});
+
+describe('la fila del teclado en la presentación', () => {
+  it('da el alto entero del dibujo a su ancho: si se queda corta, lo encoge', () => {
+    const proporcion = Number(capturar(presentacion, /--proporcion:\s*([\d.]+);/, '`--proporcion`'));
+    const margen = (n: string) => Number(capturar(teclado, new RegExp(`const ${n} = ANILLO_FUERA \\+ (\\d+)`), n)) + 7;
+    for (const layout of LAYOUTS) {
+      const ancho = Math.max(...layout.rows.map((fila) =>
+        fila.reduce((s, k) => s + (k.width ?? 1) * U + ((k.width ?? 1) - 1) * GAP + GAP, 0))) - GAP + 2 * margen('MARGEN_LADO');
+      const alto = layout.rows.length * (H + GAP) - GAP + margen('MARGEN_ARRIBA') + margen('MARGEN_ABAJO');
+      expect(proporcion, layout.id).toBeLessThanOrEqual(ancho / alto);
+      expect(proporcion, layout.id).toBeGreaterThan(0.95 * (ancho / alto));
     }
   });
 });

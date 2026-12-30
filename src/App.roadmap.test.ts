@@ -9,6 +9,7 @@ import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { guardar, POR_DEFECTO, type Preferencias } from './lib/preferencias';
 import { boton, desdePausa, elegir, estado, irAInicio, tituloPractica } from './pruebas/navegar';
+import { conFallos } from './pruebas/teclear';
 
 const SESION = {
   leccion: catalogo.primera.id, pctAcierto: 50, ppm: 10, aciertos: 50, escritos: 100, ms: 60000,
@@ -205,7 +206,7 @@ describe('las teclas que más costaron en el intento', () => {
 
   /** Teclea el texto, pero poniendo una x donde tocaba cada una de esas letras. */
   async function teclearFallando(letras: string): Promise<void> {
-    await teclear([...textoMostrado()].map((ch) => (letras.includes(ch) ? 'x' : ch)).join(''));
+    await teclear(conFallos(textoMostrado(), (ch) => letras.includes(ch)));
   }
 
   it('un intento limpio no dice nada de teclas', async () => {
@@ -332,7 +333,7 @@ describe('prueba de colocación', () => {
       .toBe(`Prueba de colocación · ${lecciones[2].title}`));
 
     // El tercero, lleno de fallos.
-    await teclear('x'.repeat(textoMostrado().length));
+    await teclear(conFallos(textoMostrado()));
     await vi.waitFor(() => expect(document.querySelector('.prueba h2')?.textContent).toBe('Prueba terminada'));
     const fin = document.querySelector('.prueba')!;
     expect(fin.textContent).toContain('Se han abierto 2 lecciones');
@@ -357,7 +358,7 @@ describe('prueba de colocación', () => {
     boton('Empezar la prueba').click();
     await tick();
     await tick();
-    await teclear('x'.repeat(textoMostrado().length));
+    await teclear(conFallos(textoMostrado()));
     await vi.waitFor(() => expect(document.querySelector('.prueba h2')?.textContent).toBe('Prueba terminada'));
     expect(document.querySelector('.prueba')?.textContent).toContain(`empezar por «${lecciones[0].title}»`);
   });
@@ -395,7 +396,7 @@ describe('teclas recién dominadas', () => {
 
   it('sin ninguna tecla nueva dominada no se dice nada', async () => {
     await practicar();
-    await teclear('x'.repeat(textoMostrado().length));
+    await teclear(conFallos(textoMostrado()));
     expect(logro()).toBeUndefined();
   });
 });

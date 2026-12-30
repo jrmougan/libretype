@@ -13,6 +13,10 @@
  * pulsación repetida, así que ese carácter nunca llega al campo y el canal B no
  * tiene nada que ignorar. Para el motor es como si no se hubiera pulsado.
  *
+ * No es lo mismo que la tecla **mantenida**: la autorrepetición del sistema
+ * (`ev.repeat`) la cancela siempre `Drill.svelte` en el `keydown`, con el filtro
+ * puesto o no. Esto es para el rebote, que son pulsaciones distintas de verdad.
+ *
  * Riesgos conocidos, que son el motivo de que venga apagado:
  *
  * - Solo filtra `insertText`. Las letras con tilde llegan por composición
@@ -54,8 +58,8 @@ export function crearFiltroTemblor(ms = MS_REPETICION): FiltroTemblor {
         return false;
       }
       const rebote = ultimo !== null && ultimo.data === e.data && ahora - ultimo.t < ms;
-      // Se actualiza también al ignorar: una tecla que se queda pulsada repite
-      // cada ~30 ms, y así se ignora la ráfaga entera y no una de cada dos.
+      // Se actualiza también al ignorar: así se ignora una ráfaga de rebotes entera
+      // y no uno de cada dos.
       ultimo = { data: e.data, t: ahora };
       return rebote;
     },

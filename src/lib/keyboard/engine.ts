@@ -23,6 +23,8 @@
  * acento muerto a medias o un pegado, el valor del campo siempre es la verdad.
  */
 
+import type { Recuento } from './avance';
+
 export interface PhysicalKey {
   /** Posición física. Independiente de la distribución. */
   code: string;
@@ -284,68 +286,37 @@ export const UMBRAL_PAUSA_MS = 2000;
 export interface Stats {
   /** Palabras por minuto, con la convención de 5 caracteres = 1 palabra. */
   wpm: number;
-  /** Porcentaje de caracteres correctos sobre los escritos. */
+  /** Porcentaje de posiciones acertadas a la primera sobre las intentadas. */
   accuracy: number;
+  /** Posiciones completadas que salieron a la primera. */
   correct: number;
+  /** Posiciones completadas. Nunca pasa de la longitud del texto. */
   typed: number;
   elapsedMs: number;
-  /** Pulsaciones erróneas corregidas con retroceso u omisión. */
-  errores?: number;
-}
-
-export function computeStats(
-  typed: string,
-  target: string,
-  stamps: readonly number[],
-  errores = 0,
-): Stats {
-  let correct = 0;
-  for (let i = 0; i < typed.length; i++) {
-    if (typed[i] === target[i]) correct++;
-  }
-
-  // Desde el primer carácter, no desde que aparece la lección: si no, quien se
-  // toma su tiempo para colocar los dedos sale penalizado antes de empezar.
-  // Descontamos pausas largas de inactividad entre caracteres consecutivos.
-  let elapsedMs = 0;
-  if (stamps.length >= 2) {
-    if (stamps.length < typed.length) {
-      // Marcas agregadas (ej. inicio y fin en tests o llamadas simplificadas)
-      elapsedMs = stamps[stamps.length - 1] - stamps[0];
-    } else {
-      for (let i = 1; i < stamps.length; i++) {
-        const delta = stamps[i] - stamps[i - 1];
-        elapsedMs += Math.min(Math.max(0, delta), UMBRAL_PAUSA_MS);
-      }
-    }
-  }
-
-  const minutes = elapsedMs / 60000;
-  const wpm = minutes > 0 ? correct / 5 / minutes : 0;
-  const totalTyped = typed.length + errores;
-
-  return {
-    wpm: Number.isFinite(wpm) ? Math.round(wpm) : 0,
-    accuracy: totalTyped ? Math.round((correct / totalTyped) * 100) : 100,
-    correct,
-    typed: totalTyped,
-    elapsedMs,
-    errores,
-  };
 }
 
 /**
- * Compara lo escrito con el objetivo y dice en qué estado está cada carácter.
- * No predice qué debería producir una pulsación: compara resultados. En los
- * spikes vimos que `´`+espacio da `´` en macOS y `'` en GTK, así que una tabla
- * propia de "esta pulsación produce este carácter" daría errores falsos en
- * Linux. La única fuente de verdad es lo que el sistema entrega.
+ * `stamps` lleva un sello por carácter confirmado, también los equivocados: el
+ * tiempo que cuesta corregir es tiempo de la lección.
  */
-export type CharState = 'pending' | 'correct' | 'wrong' | 'current';
+export function computeStats(r: Recuento, stamps: readonly number[]): Stats {
+  // Desde el primer carácter, no desde que aparece la lección: si no, quien se
+  // toma su tiempo para colocar los dedos sale penalizado antes de empezar.
+  // El tope por hueco ya descuenta las ausencias, y también el botón de pausa: no
+  // hay que restarla aparte, que era descontarla dos veces y regalaba récords.
+  let elapsedMs = 0;
+  for (let i = 1; i < stamps.length; i++) {
+    elapsedMs += Math.min(Math.max(0, stamps[i] - stamps[i - 1]), UMBRAL_PAUSA_MS);
+  }
 
-export function diffAgainstTarget(typed: string, target: string): CharState[] {
-  return [...target].map((ch, i) => {
-    if (i >= typed.length) return i === typed.length ? 'current' : 'pending';
-    return typed[i] === ch ? 'correct' : 'wrong';
-  });
+  const minutes = elapsedMs / 60000;
+  const wpm = minutes > 0 ? r.aLaPrimera / 5 / minutes : 0;
+
+  return {
+    wpm: Number.isFinite(wpm) ? Math.round(wpm) : 0,
+    accuracy: r.intentadas ? Math.round((r.acertadas / r.intentadas) * 100) : 100,
+    correct: r.aLaPrimera,
+    typed: r.completadas,
+    elapsedMs,
+  };
 }

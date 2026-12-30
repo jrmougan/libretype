@@ -79,13 +79,13 @@ dificultad de su lección.
 |---|---|---|
 | 2.1 | **Tamaño de texto desde la primera pantalla**, Ctrl+/Ctrl− y valores fijos | **Hecho** |
 | 2.2 | **Tema de alto contraste** propio y `prefers-contrast: more` | **Hecho.** Medido en `accesibilidad.test.ts` leyendo las paletas de `tokens.css` |
-| 2.3 | **Temario visual** en un panel de tarjetas | **Descartado.** #75 resolvió el mismo problema con `SelectConfirmado` y `SelectorLeccion`, que agrupa por curso |
+| 2.3 | **Temario visual** en un panel de tarjetas | **Hecho.** Se descartó con #75 y se reabrió: el desplegable resolvía elegir, no orientarse. Ahora es la pantalla de Inicio, con lo que toca y el camino por etapas |
 | 2.4 | **Progreso comparado con uno mismo**, resumen y gráfica | **Hecho.** Gráfica SVG con nombre y descripción; la tabla sigue como alternativa |
 | 2.5 | **Fase de fluidez** | **Hecho.** Un tipo más de `Seleccion`; la meta es el ritmo propio |
 | 2.6 | `Esc` pausa desde el campo; un solo «Empezar de nuevo»; aviso de lo que quita Texto propio | **Hecho.** `Esc`. Lo demás ya no aplica: #75 rehízo la barra y el editor de texto propio |
 | 2.7 | **Temblor y ergonomía** | **Hecho.** Filtro de rebote opcional, recordatorio de pausa y longitud de los textos. **Falta probar.** Falta la prueba a mano de «Tildes» con teclado físico y el filtro puesto |
 | 2.8 | **Ver varias palabras por delante** también al 200% | **Falta probar.** La línea del cursor va siempre arriba y caben dos líneas a 1280×800 al 200%. En ventanas más bajas al 200% sigue viéndose una entera y asoma la siguiente: darle dos obliga a quitarle alto al teclado, y eso hay que decidirlo mirándolo |
-| 2.9 | **Prueba de colocación opcional** | **Hecho.** Desde el selector, nunca por edad |
+| 2.9 | **Prueba de colocación opcional** | **Hecho.** Desde Inicio, nunca por edad |
 | 2.10 | **Prueba manual registrada** con Orca, VoiceOver y NVDA | **Falta probar.** El guion está en `docs/prueba-lectores-pantalla.md`. **No se ha ejecutado** con ningún lector |
 
 **Falta para darla por cerrada:** las cuatro vistas al 100% y al 200% miradas
@@ -124,6 +124,7 @@ trimestre, y las pruebas en máquina real de 3.4 y 3.5.
 | 4.8 | Endurecer la CSP (`object-src`, `base-uri`). Perfil de release con `lto` y `strip`. Medir el tamaño de los binarios en CI. Seguir troceando `App.svelte` (#75 sacó cinco componentes, pero con perfiles y modos nuevos vuelve a pasar de 1300 líneas y sigue fuera de cobertura) y subir los umbrales de cobertura a lo real menos 2 puntos | Medio | M |
 | 4.9 | **Declaración de accesibilidad** EN 301 549 / RD 1112/2018, diciendo con honestidad qué se cumple y qué no (incluido que la práctica no está pensada para personas ciegas) | Alto (centros públicos) | S |
 | 4.10 | **Adopción escolar**: ficha técnica de una página (sin red salvo actualizaciones, que se pueden apagar; sin cuentas; licencia libre) y propuesta a Vitalinux, empezando por una sola comunidad | Alto | S (gestión) |
+| 4.11 | **Recordar el tamaño y la posición de la ventana.** Hoy se abre siempre centrada a 1280×800, o más pequeña si la pantalla no da para tanto, con un mínimo de 960×600. Recordarlo pide `tauri-plugin-window-state`: una dependencia de Rust que hay que compilar y probar en los tres sistemas, incluido que no reabra fuera de la vista al quitar un monitor | Medio | S |
 
 **Hecho cuando** alguien no técnico instale la app en Windows y Ubuntu sin pasar
 por un aviso de seguridad (y en macOS con una guía de un paso), y ninguna

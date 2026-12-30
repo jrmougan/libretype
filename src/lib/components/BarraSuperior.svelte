@@ -14,6 +14,7 @@
   import type { Stats } from '../keyboard/engine';
   import { QUE_ES_PPM } from '../voz';
   import Icono from './Icono.svelte';
+  import Marca from './Marca.svelte';
 
   interface Props {
     modo: 'entrada' | 'inicio' | 'practica' | 'aparte';
@@ -70,7 +71,7 @@
       <Icono nombre="pausa" />Pausar<kbd aria-hidden="true">Esc</kbd>
     </button>
   {:else}
-    <h1 class="logo">Libre<span class="logo-type">Type</span></h1>
+    <h1 class="logo"><Marca tamano={1.75} /><span>Libre<span class="logo-type">Type</span></span></h1>
 
     <div class="acciones">
       <!--
@@ -138,6 +139,9 @@
   button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); white-space: nowrap; }
   h1 { margin: 0; }
   .logo {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     font-size: var(--text-cifra);
     font-weight: 700;
     letter-spacing: -0.01em;

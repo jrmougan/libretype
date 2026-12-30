@@ -79,11 +79,34 @@ describe('PistaDedo.svelte', () => {
 
   it('dice qué modificador hay que mantener', async () => {
     montar({ paso: paso('A') });
-    expect(document.querySelector('.descripcion')?.textContent).toBe('Con Mayús pulsada.');
+    expect(document.querySelector('.titulo')?.textContent)
+      .toBe('Mayús con el meñique derecho y A con el meñique izquierdo');
+    // Dos tejas, cada una del color de su dedo, y los dos dedos en las manos.
+    const tejas = [...document.querySelectorAll<HTMLElement>('.teja')];
+    expect(tejas.map((t) => t.textContent)).toEqual(['Mayús', 'A']);
+    expect(tejas.map((t) => t.style.getPropertyValue('--dedo')))
+      .toEqual(['var(--finger-r-pinky)', 'var(--finger-l-pinky)']);
+    expect([...document.querySelectorAll<HTMLElement>('.barra.activa')].map((b) => b.dataset.dedo))
+      .toEqual(['l-pinky', 'r-pinky']);
     if (componente) await unmount(componente);
     document.body.replaceChildren();
     montar({ paso: paso('@') });
-    expect(document.querySelector('.descripcion')?.textContent).toBe('Con AltGr pulsada.');
+    expect(document.querySelector('.titulo')?.textContent).toContain('con el pulgar derecho y «@»');
+  });
+
+  it('tras un fallo cambia la frase, no lo que ocupa', () => {
+    montar({ paso: paso('a'), caracter: 'a', seguidos: 1 });
+    expect(document.querySelector('.titulo')?.textContent).toBe('Aquí va la A, con el meñique izquierdo');
+    // El alto es fijo también fuera de la compacta: el teclado no puede saltar.
+    expect(pistaSvelte).toMatch(/\.pista:not\(\.compacta\)\s*\{\s*height:\s*calc\(4\.25rem \* var\(--ui-scale\)\)/);
+  });
+
+  it('con Bloq Mayús puesto solo habla de esa tecla', () => {
+    const [acento, vocal] = indice.get('á')!;
+    montar({ paso: acento, despues: vocal, bloqMayus: true });
+    expect([...document.querySelectorAll('.teja')].map((t) => t.textContent)).toEqual(['Bloq Mayús']);
+    expect(document.querySelector('.titulo')?.textContent)
+      .toBe('Bloq Mayús está puesto: púlsala una vez para quitarla');
   });
 
   it('el espacio se rotula con su nombre y se asigna al pulgar', () => {

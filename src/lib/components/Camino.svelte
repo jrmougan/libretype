@@ -65,8 +65,8 @@
       {/if}
       <ol class="lecciones">
         {#each etapa.lecciones as l (l.id)}
-          {@const estado = estadoDe(l)}
-          {@const teclas = teclasNuevas(l, layout)}
+          {const estado = $derived(estadoDe(l))}
+          {const teclas = $derived(teclasNuevas(l, layout))}
           <li>
             <button type="button" class="tarjeta {estado}" data-leccion={l.id}
                     style:--dedo="var(--{teclas[0] ? `finger-${teclas[0].dedo}` : 'border-strong'})" onclick={() => pulsar(l)}>
@@ -77,7 +77,7 @@
               <span class="sr-only">. Teclas nuevas: {teclas.map((t) => t.nombre).join(', ')}. </span>
               <span class="teclas" aria-hidden="true">
                 {#each teclas as t (t.etiqueta)}
-                  <span class="tecla" class:signo={!/[\p{L}\p{N}]/u.test(t.etiqueta)} style:--dedo="var(--finger-{t.dedo})">{t.etiqueta}</span>
+                  <span class={['tecla', { signo: !/[\p{L}\p{N}]/u.test(t.etiqueta) }]} style:--dedo="var(--finger-{t.dedo})">{t.etiqueta}</span>
                 {/each}
               </span>
               <span class="estado">
@@ -165,7 +165,7 @@
   .toca .numero { color: var(--accent-ink); }
   .toca:hover:not(:disabled) { background: var(--accent-soft); }
   /* Sin caja de papel, pero con todo su texto a la vista: es lo que viene. */
-  .cerrada { background: color-mix(in srgb, var(--dedo) var(--tinte-dedo), transparent); border-style: dashed; box-shadow: none; }
+  .cerrada { background: var(--fondo-cerrada); border-style: dashed; box-shadow: none; }
   .cerrada .texto { font-weight: 500; }
   .cerrada .tecla { background: transparent; }
 

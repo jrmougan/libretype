@@ -1259,7 +1259,7 @@
   }
   /* Cambiar de pantalla es un fundido corto. Solo opacidad: nada se mueve de sitio
      mientras se empieza a leer. Con movimiento reducido dura 0. */
-  .escena > :global(*) { animation: aparecer var(--motion-base) var(--ease); }
+  .escena > :global(*), .practica > :global(*) { animation: aparecer var(--motion-base) var(--ease); }
   @keyframes aparecer { from { opacity: 0; } }
   .compacta .escena { padding: var(--space-1) var(--space-2); }
   .escena:has(> .barra-practica) { grid-template-rows: auto minmax(0, 1fr); }

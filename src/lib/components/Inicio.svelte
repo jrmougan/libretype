@@ -93,11 +93,11 @@
       <!-- El color refuerza y el dedo se dice con su nombre, debajo de cada tecla. -->
       <div class="nuevas">
         <p id="nuevas-tit">{teclas.length === 1 ? 'Tecla nueva' : 'Teclas nuevas'}</p>
-        <ul aria-labelledby="nuevas-tit" class:muchas={teclas.length > 5}>
+        <ul aria-labelledby="nuevas-tit" class={{ muchas: teclas.length > 5 }}>
           {#each teclas as t (t.etiqueta)}
             <li>
               <span class="sr-only">{t.nombre}, </span>
-              <span class="tecla" class:larga={t.etiqueta.length > 1} style:--dedo="var(--finger-{t.dedo})" aria-hidden="true">{t.etiqueta}</span>
+              <span class={['tecla', { larga: t.etiqueta.length > 1 }]} style:--dedo="var(--finger-{t.dedo})" aria-hidden="true">{t.etiqueta}</span>
               <span class="dedo">{t.etiqueta === 'Mayús' ? 'los dos meñiques' : FINGER_NAMES[t.dedo]}</span>
             </li>
           {/each}

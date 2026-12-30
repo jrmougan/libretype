@@ -117,9 +117,8 @@
   --text-panel: calc(1.5rem * var(--escala-texto));
   --text-xl: calc(1.75rem * var(--escala-texto));
   --text-drill: calc(2rem * var(--escala-texto));
-  /* 34px y 40px: titulares de pantalla completa y cifras del resultado. */
+  /* 34px: titulares de pantalla completa. */
   --text-2xl: calc(2.125rem * var(--escala-texto));
-  --text-cifra-grande: calc(2.5rem * var(--escala-texto));
 
   /* La práctica es una columna: el texto, la pista y el teclado comparten bordes. En
    * una ventana normal es todo el ancho; en una grande crece con el alto, que es lo que
@@ -184,7 +183,6 @@
   --radius-card: 16px;  /* tarjetas: el texto de práctica, la pista */
   --radius-panel: 22px; /* paneles y diálogos superpuestos */
   --radius-chip: 999px; /* píldoras */
-  --radius-key: 10px;   /* teclas del teclado en pantalla */
   /* Lo que sobresale el contorno de foco (3px + 2px de separación) y un poco de aire. */
   --margen-foco: 6px;
   /* Ancho entre alto del teclado dibujado, un poco por encima del real (3,07) para no
@@ -211,6 +209,8 @@
   --relieve-tecla: 2px;
   --relieve-tarjeta: 0px;
   --tinte-dedo: 0%;
+  /* El papel de una lección cerrada: con fondo de color hace falta algo debajo. */
+  --fondo-cerrada: transparent;
   /* El canto de las teclas: 0% es el gris del contorno, 100% el color del dedo. */
   --canto-dedo: 0%;
 
@@ -491,6 +491,7 @@
   --relieve-tecla: 4px;
   --relieve-tarjeta: 4px;
   --tinte-dedo: 13%;
+  --fondo-cerrada: var(--surface-sunken);
   --canto-dedo: 100%;
 }
 @media (prefers-color-scheme: dark) {
@@ -885,9 +886,11 @@ body {
 
 /* Y sin los tintes ni los cantos del tono de juego: con todo a blanco o a negro, un papel
  * a medio teñir solo le quita contraste a la letra. */
-:root[data-contrast="alto"] { --relieve-tecla: 2px; --relieve-tarjeta: 0px; --tinte-dedo: 0%; --canto-dedo: 0%; }
+:root[data-contrast="alto"] { --relieve-tecla: 2px; --relieve-tarjeta: 0px; --tinte-dedo: 0%; --canto-dedo: 0%;
+ --fondo-cerrada: transparent; }
 @media (prefers-contrast: more) {
-  :root:not([data-contrast]) { --relieve-tecla: 2px; --relieve-tarjeta: 0px; --tinte-dedo: 0%; --canto-dedo: 0%; }
+  :root:not([data-contrast]) { --relieve-tecla: 2px; --relieve-tarjeta: 0px; --tinte-dedo: 0%; --canto-dedo: 0%;
+ --fondo-cerrada: transparent; }
 }
 
 /* Con alto contraste el foco se ve todavía más: un contorno de 3px puede

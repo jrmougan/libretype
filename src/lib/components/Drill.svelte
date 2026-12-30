@@ -434,7 +434,7 @@
       {#each palabras as p (p.inicio)}
         <span class="palabra">
           {#each p.caracteres as ch, j (j)}
-            {@const estado = states[p.inicio + j]}
+            {const estado = $derived(states[p.inicio + j])}
             <span class={['ch', estado, { wrong: estado === 'current' && enFallo, espacio: ch === ' ' }]}
             >{ch === ' ' ? '\u00a0' : ch}</span>
           {/each}
@@ -590,6 +590,9 @@
     max-height: 30vh;
     scroll-margin-top: var(--space-2);
   }
+  /* En pausa no se escribe: si se pudiera desplazar, sería una caja a la que el teclado
+     no llega. */
+  .text:has(.capture:disabled) { overflow-y: hidden; }
 
   /* Comparte celda con el texto y no ocupa sitio: que aparezca no mueve nada. */
   .aviso-foco {

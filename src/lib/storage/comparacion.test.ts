@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  comparacionPropia, fraseResumen, recienDominadas, serieGrafica, teclasHasta, teclasSinMirar,
+  comparacionPropia, fraseResumen, recienDominadas, serieGrafica, teclasConSoltura, teclasHasta,
 } from './comparacion';
 import { ES_ISO } from '../keyboard/layouts';
 import type { EstadoTecla } from '../keyboard/dominio';
@@ -15,13 +15,17 @@ const sesion = (dia: string, extra: Partial<Sesion> = {}): Sesion => ({
 const dominada: EstadoTecla = { intentos: 20, aciertos: 20, msTotal: 20 * 250 };
 const floja: EstadoTecla = { intentos: 20, aciertos: 12, msTotal: 20 * 900 };
 
-describe('teclas que ya escribes sin mirar', () => {
-  it('cuenta sobre las teclas de lo ya abierto, con el criterio de dominio.ts', () => {
-    expect(teclasHasta('reposo', ES_ISO).size).toBe(8); // asdfjklñ
+describe('teclas que salen con soltura', () => {
+  it('son las que el teclado deja de enseñar, con el criterio de dominio.ts', () => {
     const teclas = new Map([['KeyA', dominada], ['KeyS', dominada], ['KeyD', floja], ['KeyE', dominada]]);
-    // KeyE está dominada pero aún no es de lo abierto: no cuenta.
-    expect(teclasSinMirar(teclas, 'reposo', ES_ISO)).toEqual({ dominadas: 2, total: 8 });
-    expect(teclasSinMirar(teclas, 'vocales-1', ES_ISO)).toEqual({ dominadas: 3, total: 10 });
+    // Todas las que lo están, abiertas o no: Ajustes y el informe dicen la misma cifra.
+    expect(teclasConSoltura(teclas)).toEqual(['KeyA', 'KeyS', 'KeyE']);
+    expect(teclasConSoltura(new Map([['KeyZ', { intentos: 30, aciertos: 30, msTotal: 30 * 1200 }]]))).toEqual([]);
+  });
+
+  it('las teclas que pide una lección son las de su texto y las anteriores', () => {
+    expect(teclasHasta('reposo', ES_ISO).size).toBe(8); // asdfjklñ
+    expect(teclasHasta('vocales-1', ES_ISO).size).toBe(10);
   });
 
   it('las tildes cuentan la tecla del acento además de la vocal', () => {
@@ -111,12 +115,12 @@ describe('comparación con uno mismo', () => {
 
 describe('resumen en una frase y gráfica', () => {
   it('resume en una frase lo conseguido, sin clasificaciones', () => {
-    expect(fraseResumen({ superadas: 3, lecciones: 12, sinMirar: { dominadas: 8, total: 17 }, diasEstaSemana: 2 }))
-      .toBe('Has superado 3 de 12 lecciones y ya escribes 8 de 17 teclas sin mirar. Esta semana has practicado 2 días.');
-    expect(fraseResumen({ superadas: 0, lecciones: 12, sinMirar: { dominadas: 0, total: 8 }, diasEstaSemana: 0 }))
+    expect(fraseResumen({ superadas: 3, lecciones: 12, conSoltura: 8 }))
+      .toBe('Has superado 3 de 12 lecciones y ya te salen 8 teclas con soltura.');
+    expect(fraseResumen({ superadas: 0, lecciones: 12, conSoltura: 0 }))
       .toBe('Todavía no has superado ninguna lección, y no hay prisa.');
-    expect(fraseResumen({ superadas: 1, lecciones: 1, sinMirar: { dominadas: 0, total: 8 }, diasEstaSemana: 1 }))
-      .toBe('Has superado 1 de 1 lección. Esta semana has practicado un día.');
+    expect(fraseResumen({ superadas: 1, lecciones: 1, conSoltura: 1 }))
+      .toBe('Has superado 1 de 1 lección y ya te sale una tecla con soltura.');
   });
 
   const dia = (n: number, comparables = 1): ResumenDia => ({

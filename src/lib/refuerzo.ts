@@ -1,4 +1,4 @@
-import { dominioDe, DOMINADA, type EstadoTecla } from './keyboard/dominio';
+import { dominioDe, DOMINADA, INTENTOS_MINIMOS, PRECISION_MINIMA, type EstadoTecla } from './keyboard/dominio';
 import { buildIndex, ES_ISO, type KeyStep, type Layout } from './keyboard/layouts';
 import { catalogo as catalogoApp, type Catalogo } from './lecciones/catalogo';
 import { ID_REFUERZO } from './lecciones/ids';
@@ -12,7 +12,24 @@ export interface InfoTeclaDificultad {
   precision: number; // 0–100
   msMedio: number;
   dominio: number; // 0–1
+  /** Falla de verdad: ver `grupoDeTecla`. */
   esFloja: boolean;
+}
+
+/** Cómo va una tecla: con soltura, en camino o con fallos que conviene repasar. */
+export type GrupoTecla = 'soltura' | 'camino' | 'repasar';
+
+/**
+ * En qué grupo está una tecla practicada, o `null` si no se ha practicado.
+ *
+ * «Repasar» es solo para las que se fallan: por debajo de la precisión mínima y con
+ * intentos suficientes para que no sea mala suerte. Llevar pocos intentos o ir
+ * despacio no es fallar, y decirle que repase a quien lo acierta todo desanima.
+ */
+export function grupoDeTecla(e: EstadoTecla | undefined): GrupoTecla | null {
+  if (!e || e.intentos <= 0) return null;
+  if (dominioDe(e) >= DOMINADA) return 'soltura';
+  return e.intentos >= INTENTOS_MINIMOS && e.aciertos / e.intentos < PRECISION_MINIMA ? 'repasar' : 'camino';
 }
 
 export function charDeCodigo(code: string, layout: Layout = ES_ISO): string {
@@ -42,8 +59,7 @@ export function obtenerTeclasOrdenadas(
     const precision = Math.round((e.aciertos / e.intentos) * 100);
     const msMedio = Math.round(e.msTotal / e.intentos);
     const char = charDeCodigo(code, layout);
-    // Es floja si tiene menos del 90% de aciertos o dominio menor que DOMINADA
-    const esFloja = precision < 90 || dominio < DOMINADA;
+    const esFloja = grupoDeTecla(e) === 'repasar';
 
     lista.push({
       code,
@@ -264,9 +280,10 @@ export function generarRefuerzoDeTeclas(
   cursoId?: string,
   catalogo: Catalogo = catalogoApp,
 ): EjercicioRefuerzo | null {
-  // Sin aciertos: todas cuentan como flojas, y con más fallos van primero.
+  // Sin aciertos y con los intentos que pide `grupoDeTecla`: aquí se sabe que han
+  // costado aunque sea por un fallo, y con más fallos van primero.
   const estados = new Map<string, EstadoTecla>(
-    teclas.filter((t) => t.fallos > 0).map((t) => [t.code, { intentos: t.fallos, aciertos: 0, msTotal: 0 }]),
+    teclas.filter((t) => t.fallos > 0).map((t) => [t.code, { intentos: INTENTOS_MINIMOS + t.fallos, aciertos: 0, msTotal: 0 }]),
   );
   return estados.size > 0 ? generarEjercicioRefuerzo(estados, superadas, layout, cursoId, catalogo) : null;
 }

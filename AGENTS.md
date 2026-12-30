@@ -216,7 +216,8 @@ pantalla sí se desplaza**; la práctica no.
 - Los nombres de los modos salen de `lecciones/modos.ts`: el botón de Inicio y el título
   de la práctica tienen que ser el mismo.
 - «Progreso» no está en la barra hasta que hay sesiones, y por eso Inicio lleva entonces
-  un enlace para traer una copia: sin él, un equipo nuevo no podría restaurarla.
+  un enlace para traer una copia, que abre Ajustes en «Este equipo» con el foco en el
+  botón de importar.
 
 **La barra de práctica** (`BarraSuperior.svelte`) solo lleva Inicio, el título (único, y
 el `h1`), velocidad y precisión —una raya hasta 20 caracteres— y Pausar. Empezar de
@@ -255,6 +256,18 @@ recordatorio de pausa, el filtro de rebote por temblor (`keyboard/temblor.ts`,
 apagado) y el último perfil que practicó en el equipo. El tamaño tiene además
 valores fijos y los atajos Ctrl+, Ctrl− y Ctrl+0 (`tamano.ts`), que mueven
 `--ui-scale` y no el zoom del motor, y se puede cambiar ya en la primera pantalla.
+
+**Ajustes son cuatro secciones con pestañas** (`PanelAjustes.svelte`): «Ver mejor»,
+«Practicar», «Sonido y tono» y «Este equipo».
+
+- Una a la vista, y ninguna pasa de 1,5 pantallas a 1280x800: antes eran trece grupos
+  seguidos. Las cuatro están montadas y se esconden con `hidden`, para no perder una
+  copia a medio importar por mirar otra. Al lado se recorren con arriba y abajo; desde
+  el 140% van encima, con izquierda y derecha.
+- **Una línea de ayuda por ajuste**; el resto, en «Más información» (`<details>`).
+- Lo automático se llama «Igual que el ordenador», no «Sistema».
+- Las rutas de «teclas de rebote» salen solo para el sistema que diga el `userAgent`;
+  sin reconocerlo, todas. La distribución es un texto mientras haya una sola.
 
 **El tono** responde a un problema real de este público doble. La investigación
 de usabilidad con personas mayores le llama *design disqualification*: la
@@ -307,6 +320,16 @@ Reglas que están ahí por algo y no son parámetros que tocar a ojo:
   puede perderla porque una heurística crea que ya no le hace falta.
 
 El dominio se persiste al terminar cada lección, no en cada pulsación.
+
+**Las teclas se cuentan en un solo sitio** (`teclasConSoltura()` de
+`storage/comparacion.ts`), con el criterio con el que el teclado quita la letra:
+Progreso, Ajustes y el informe dicen la misma cifra. Y se dice «con soltura», nunca
+«sin mirar»: la aplicación sabe si se acierta y a qué ritmo, no dónde mira nadie.
+
+`grupoDeTecla()` (`refuerzo.ts`) reparte las practicadas en tres: con soltura, en camino
+y conviene repasar. **Repasar es solo para fallos de verdad**, con 8 intentos o más y por
+debajo del 90%. Tener pocos intentos o ir despacio es estar en camino: marcar para
+reforzar una tecla al 100% era reñir a quien empieza.
 
 **El dominio mira lo reciente** (`VENTANA`): al llegar a dos ventanas de
 intentos, intentos, aciertos y milisegundos se reescalan a una en la misma
@@ -629,6 +652,12 @@ Rust y pnpm ahí convertiría un job de un minuto en uno de diez.
 
 ## Persistencia
 
+**Progreso enseña cómo se avanza; las gestiones van en Ajustes → «Este equipo»**
+(`DatosYPersonas.svelte`: personas, copias, borrado e informe). La primera vista de
+Progreso —una frase, el mapa de teclas, tres cifras y un botón— cabe sin desplazarse a
+1280x800; las tablas van plegadas y solo con lo practicado. La nota del objetivo va
+encima de la tabla de lecciones.
+
 El progreso vive en SQLite local (`tauri-plugin-sql`), en el directorio de datos
 de la app. No hay cuentas ni servidor: con menores de por medio, lo que no se
 recoge no hay que protegerlo.
@@ -686,6 +715,16 @@ de otro equipo con lo que hay, y es idempotente: las sesiones se reconocen por t
 sus campos y **de cada tecla se queda el estado con más intentos, sin sumar**. Sumar
 duplicaría el dominio al importar dos veces lo mismo; quedarse corto es el lado
 seguro, porque una letra visible de más no perjudica a nadie.
+
+**El fichero se mira al elegirlo** (`resumirCopia`), antes de preguntar nada: si no vale
+se dice, y si vale se enseña de quién es, cuántas sesiones trae y de cuándo. «Combinar»
+es la primaria porque no pierde nada. Un fichero vacío también es una respuesta: no
+compruebes el contenido por la veracidad de la cadena.
+
+**Borrar deja a la persona en el panel**, con el resultado en una región de estado y el
+foco en el título; si el almacén rechaza, se dice y no se afirma lo contrario. En estas
+preguntas Escape cancela solo la pregunta (`preventDefault` en la ventana, o el
+`<dialog>` se cerraría también).
 
 **El respaldo se traspasa.** En el escritorio localStorage solo es respaldo, así que
 si SQLite vuelve a abrir y ahí hay algo, es práctica hecha durante un fallo:
@@ -745,7 +784,7 @@ Reglas que aplican a cualquier UI nueva:
 - `--border` es para separadores y tarjetas que no se pulsan; el contorno de
   cualquier control o tecla va con `--border-strong`, que es el que llega a 3:1.
 - El alto contraste propio (`data-contrast="alto"`, o `prefers-contrast: more` con la
-  preferencia en «Sistema») va al final de `tokens.css` para ganarle al tono de juego.
+  preferencia en «Igual que el ordenador») va al final de `tokens.css` para ganarle al tono de juego.
   Sus paletas se miden en `accesibilidad.test.ts` leyéndolas del propio fichero.
 - `forced-colors` (el alto contraste de Windows) va al final de `tokens.css` y en
   `:root` solo pone Canvas y CanvasText: el navegador respeta los colores del sistema

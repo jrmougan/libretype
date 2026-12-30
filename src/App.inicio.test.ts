@@ -8,7 +8,7 @@ import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { guardar, POR_DEFECTO } from './lib/preferencias';
 import { AlmacenLocal } from './lib/storage/almacen';
-import { abrirPanel, boton, elegir, estado, irAInicio, queToca, saltarPresentacion, seguir, tarjeta, tituloPractica } from './pruebas/navegar';
+import { abrirEsteEquipo, abrirPanel, boton, elegir, estado, irAInicio, queToca, saltarPresentacion, seguir, tarjeta, tituloPractica } from './pruebas/navegar';
 
 /** El componente que se rompe a propósito, para ver qué queda en pantalla. */
 const romper = vi.hoisted(() => ({ si: false }));
@@ -171,11 +171,24 @@ describe('cuando algo falla', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await abrir([sesion(L[0].id)]);
     vi.spyOn(AlmacenLocal.prototype, 'borrarTodo').mockRejectedValue(new Error('disco lleno'));
-    await abrirPanel('Progreso');
+    await abrirEsteEquipo();
     boton('Borrar progreso').click();
     flushSync();
     boton('Sí, borrar').click();
-    await vi.waitFor(() => expect(document.querySelector('#panel-dialogo [role="alert"]')?.textContent).toContain('No se ha podido borrar'));
+    await vi.waitFor(() => expect(document.querySelector('.borrar [role="alert"]')?.textContent).toContain('No se ha podido borrar'));
+    expect(document.querySelector('.borrar [role="status"]')?.textContent?.trim()).toBe('');
     expect(JSON.parse(localStorage.getItem('libretype.sesiones')!)).toHaveLength(1);
+  });
+
+  it('con el disco sin dejar borrar, se dice y no se afirma lo contrario', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await abrir([sesion(L[0].id)]);
+    await abrirEsteEquipo();
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('denegado'); });
+    boton('Borrar progreso').click();
+    flushSync();
+    boton('Sí, borrar').click();
+    await vi.waitFor(() => expect(document.querySelector('.borrar [role="alert"]')?.textContent).toContain('No se ha podido borrar'));
+    expect(document.querySelector('.datos')?.textContent).not.toContain('Progreso borrado');
   });
 });

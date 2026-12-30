@@ -116,8 +116,7 @@ cualquiera que use el equipo puede abrir cualquier perfil, y la aplicación lo
 dice. Sirven para que cada alumno siga por donde iba. El tamaño de letra, el
 tema y el resto de ajustes son del equipo y valen para todos los perfiles.
 
-- Se crean, se renombran y se borran en **Progreso → Quién practica en este
-  equipo**. Hay un máximo de 60 por equipo.
+- Se crean, se renombran y se borran en **Ajustes → Este equipo**. Hay un máximo de 60 por equipo.
 - Con más de un perfil, la aplicación pregunta **«¿Quién practica?»** al abrir.
   Quien no esté en la lista puede añadirse ahí mismo.
 - El primer perfil («Principal») es el dueño de lo que se practicó antes de
@@ -152,21 +151,21 @@ Ahí están:
 - `libretype.db.esquema`: la última versión del esquema copiada. No hay que
   tocarlo.
 
-Las copias de seguridad que exporta cada persona (Progreso → Exportar copia de
-seguridad) se guardan en su carpeta de Descargas, como un fichero `.json`. Para
+Las copias de seguridad que exporta cada persona (Ajustes → Este
+equipo → Exportar copia de seguridad) se guardan en su carpeta de Descargas, como un fichero `.json`. Para
 juntar en un equipo lo practicado en otro, se importa esa copia eligiendo
-**Combinar con lo que hay**: no se pierde nada ni se repite lo que ya estaba.
+**Combinar**: no se pierde nada ni se repite lo que ya estaba.
 
 ## Informe para el docente
 
-Sin servidor: cada alumno exporta su copia de seguridad (Progreso → Exportar
-copia de seguridad) a una carpeta compartida o a un USB. El docente abre
-LibreType en cualquier equipo y, en Progreso → Para el docente, elige
+Sin servidor: cada alumno exporta su copia de seguridad (Ajustes → Este
+equipo → Exportar copia de seguridad) a una carpeta compartida o a un USB. El docente abre
+LibreType en cualquier equipo y, en Ajustes → Este equipo → Para el docente, elige
 **Abrir copias de varios alumnos**. Las copias solo se leen: no se importan ni
 cambian nada del equipo del docente.
 
 - La tabla va por orden alfabético y enseña lecciones superadas, teclas que
-  ya escribe sin mirar, días de práctica, tiempo y la última vez que practicó.
+  le salen con soltura, días de práctica, tiempo y la última vez que practicó.
   No lleva velocidad ni se puede ordenar: no es una clasificación.
 - Si un alumno practicó en dos equipos, sus dos copias se juntan en una fila
   sin duplicar sesiones. Se reconoce por el alias del perfil; las copias

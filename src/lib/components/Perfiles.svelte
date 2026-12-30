@@ -2,9 +2,8 @@
   /**
    * Gestión de perfiles: crear, cambiar de nombre, borrar y cambiar de perfil.
    *
-   * Vive en el panel de progreso porque un perfil es justo eso: de quién es
-   * el progreso. Las preferencias (tamaño, tema, tono) no van por perfil: son
-   * de este equipo y esta pantalla.
+   * Un perfil es de quién es el progreso. Las preferencias (tamaño, tema, tono) no
+   * van por perfil: son de este equipo y esta pantalla.
    *
    * Borrar pide confirmación con el nombre y lo que se pierde, y no se puede
    * borrar el primer perfil (es el dueño de lo que había antes de que
@@ -99,16 +98,28 @@
       error = mensaje(err);
     }
   }
+  /** Escape contesta que no a la pregunta, y no cierra el panel. Ver `DatosYPersonas`. */
+  function alPulsar(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented || !borrando) return;
+    e.preventDefault();
+    cancelarBorrado();
+  }
 </script>
+
+<svelte:window onkeydown={alPulsar} />
 
 <section class="perfiles" aria-labelledby="perfiles-tit" bind:this={contenedor}>
   <h3 id="perfiles-tit">Quién practica en este equipo</h3>
-  <p class="nota">
-    Cada perfil lleva su propio progreso, sus teclas aprendidas y sus
-    lecciones. No tienen contraseña: cualquiera que use este equipo puede abrir
-    cualquier perfil y ver su progreso. El tamaño de la letra, el tema y los
-    demás ajustes son del equipo y valen para todos.
-  </p>
+  <div class="fila ayuda">
+    <p class="nota">Cada perfil lleva su progreso. No tienen contraseña: cualquiera puede abrir los demás.</p>
+    <details>
+      <summary>Más información</summary>
+      <p class="nota">
+        Cada perfil lleva también sus teclas aprendidas y sus lecciones. El tamaño de la
+        letra, el tema y los demás ajustes son del equipo y valen para todos.
+      </p>
+    </details>
+  </div>
 
   <ul class="lista">
     {#each perfiles as p (p.id)}
@@ -179,15 +190,18 @@
 </section>
 
 <style>
-  /* Bloque del panel de progreso, separado de lo anterior por una línea. */
+  /* Bloque de «Este equipo», como los demás campos de Ajustes. */
   .perfiles {
     display: grid;
-    gap: var(--space-3);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
+    gap: var(--space-2);
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--border);
   }
-  h3 { margin: 0; font-size: var(--text-lg); }
+  h3 { margin: 0; font-size: var(--text-base); font-weight: 700; }
   .nota { margin: 0; font-size: var(--text-sm); color: var(--fg-muted); }
+  /* Plegada comparte fila; abierta necesita el ancho entero. */
+  .ayuda details[open] { flex-basis: 100%; }
+  .ayuda { margin-block: calc(-1 * var(--space-2)); }
 
   .lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
   .lista li {

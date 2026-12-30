@@ -1,6 +1,6 @@
 /**
  * Perfiles en la aplicación montada: quién practica al abrir, que cada uno vea lo
- * suyo, y la gestión desde el panel de progreso.
+ * suyo, y la gestión desde Ajustes, en «Este equipo».
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
@@ -8,7 +8,7 @@ import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { crearLeccion } from './lib/lecciones/personalizadas';
 import { guardar, POR_DEFECTO, type Preferencias } from './lib/preferencias';
-import { abrirPanel, boton, elegir, elegirPropia, estado, irAInicio, queToca, seguir, tituloPractica } from './pruebas/navegar';
+import { abrirEsteEquipo, abrirPanel, boton, botonTamano, elegir, elegirPropia, estado, irAInicio, queToca, seguir, tituloPractica } from './pruebas/navegar';
 
 const politica = vi.hoisted(() => ({ actual: { actualizaciones: true, perfilPorDefecto: null as string | null } }));
 vi.mock('./lib/politica', () => ({ leerPolitica: async () => politica.actual }));
@@ -49,10 +49,6 @@ async function teclear(texto: string): Promise<void> {
   campo().dispatchEvent(new InputEvent('input', { bubbles: true }));
   flushSync();
   await tick();
-}
-
-async function abrirProgreso(): Promise<HTMLElement> {
-  return abrirPanel('Progreso');
 }
 
 beforeEach(() => {
@@ -150,7 +146,7 @@ describe('al abrir', () => {
   it('la primera pantalla de un equipo compartido también deja agrandar la letra', async () => {
     preparar({ perfiles: [PRINCIPAL, ANA] });
     await abrir();
-    document.querySelector<HTMLButtonElement>('[aria-label="Texto al 200%"]')!.click();
+    botonTamano('200%').click();
     await tick();
     expect(prefs().escala).toBe(2);
   });
@@ -188,7 +184,7 @@ describe('lo que se recuerda de cada persona', () => {
     expect(editor().value).toBe('');
 
     expect(localStorage.getItem('libretype.recuerdos.2')).toContain('carta secreta');
-    const panel = await abrirProgreso();
+    const panel = await abrirEsteEquipo();
     boton('Borrar el perfil de Ana', panel).click();
     await tick();
     boton('Sí, borrar el perfil de Ana', panel).click();
@@ -219,12 +215,12 @@ describe('con la política del equipo', () => {
   });
 });
 
-describe('desde el panel de progreso', () => {
-  it('con un solo perfil el título no cambia, y se puede añadir a otra persona', async () => {
+describe('desde «Este equipo»', () => {
+  it('con un solo perfil se puede añadir a otra persona, y entonces Progreso dice de quién es', async () => {
     preparar();
     await abrir();
-    const panel = await abrirProgreso();
-    expect(panel.querySelector('.panel-cab h2')?.textContent).toBe('Tu progreso');
+    const panel = await abrirEsteEquipo();
+    expect(panel.querySelector('.panel-cab h2')?.textContent).toBe('Ajustes');
     const alias = panel.querySelector<HTMLInputElement>('#alias-nuevo-perfil')!;
     alias.value = 'Ana';
     alias.dispatchEvent(new Event('input', { bubbles: true }));
@@ -232,7 +228,10 @@ describe('desde el panel de progreso', () => {
     await vi.waitFor(() => expect(panel.querySelector('[data-perfil="2"]')?.textContent).toContain('Ana'));
     // Crear no cambia de perfil: sigue practicando quien estaba.
     expect(panel.querySelector('[data-perfil="1"]')?.textContent).toContain('practicando ahora');
-    expect(panel.querySelector('.panel-cab h2')?.textContent).toBe('Tu progreso · Principal');
+    // Con dos, Progreso dice de quién es.
+    boton('Cerrar').click();
+    await tick();
+    expect((await abrirPanel('Progreso')).querySelector('.panel-cab h2')?.textContent).toBe('Tu progreso · Principal');
   });
 
   it('cambiar de perfil trae su progreso y sus lecciones, y deja en lo que le toca', async () => {
@@ -250,15 +249,17 @@ describe('desde el panel de progreso', () => {
     boton('Cerrar').click();
     await tick();
 
-    const panel = await abrirProgreso();
+    const panel = await abrirEsteEquipo();
     boton('Practicar como Ana', panel).click();
     await vi.waitFor(() => expect(queToca()).toBe(LECCIONES[2].title));
     expect(document.querySelector('#panel-dialogo')).toBeNull();
     expect(prefs().perfil).toBe(2);
     await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Seguir con la lección 3'));
 
-    const otraVez = await abrirProgreso();
-    expect(otraVez.querySelector('.panel-cab h2')?.textContent).toBe('Tu progreso · Ana');
+    expect((await abrirPanel('Progreso')).querySelector('.panel-cab h2')?.textContent).toBe('Tu progreso · Ana');
+    boton('Cerrar').click();
+    await tick();
+    const otraVez = await abrirEsteEquipo();
     expect(otraVez.querySelector('[data-perfil="2"]')?.textContent).toContain('practicando ahora');
     boton('Cerrar').click();
     await tick();
@@ -272,7 +273,7 @@ describe('desde el panel de progreso', () => {
     await abrir();
     await seguir();
     await teclear(textoMostrado().slice(0, 5));
-    const panel = await abrirProgreso();
+    const panel = await abrirEsteEquipo();
     boton('Practicar como Ana', panel).click();
     await vi.waitFor(() => expect(prefs().perfil).toBe(2));
     await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
@@ -291,7 +292,7 @@ describe('desde el panel de progreso', () => {
     await abrir();
     expect(queToca()).toBe(LECCIONES[2].title);
 
-    const panel = await abrirProgreso();
+    const panel = await abrirEsteEquipo();
     boton('Borrar el perfil de Ana', panel).click();
     await tick();
     expect(localStorage.getItem('libretype.perfil.2.sesiones')).not.toBeNull();
@@ -312,7 +313,7 @@ describe('desde el panel de progreso', () => {
     });
     Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() });
     await abrir();
-    const panel = await abrirProgreso();
+    const panel = await abrirEsteEquipo();
     boton('Exportar copia de seguridad', panel).click();
     await vi.waitFor(() => expect(descargas).toHaveLength(1));
     expect(descargas[0]).toMatch(/^libretype-progreso-ana-maria-n-\d{4}-\d{2}-\d{2}\.json$/);
@@ -321,13 +322,40 @@ describe('desde el panel de progreso', () => {
 });
 
 describe('informe para el docente', () => {
-  it('está en el panel de progreso y habla del perfil que practica', async () => {
+  it('está en «Este equipo» y habla del perfil que practica', async () => {
     preparar({ perfiles: [PRINCIPAL, ANA], ana: [sesion(LECCIONES[0].id)], prefs: { perfil: 2 } });
     politica.actual = { actualizaciones: true, perfilPorDefecto: 'Ana' };
     await abrir();
-    const panel = await abrirProgreso();
+    const panel = await abrirEsteEquipo();
     boton('Informe de Ana para imprimir', panel).click();
     await vi.waitFor(() => expect(panel.querySelector('.informe h2')?.textContent).toBe('Informe de práctica de Ana'));
     expect(panel.querySelector('.informe')?.textContent).toMatch(/1 de \d+ lecciones superadas/);
+  });
+});
+
+describe('una sola cuenta de teclas', () => {
+  it('Progreso, Ajustes y el informe dicen la misma, y nadie dice «sin mirar»', async () => {
+    const bien = { intentos: 30, aciertos: 30, msTotal: 30 * 250 };
+    localStorage.setItem('libretype.teclas', JSON.stringify([
+      ['KeyA', bien], ['KeyE', bien], ['Space', bien], ['KeyZ', bien], // la Z, sin abrir aún
+      ['KeyS', { intentos: 3, aciertos: 3, msTotal: 900 }],
+      ['KeyD', { intentos: 20, aciertos: 10, msTotal: 9000 }],
+    ]));
+    preparar();
+    await abrir();
+    const progreso = await abrirPanel('Progreso');
+    expect(progreso.querySelector('.resumen')?.textContent).toContain('4 teclas con soltura');
+    expect(progreso.querySelector('.mapa li[data-grupo="soltura"]')?.textContent).toContain('con soltura: 4');
+    expect(progreso.querySelector('dl.global dd')?.textContent?.trim()).toMatch(/^4\b/);
+    expect(progreso.textContent).not.toMatch(/sin\s+mirar/);
+    boton('Cerrar').click();
+    await tick();
+    const ajustes = await abrirEsteEquipo();
+    expect(ajustes.querySelector('#seccion-practicar')?.textContent?.replace(/\s+/g, ' ')).toContain('llevas 4.');
+    [...ajustes.querySelectorAll('button')].find((b) => b.textContent?.includes('para imprimir'))!.click();
+    await tick();
+    const hoja = ajustes.querySelector('.hoja')!.textContent!.replace(/\s+/g, ' ');
+    expect(hoja).toContain('4 teclas le salen con soltura');
+    expect(ajustes.textContent).not.toMatch(/sin\s+mirar/);
   });
 });

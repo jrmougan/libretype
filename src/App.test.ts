@@ -216,11 +216,8 @@ describe('captura y paneles', () => {
   it('persiste la distribución seleccionada en preferencias (Issue #25)', async () => {
     await desdePausa('Ajustes');
 
-    const selectorLayout = document.querySelector('select#layout') as HTMLSelectElement;
-    expect(selectorLayout).not.toBeNull();
-    selectorLayout.value = 'es-iso';
-    selectorLayout.dispatchEvent(new Event('change', { bubbles: true }));
-    await tick();
+    // Con una sola distribución se dice cuál es; elegir entre varias lo prueba PanelAjustes.test.ts.
+    expect(document.querySelector('#seccion-equipo')?.textContent).toContain('Español (QWERTY, teclado ISO)');
 
     const raw = localStorage.getItem('libretype.preferencias');
     expect(raw).not.toBeNull();

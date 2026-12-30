@@ -1,4 +1,4 @@
-import appSvelte from "../App.svelte?raw";
+import barraSvelte from "./components/BarraSuperior.svelte?raw";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import panelSvelte from "./components/PanelSuperpuesto.svelte?raw";
@@ -150,9 +150,9 @@ describe("Accesibilidad visual (WCAG 2.2)", () => {
   });
 
   describe("Issue #11: Accesibilidad de paneles y modales", () => {
-    it("App.svelte: los botones de Progreso y Ajustes apuntan a aria-controls='panel-dialogo'", () => {
-      expect(appSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*Progreso\s*<\/button>/);
-      expect(appSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*Ajustes\s*<\/button>/);
+    it("BarraSuperior: los botones de Progreso y Ajustes apuntan a aria-controls='panel-dialogo'", () => {
+      expect(barraSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*Progreso\s*<\/button>/);
+      expect(barraSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*Ajustes\s*<\/button>/);
     });
 
     it("PanelSuperpuesto: el panel tiene id='panel-dialogo'", () => {

@@ -356,4 +356,9 @@ export const CURSO_ESPANOL: Curso = {
   bigramas: BIGRAMAS_FRECUENTES,
   // Hasta aquí llega el alfabeto; después solo se añaden mayúsculas y signos.
   finAlfabeto: 'raras',
+  etapas: [
+    { titulo: 'Las letras', desde: 'reposo' },
+    { titulo: 'Escribir de verdad', desde: 'mayusculas' },
+    { titulo: 'Para el día a día', desde: 'numeros-2' },
+  ],
 };

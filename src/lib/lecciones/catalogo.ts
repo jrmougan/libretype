@@ -15,6 +15,12 @@ import { CURSOS } from './cursos';
 import { IDS_RESERVADOS, PREFIJO_PROPIA } from './ids';
 import type { Curso, Lesson } from './tipos';
 
+/** Un tramo del camino ya resuelto. `titulo` es `null` si el curso no tiene etapas. */
+export interface TramoCurso {
+  titulo: string | null;
+  lecciones: readonly Lesson[];
+}
+
 export interface Catalogo {
   readonly cursos: readonly Curso[];
   /** El curso que se ofrece primero. */
@@ -34,6 +40,13 @@ export interface Catalogo {
   estaDesbloqueada(id: string, superadas: Iterable<string>): boolean;
   /** La lección más avanzada abierta de un curso: donde está el alumno. */
   ultimaDisponible(superadas: Iterable<string>, cursoId?: string): Lesson;
+  /**
+   * Qué lección toca: la última en la que se estuvo, si está abierta y sin superar; si
+   * no, la más avanzada disponible de ese curso. `null` si el curso está completo.
+   */
+  queToca(superadas: ReadonlySet<string>, ultima?: string): Lesson | null;
+  /** Las lecciones de un curso repartidas en sus etapas, sin perder ninguna. */
+  etapas(cursoId?: string): TramoCurso[];
   /** Teclas vistas en su curso hasta esta lección, incluidas las suyas. */
   alfabetoHasta(id: string): Set<string>;
   /** Palabras reales escribibles con ese alfabeto. */
@@ -60,6 +73,13 @@ export function crearCatalogo(cursos: readonly Curso[]): Catalogo {
       }
       porId.set(leccion.id, { leccion, curso, indice });
     });
+    // Una etapa que apunta a otra parte dejaría lecciones fuera del camino.
+    let previo = -1;
+    for (const etapa of curso.etapas ?? []) {
+      const indice = curso.lecciones.findIndex((l) => l.id === etapa.desde);
+      if (indice <= previo) throw new Error(`Etapa fuera de sitio en ${curso.id}: ${etapa.titulo}`);
+      previo = indice;
+    }
   }
 
   const principal = cursos[0];
@@ -101,6 +121,16 @@ export function crearCatalogo(cursos: readonly Curso[]): Catalogo {
     return validas.length > 0 ? validas : entrada.leccion.text.split(' ');
   }
 
+  function ultimaDisponible(superadas: Iterable<string>, cursoId?: string): Lesson {
+    return cursoPorId(cursoId).lecciones[nivelDesbloqueado(superadas, cursoId)];
+  }
+
+  function estaDesbloqueada(id: string, superadas: Iterable<string>): boolean {
+    const entrada = porId.get(id);
+    return entrada !== undefined
+      && entrada.indice <= nivelDesbloqueado(superadas, entrada.curso.id);
+  }
+
   return {
     cursos,
     principal,
@@ -115,13 +145,25 @@ export function crearCatalogo(cursos: readonly Curso[]): Catalogo {
       return entrada?.curso.lecciones[entrada.indice + 1];
     },
     nivelDesbloqueado,
-    estaDesbloqueada(id, superadas) {
-      const entrada = porId.get(id);
-      return entrada !== undefined
-        && entrada.indice <= nivelDesbloqueado(superadas, entrada.curso.id);
+    estaDesbloqueada,
+    ultimaDisponible,
+    queToca(superadas, ultima) {
+      const actual = ultima === undefined ? undefined : porId.get(ultima);
+      if (actual && !superadas.has(actual.leccion.id) && estaDesbloqueada(actual.leccion.id, superadas)) {
+        return actual.leccion;
+      }
+      const avanzada = ultimaDisponible(superadas, actual?.curso.id);
+      return superadas.has(avanzada.id) ? null : avanzada;
     },
-    ultimaDisponible(superadas, cursoId) {
-      return cursoPorId(cursoId).lecciones[nivelDesbloqueado(superadas, cursoId)];
+    etapas(cursoId) {
+      const { lecciones, etapas = [] } = cursoPorId(cursoId);
+      const cortes = etapas.map((e) => lecciones.findIndex((l) => l.id === e.desde));
+      const tramos: TramoCurso[] = etapas.map((e, i) => (
+        { titulo: e.titulo, lecciones: lecciones.slice(cortes[i], cortes[i + 1]) }
+      ));
+      // Lo que quede por delante de la primera etapa, o el curso entero si no tiene.
+      const sueltas = lecciones.slice(0, cortes[0]);
+      return sueltas.length > 0 ? [{ titulo: null, lecciones: sueltas }, ...tramos] : tramos;
     },
     alfabetoHasta,
     vocabularioHasta,

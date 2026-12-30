@@ -49,6 +49,21 @@ describe('el intento en curso', () => {
     expect(b.costaron.map((t) => t.code)).toEqual(['KeyS']);
   });
 
+  it('una mayúscula con tilde son dos pulsaciones y un solo fallo; el dominio sigue por tecla', () => {
+    const i = new Intento();
+    i.anotar('Quote', false, 200, true, 'Á', 0);
+    i.anotar('KeyA', false, 200, true, 'Á', 1);
+    expect(i.balance(ES_ISO).costaron).toEqual([]);
+    expect([...i.teclas.keys()]).toEqual(['Quote', 'KeyA']);
+    i.anotar('KeyL', false, 200, true, 'L', 0);
+    expect(i.balance(ES_ISO).costaron).toMatchObject([{ nombre: 'las mayúsculas', fallos: 2 }]);
+    // En minúscula, las dos teclas, como siempre.
+    const j = new Intento();
+    for (let n = 0; n < 2; n++) { j.anotar('Quote', false, 200, true, 'á', 0); j.anotar('KeyA', false, 200, true, 'á', 1); }
+    expect(j.balance(ES_ISO).costaron.map((t) => t.code)).toEqual(['KeyA', 'Quote']);
+    expect(j.balance(ES_ISO, 'áéíóú').costaron.map((t) => t.code)).toEqual(['Quote', 'KeyA']);
+  });
+
   it('cuenta los espacios aparte, y un intento nuevo empieza de cero', () => {
     const i = new Intento();
     for (let n = 0; n < 4; n++) { i.anotar('KeyA', true, 200, true); i.anotar('Space', true, 200, true); }

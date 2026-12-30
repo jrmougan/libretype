@@ -196,6 +196,13 @@ describe("Accesibilidad visual (WCAG 2.2)", () => {
       expect(drillSvelte).toMatch(/data-motion="reducido"[\s\S]*?\.ch\.current\s*\{[^}]*animation:\s*none;[^}]*opacity:\s*1/);
     });
 
+    it("Drill.svelte: el parpadeo no toca la opacidad de la letra que toca", () => {
+      // Con la celda a 0,62 la letra que hay que leer bajaba a unos 2,5:1.
+      const blink = drillSvelte.match(/@keyframes\s+blink\s*\{((?:[^{}]*\{[^{}]*\})*[^{}]*)\}/)?.[1];
+      expect(blink).toMatch(/border-bottom-color/);
+      expect(blink).not.toMatch(/opacity|filter|(^|[\s;{])(color|background)/);
+    });
+
     it("tokens.css: desactiva animación del cursor y resetea tokens con reduced motion y data-motion", () => {
       expect(tokensCss).toMatch(/@media\s*\(\s*prefers-reduced-motion:\s*reduce\s*\)[\s\S]*?\.ch\.current\s*\{[^}]*animation:\s*none;\s*opacity:\s*1;/);
       expect(tokensCss).toMatch(/:root\[data-motion="reducido"\]\s*\.ch\.current[\s\S]*?\{[^}]*animation:\s*none;\s*opacity:\s*1;/);

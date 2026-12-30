@@ -23,7 +23,7 @@
   import { obtenerLayout } from './lib/keyboard/layouts';
   import { catalogo } from './lib/lecciones/catalogo';
   import { generarCalentamiento } from './lib/lecciones/calentamiento';
-  import { ejercicioDe, resolverLeccion, type Seleccion } from './lib/lecciones/ejercicio';
+  import { ejercicioDe, resolverLeccion, ultimaConocida, type Seleccion } from './lib/lecciones/ejercicio';
   import { prepararColocacion, trasParte, type Colocacion } from './lib/lecciones/colocacion';
   import { generarTanda, ritmoReferencia, valorarTanda } from './lib/lecciones/fluidez';
   import { semillaNueva, textoDeIntento } from './lib/lecciones/generador';
@@ -43,7 +43,7 @@
   import { guardarFichero } from './lib/ficheros';
   import { cargarRecuerdos, olvidarPerfil, olvidarPractica, recordar, SIN_RECUERDOS, type Recuerdos } from './lib/recuerdos';
   import { leerPolitica } from './lib/politica';
-  import { decidirResultado, type DatosResultado, type Destino } from './lib/resultado';
+  import { decidirResultado, type DatosResultado, type Destino, type VolverA } from './lib/resultado';
   import { teclasConSoltura } from './lib/storage/comparacion';
   import { leccionesOxidadas } from './lib/storage/repaso';
   import { esRecord, resumirLecciones, type Sesion } from './lib/storage/progreso';
@@ -81,6 +81,8 @@
   let layout = $state(obtenerLayout(prefsIniciales.layout));
   let leccionId = $state(catalogo.primera.id);
   let refuerzo = $state<EjercicioRefuerzo | null>(null);
+  /** De dónde salió ese refuerzo, para volver ahí al acabarlo. */
+  let volverA = $state<VolverA>('leccion');
   /**
    * Texto del intento en curso cuando no es el revisado a mano: a partir del
    * segundo intento de una lección del temario se genera uno nuevo cada vez
@@ -120,6 +122,8 @@
   let pregunta = $state<Pregunta>(null);
   /** Lo que se hará si se contesta que sí a cambiar de texto. */
   let alCambiarDeTexto: () => void = () => {};
+  /** El control que recibió el primer clic: ver `alBajarRaton`. */
+  let primerControl: Element | null = null;
 
   /** Los perfiles de este equipo y cuál está practicando. Ver `storage/almacen.ts`. */
   let perfiles = $state<Perfil[]>([]);
@@ -180,6 +184,8 @@
 
   const porLeccion = $derived(resumirLecciones(sesiones));
   const superadas = $derived(leccionesSuperadas(sesiones));
+  /** Con alguna sesión, superadas o no: lo que ya se ha visto, y no solo lo que está abierto. */
+  const practicadas = $derived(new Set(porLeccion.keys()));
   const voz = $derived(vozDe(prefs.tono));
 
   /** Solo el temario habla de objetivos, desbloqueos y lección siguiente. */
@@ -241,7 +247,7 @@
   const refuerzoResultado = $derived.by<EjercicioRefuerzo | null>(() => {
     const costaron = intento.resultado?.costaron ?? [];
     return costaron.length > 0
-      ? generarRefuerzoDeTeclas(costaron, superadas, layout, catalogo.cursoDe(leccionId)?.id) : null;
+      ? generarRefuerzoDeTeclas(costaron, practicadas, layout, catalogo.cursoDe(leccionId)?.id) : null;
   });
   /** Qué se dice al terminar y qué se ofrece: lo decide `lib/resultado.ts`. */
   const vistaResultado = $derived.by(() => {
@@ -266,6 +272,7 @@
       // Solo las que de verdad trae: el espacio, por ejemplo, puede quedarse fuera.
       refuerzo: resultado.costaron.map((t) => t.code)
         .filter((code) => refuerzoResultado?.teclasFlojas.includes(charDeCodigo(code, layout))),
+      volverA,
       repaso: enTemario && leccionesOxidadas(sesiones, undefined, leccionId).length > 0,
       // La tanda se valora contra el ritmo de las anteriores, no contra una cifra.
       valoracion: modo === 'fluidez'
@@ -278,8 +285,10 @@
     switch (destino) {
       case 'siguiente': return void (siguiente && elegirLeccion(siguiente.id));
       case 'repetir': return void repetir();
-      case 'refuerzo': return void (refuerzoResultado && practicarRefuerzo(refuerzoResultado));
-      case 'volver': return void elegirLeccion(leccionId);
+      case 'refuerzo':
+        return void (refuerzoResultado && practicarRefuerzo(refuerzoResultado,
+          vista === 'continua' || vista === 'fluidez' || vista === 'propio' ? vista : 'leccion'));
+      case 'volver': return volver();
       case 'otro':
         if (vista === 'propio') return cambiarTexto();
         return void (vista === 'fluidez' ? nuevaFluidez() : nuevaContinua());
@@ -468,12 +477,12 @@
     vista = primeraVista();
   }
 
-  function anotarTecla(code: string, acierto: boolean, ms: number): void {
+  function anotarTecla(code: string, acierto: boolean, ms: number, caracter: string, paso: number): void {
     if (prefs.sonido) {
       if (acierto) sonido.acierto(prefs.volumen);
       else sonido.fallo(prefs.volumen);
     }
-    intento.anotar(code, acierto, ms, cuentaParaDominio(ejercicio.idSesion));
+    intento.anotar(code, acierto, ms, cuentaParaDominio(ejercicio.idSesion), caracter, paso);
   }
 
   async function terminada(stats: Stats): Promise<void> {
@@ -500,11 +509,13 @@
 
     // Todo esto se calcula antes de guardar: después, la propia sesión ya sería la
     // marca, y las teclas recién dominadas ya no serían nuevas.
-    const record = esRecord(porLeccion.get(sesion.leccion), sesion);
+    const previo = porLeccion.get(sesion.leccion);
+    const record = esRecord(previo, sesion);
     const superadaAntes = superadas.has(sesion.leccion);
-    const balance = intento.balance(layout);
+    const mejora = previo !== undefined && sesion.pctAcierto > previo.mejorPct;
+    const balance = intento.balance(layout, enTemario ? catalogo.leccion(leccionId)?.nuevas : '');
     sesiones = [...sesiones, sesion];
-    intento.resultado = { ...balance, stats, record, superadaAntes };
+    intento.resultado = { ...balance, stats, record, superadaAntes, mejora };
     if (prefs.sonido) sonido.fin(prefs.volumen);
     await intento.guardar(almacen, sesion);
   }
@@ -714,12 +725,17 @@
   /** Por debajo de esto, repetirlo cuesta menos que contestar a una pregunta. */
   const MUCHO_ESCRITO = 20;
 
-  /** El botón «Inicio» de la barra y el de la tarjeta de pausa. */
+  /**
+   * El botón «Inicio» de la barra y el de la tarjeta de pausa piden salir; con mucho
+   * escrito, solo sale contestar a la pregunta (`confirmar`). Volver a pulsar el que
+   * preguntó no puede contar como un sí: un doble clic tiraba lo escrito.
+   */
   function salir(): void {
+    if (pregunta === 'salir') return;
     // Mirando las teclas con el texto a medias también hay algo que perder: se pregunta
     // sobre el texto, que es de lo que se habla.
     if (presentada && intento.stats.typed > MUCHO_ESCRITO) etapaLeccion = 'texto';
-    if (practicando && pregunta !== 'salir' && intento.stats.typed > MUCHO_ESCRITO) {
+    if (practicando && intento.stats.typed > MUCHO_ESCRITO) {
       pausar('salir');
       return;
     }
@@ -727,6 +743,13 @@
     // pero al abrirla otra vez sigue por el mismo paso.
     if (vista === 'cero' && recuerdos.cero === null) recuerdos = recordar(perfilActivo, { cero: 'saltada' });
     void irAInicio();
+  }
+
+  /** Que sí a lo que pregunta la tarjeta de pausa: lo escrito se pierde aquí y solo aquí. */
+  function confirmar(): void {
+    if (pregunta === 'salir') void irAInicio();
+    else if (pregunta === 'reiniciar') void empezarDeNuevo();
+    else if (pregunta === 'texto') alCambiarDeTexto();
   }
 
   function abrirCero(): void {
@@ -737,9 +760,11 @@
 
   function terminarCero(): void {
     recuerdos = recordar(perfilActivo, { cero: 'hecha', paso: 0 });
-    // Quien ya practica ha venido a repasar: vuelve a lo suyo, sin perder el sitio.
+    // Quien ya practica ha venido a repasar: vuelve a lo suyo, sin perder el sitio. Si la
+    // última que abrió ya la tiene superada, lo suyo es lo que toca, como dice Inicio.
     void elegirLeccion(
-      sesiones.length > 0 ? resolverLeccion(leccionId, superadas, propias, layout) : catalogo.primera.id,
+      sesiones.length > 0 && toca && superadas.has(leccionId) ? toca.id
+        : sesiones.length > 0 ? resolverLeccion(leccionId, superadas, propias, layout) : catalogo.primera.id,
     );
   }
 
@@ -764,7 +789,7 @@
   async function activarContinua(): Promise<void> {
     soltarIntento();
     refuerzo = null;
-    nivelPractica = catalogo.ultimaDisponible(superadas, catalogo.cursoDe(leccionId)?.id).id;
+    nivelPractica = ultimaConocida(practicadas, superadas, catalogo.cursoDe(leccionId)?.id);
     textoContinua = catalogo.textoPractica(nivelPractica, palabrasPorTexto(prefs.longitudTexto));
     continuaKey++;
     vista = 'continua';
@@ -803,11 +828,11 @@
     return superadas.has(destino.id) ? null : destino;
   });
 
-  /** Empieza o repite una tanda de fluidez con lo que hay abierto en el curso que se sigue. */
+  /** Empieza o repite una tanda de fluidez con lo que ya se conoce del curso que se sigue. */
   async function nuevaFluidez(): Promise<void> {
     soltarIntento();
     refuerzo = null;
-    const hasta = catalogo.ultimaDisponible(superadas, catalogo.cursoDe(leccionId)?.id).id;
+    const hasta = ultimaConocida(practicadas, superadas, catalogo.cursoDe(leccionId)?.id);
     textoFluidez = generarTanda(hasta, palabrasPorTexto(prefs.longitudTexto));
     // Antes de esta tanda: después, ella misma ya contaría en su propia meta.
     ritmoFluidez = ritmoReferencia(sesiones);
@@ -824,7 +849,7 @@
   /** Cambiar de texto tira lo escrito, así que con mucho se pregunta, como al reiniciar. */
   function pedirOtroTexto(cambiar: () => void): void {
     alCambiarDeTexto = cambiar;
-    if (pregunta !== 'texto' && intento.stats.typed > MUCHO_ESCRITO) pausar('texto');
+    if (intento.stats.typed > MUCHO_ESCRITO) pausar('texto');
     else cambiar();
   }
 
@@ -873,7 +898,7 @@
 
   /** El mismo intento desde el principio, con el mismo texto. Pregunta si hay mucho escrito. */
   function reiniciar(): void {
-    if (pregunta !== 'reiniciar' && intento.stats.typed > MUCHO_ESCRITO) pausar('reiniciar');
+    if (intento.stats.typed > MUCHO_ESCRITO) pausar('reiniciar');
     else void empezarDeNuevo();
   }
 
@@ -906,8 +931,23 @@
     drill?.enfocar();
   }
 
-  async function practicarRefuerzo(ej: EjercicioRefuerzo): Promise<void> {
+  /** Acabado el refuerzo, a donde se estaba: lo que diga el botón (`resultado.ts`). */
+  function volver(): void {
+    switch (volverA) {
+      case 'leccion': return void elegirLeccion(leccionId);
+      case 'toca': return seguirPracticando();
+      case 'continua':
+        // Sin `activarContinua`: el nivel que se había elegido se conserva.
+        refuerzo = null;
+        vista = 'continua';
+        return void nuevaContinua();
+      default: return abrirModo(volverA);
+    }
+  }
+
+  async function practicarRefuerzo(ej: EjercicioRefuerzo, desde: VolverA): Promise<void> {
     soltarIntento();
+    volverA = desde;
     refuerzo = ej;
     vista = 'leccion';
     await arrancarDrill();
@@ -952,6 +992,51 @@
     else if (vista === 'inicio' && (!document.activeElement || document.activeElement === document.body)) inicio?.enfocar();
   }
 
+  /**
+   * La primera vez que se abre no se ha pulsado nada, y el foco se quedaba en el
+   * documento: un lector de pantalla no decía dónde se estaba. Va al título, no a una
+   * opción, para que se lea qué es esto antes de elegir.
+   */
+  function enfocarTitulo(pantalla: HTMLElement): void {
+    const titulo = pantalla.querySelector('h2');
+    if (!titulo) return;
+    titulo.tabIndex = -1;
+    titulo.focus({ preventScroll: true });
+  }
+
+  const CONTROL = 'button, a, select, input, textarea, summary, dialog';
+  const dentroDe = (e: MouseEvent, selector: string): Element | null =>
+    (e.target instanceof Element ? e.target.closest(selector) : null);
+
+  /**
+   * El ratón no puede dejar la práctica sin foco: pulsar el teclado dibujado, la pista o
+   * el fondo lo mandaba al documento, y se seguía tecleando sin que entrara nada. Solo lo
+   * devuelve el ratón; quien sale con Tab ha salido a propósito.
+   *
+   * El segundo clic de un doble clic no mueve el foco si cae en otra cosa que el primero:
+   * la pantalla ya ha cambiado debajo, y ese sitio no lo ha elegido nadie.
+   */
+  function alBajarRaton(e: MouseEvent): void {
+    const control = dentroDe(e, CONTROL);
+    if (e.detail <= 1) primerControl = control;
+    else if (control !== primerControl) e.preventDefault();
+    if (control || !practicando || intento.pausado || panel || intento.resultado) return;
+    e.preventDefault();
+    drill?.enfocar();
+  }
+
+  /**
+   * Y tampoco pulsa: un doble clic en un nombre de «¿Quién practica?» entraba y además
+   * abría la lección. Repetir deprisa sobre el mismo botón sí cuenta. Solo botones y
+   * enlaces: el clic que una etiqueta le pasa a su casilla también llega como segundo.
+   */
+  function alClicar(e: MouseEvent): void {
+    const boton = dentroDe(e, 'button, a, summary');
+    if (e.detail <= 1 || !boton || boton === primerControl) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
   function alFallarEscena(err: unknown): void {
     console.error('[libretype] no se pudo pintar la escena:', err);
     escenaRota = true;
@@ -968,6 +1053,8 @@
   onkeydown={(e) => { if (!e.repeat) teclaPulsada = e.code || null; }}
   onkeyup={(e) => { if (e.code === teclaPulsada) teclaPulsada = null; }}
   onblur={() => (teclaPulsada = null)}
+  onmousedowncapture={alBajarRaton}
+  onclickcapture={alClicar}
 />
 
 <!--
@@ -1002,9 +1089,9 @@
       descanso={tocaDescanso}
       onSeguir={() => void seguir()}
       onReiniciar={reiniciar}
-      onCambiarTexto={() => alCambiarDeTexto()}
-      onAjustes={() => (panel = 'ajustes')}
       onSalir={salir}
+      onConfirmar={confirmar}
+      onAjustes={() => (panel = 'ajustes')}
     />
   {/snippet}
 
@@ -1038,7 +1125,7 @@
           onTraerCopia={() => void traerCopia()}
         />
       {:else if vista === 'tono'}
-        <div class="centrado bienvenida">
+        <div class="centrado bienvenida" {@attach enfocarTitulo}>
           <SelectorTono onElegir={elegirTono} escala={prefs.escala}
                         onEscala={(escala) => (prefs = { ...prefs, escala })} />
         </div>
@@ -1214,7 +1301,7 @@
           teclas={intento.teclas}
           cursoActual={catalogo.cursoDe(leccionId)?.id}
           {layout}
-          onPracticarRefuerzo={practicarRefuerzo}
+          onPracticarRefuerzo={(ej) => practicarRefuerzo(ej, toca ? 'toca' : 'continua')}
           onGestionarLecciones={() => abrirLecciones()}
           onIrAPracticar={seguirPracticando}
           leccionActual={vista === 'leccion' && !refuerzo ? leccionId : null}
@@ -1243,6 +1330,10 @@
     position: relative;
   }
 
+  /* Un botón desactivado no avisa del clic, y el foco se iba al documento: el segundo clic
+     de un doble clic en «Pausar» lo sacaba de la tarjeta de pausa. */
+  .app :global(.barra button:disabled) { pointer-events: none; }
+
   .escena {
     min-height: 0;
     display: grid;
@@ -1266,6 +1357,8 @@
   /* `safe`: si no cabe, centrar dejaría la parte de arriba donde no se puede llegar. */
   .centrado { align-self: safe center; justify-self: center; max-width: 72ch; }
   .centrado.bienvenida { max-width: none; }
+  /* El foco pasa por el título para que se lea, pero no es un control. */
+  .centrado.bienvenida :global(h2:focus) { outline: none; }
   .primera { display: grid; gap: var(--space-6); }
   .compacta .primera { gap: var(--space-3); }
 

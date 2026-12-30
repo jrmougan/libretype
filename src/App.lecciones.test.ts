@@ -8,7 +8,7 @@ import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { crearLeccion, lapidaDe, type LeccionPropia } from './lib/lecciones/personalizadas';
 import { guardar, POR_DEFECTO } from './lib/preferencias';
-import { abrirEsteEquipo, boton, botonPausar, desdePausa, elegir, elegirPropia, estado, irAInicio, queToca, tituloPractica } from './pruebas/navegar';
+import { abrirEsteEquipo, boton, botonPausar, desdePausa, elegir, elegirPropia, estado, irAInicio, queToca, tituloPractica, saltarPresentacion } from './pruebas/navegar';
 
 const AHORA = '2026-11-04T10:00:00.000Z';
 const TEXTO = 'una frase para practicar';
@@ -591,6 +591,21 @@ describe('repasar «Antes de empezar»', () => {
     boton('Volver a tu lección').click();
     await vi.waitFor(() => expect(titulo()).toBe('Mi lección'));
     expect(prefs().ultimaLeccion).toBe('propia:mia');
+  });
+
+  it('si la última abierta ya está superada, lleva a la que toca, como dice Inicio', async () => {
+    const { lecciones } = catalogo.principal;
+    localStorage.setItem('libretype.sesiones', JSON.stringify(lecciones.slice(0, 6).map((l) => ({ ...SESION, leccion: l.id, pctAcierto: 95 }))));
+    guardar({ ...POR_DEFECTO, tono: 'sobrio', ultimaLeccion: lecciones[0].id });
+    app = mount(App, { target: document.body });
+    await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
+    await elegir('cero');
+    for (let b; (b = boton('Siguiente') ?? boton('Saltar esta comprobación'));) { b.click(); await tick(); }
+    boton('Volver a tu lección').click();
+    // Es nueva: primero enseña sus teclas.
+    await vi.waitFor(() => expect(document.querySelector('.presentacion')).not.toBeNull());
+    await saltarPresentacion();
+    expect(titulo()).toBe(lecciones[6].title);
   });
 });
 

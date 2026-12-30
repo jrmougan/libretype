@@ -9,9 +9,39 @@
  * Los fallos se atribuyen a la tecla del carácter **objetivo**, igual que el
  * dominio: los spikes demostraron que no se puede saber qué tecla produjo un
  * carácter confirmado. En una vocal con tilde cuentan el acento y la vocal.
+ *
+ * Pero la tecla no basta para nombrar lo que cuesta: quien falla las comillas leía «el
+ * 2», y quien falla las mayúsculas, «la L y la M», y acababa practicando minúsculas. Así
+ * que las letras van por tecla, las mayúsculas todas juntas y cada signo y cada cifra por
+ * sí mismos (`claveDe`).
  */
-import { ES_ISO, type Layout } from './keyboard/layouts';
+import { buildIndex, ES_ISO, type Layout } from './keyboard/layouts';
+import { nombreSigno } from './lecciones/teclas-nuevas';
 import { charDeCodigo } from './refuerzo';
+
+/** Todas las mayúsculas cuentan juntas: lo que cuesta es Mayús con la otra mano. */
+export const MAYUSCULAS = 'Mayusculas';
+
+/**
+ * Con qué se cuenta un fallo: el `code` de la tecla en minúsculas y espacio,
+ * `MAYUSCULAS`, o el propio carácter si es un signo o una cifra.
+ */
+export function claveDe(caracter: string, code: string): string {
+  if (/\p{Lu}/u.test(caracter)) return MAYUSCULAS;
+  return caracter === ' ' || /\p{Ll}/u.test(caracter) ? code : caracter;
+}
+
+/** Las claves de lo que estrena una lección. De una vocal con tilde, solo el acento. */
+export function clavesDe(caracteres: string, layout: Layout = ES_ISO): Set<string> {
+  const indice = buildIndex(layout);
+  return new Set([...caracteres].flatMap((ch) => {
+    const paso = indice.get(ch)?.[0];
+    return paso ? [claveDe(ch, paso.code)] : [];
+  }));
+}
+
+/** ¿La clave es una tecla (una letra, la tilde, el espacio)? Lo demás no se llama así. */
+export const esTecla = (clave: string): boolean => clave !== MAYUSCULAS && [...clave].length > 1;
 
 export type MapaFallos = ReadonlyMap<string, number>;
 
@@ -57,7 +87,22 @@ export function nombreCaracter(ch: string): string {
   return /^\d$/.test(ch) ? `el ${ch}` : `el signo «${ch}»`;
 }
 
+/** Abrir y cerrar no llevan artículo: «Practicar abrir interrogación». */
+const ARTICULOS: Record<string, string> = {
+  '.': 'el', ',': 'la', ':': 'los', ';': 'el', '"': 'las', '-': 'el', '/': 'la', '@': 'la', '€': 'el', '%': 'el',
+};
+
+/** Cómo se le llama a lo que ha costado, sea una tecla, un signo o las mayúsculas. */
+export function nombreClave(clave: string, layout: Layout = ES_ISO): string {
+  if (clave === MAYUSCULAS) return 'las mayúsculas';
+  if (esTecla(clave)) return nombreTecla(clave, layout);
+  const signo = nombreSigno(clave);
+  if (!signo) return nombreCaracter(clave);
+  return ARTICULOS[clave] ? `${ARTICULOS[clave]} ${signo}` : signo;
+}
+
 export interface TeclaConFallos {
+  /** La clave con la que se cuenta (`claveDe`): el `code` si es una letra. */
   code: string;
   nombre: string;
   fallos: number;
@@ -69,19 +114,22 @@ const FALLOS_PARA_NOMBRAR = 2;
 /**
  * Las `n` teclas con más fallos del intento, de más a menos. Solo las que han fallado
  * más de una vez, y nunca las de `excepto`: una tecla no puede salir a la vez como la
- * que costó y como la que ya se domina.
+ * que costó y como la que ya se domina. Las de `primero` van delante: lo que estrena la
+ * lección no puede quedarse sin nombrar porque otra cosa haya fallado más.
  */
 export function teclasConMasFallos(
   fallos: MapaFallos,
   n = 3,
   layout: Layout = ES_ISO,
   excepto: readonly string[] = [],
+  primero: ReadonlySet<string> = new Set(),
 ): TeclaConFallos[] {
   return [...fallos]
     .filter(([code, f]) => f >= FALLOS_PARA_NOMBRAR && !excepto.includes(code))
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => Number(primero.has(b[0])) - Number(primero.has(a[0]))
+      || b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, n)
-    .map(([code, f]) => ({ code, nombre: nombreTecla(code, layout), fallos: f }));
+    .map(([code, f]) => ({ code, nombre: nombreClave(code, layout), fallos: f }));
 }
 
 /** Con menos aciertos que esto, decir que una tecla «sale» sería adivinar. */
@@ -101,7 +149,7 @@ export function mejorTecla(
   const [mejor] = [...aciertos]
     .filter(([code, n]) => code !== 'Space' && n >= ACIERTOS_PARA_ELOGIAR && f(code) < FALLOS_PARA_NOMBRAR)
     .sort((a, b) => f(a[0]) - f(b[0]) || b[1] - a[1] || a[0].localeCompare(b[0]));
-  return mejor ? nombreTecla(mejor[0], layout) : null;
+  return mejor ? nombreClave(mejor[0], layout) : null;
 }
 
 /** «la P», «la P y la tilde (´)», «la P, la A y el espacio». */

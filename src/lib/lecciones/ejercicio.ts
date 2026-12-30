@@ -40,6 +40,9 @@ export type Seleccion =
   | { tipo: 'colocacion'; parte: Parte; numero: number; total: number; repetida: boolean }
   | { tipo: 'libre'; texto: string; intento: number };
 
+/** El repaso lleva oraciones en cuanto se ha enseñado a acabarlas. */
+export const traeFrases = (texto: string): boolean => /[.?!]/.test(texto);
+
 const SIN_DESCRIPCION = 'Una lección tuya, para practicar a tu ritmo.';
 
 export function ejercicioDe(
@@ -70,7 +73,10 @@ export function ejercicioDe(
         idSesion: ID_PRACTICA_CONTINUA,
         titulo: nombreModo('continua'),
         texto: s.texto,
-        explicacion: 'Palabras mezcladas con las teclas que ya conoces.',
+        // Antes de «Puntuación» no hay frases que repasar: se dice lo que trae este texto.
+        explicacion: traeFrases(s.texto)
+          ? 'Palabras y alguna frase entera, con lo que ya conoces.'
+          : 'Palabras mezcladas con las teclas que ya conoces.',
       };
     case 'fluidez':
       return {
@@ -134,6 +140,24 @@ export function propiaPracticable(
 ): boolean {
   const l = activas(propias).find((x) => x.id === id);
   return l !== undefined && problemasDeTexto(l.texto, layout).length === 0;
+}
+
+/**
+ * Hasta qué lección llegan «Repasar lo aprendido» y «Coger soltura»: la última que ya se
+ * ha hecho, no la que toca, que aún no ha enseñado sus teclas a nadie. La primera, si no
+ * hay ninguna. `practicadas` son las que tienen alguna sesión, superada o no.
+ */
+export function ultimaConocida(
+  practicadas: ReadonlySet<string>,
+  superadas: ReadonlySet<string>,
+  cursoId?: string,
+  catalogo: Catalogo = catalogoApp,
+): string {
+  const curso = catalogo.cursos.find((c) => c.id === cursoId) ?? catalogo.principal;
+  // Con un histórico antiguo puede haber alguna practicada y aún cerrada: no se ofrece.
+  return (curso.lecciones.findLast(
+    (l) => practicadas.has(l.id) && catalogo.estaDesbloqueada(l.id, superadas),
+  ) ?? curso.lecciones[0]).id;
 }
 
 /**

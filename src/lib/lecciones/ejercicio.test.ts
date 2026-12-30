@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ES_ISO } from '../keyboard/layouts';
 import { objetivoLeccion } from '../storage/objetivos';
 import { catalogo } from './catalogo';
-import { ejercicioDe, propiaPracticable, resolverLeccion, type Seleccion } from './ejercicio';
+import { ejercicioDe, propiaPracticable, resolverLeccion, ultimaConocida, type Seleccion } from './ejercicio';
+import { generarTanda } from './fluidez';
 import { cuentaParaDominio, cuentaParaMarcaGlobal, IDS_RESERVADOS } from './ids';
 import { crearLeccion, lapidaDe } from './personalizadas';
 
@@ -46,6 +47,12 @@ describe('ejercicioDe', () => {
     }, [])).toMatchObject({ idSesion: 'refuerzo', titulo: 'T', explicacion: 'F' });
   });
 
+  it('el repaso dice que trae frases solo si las trae', () => {
+    const de = (texto: string) => ejercicioDe({ tipo: 'continua', texto, intento: 1 }, []).explicacion;
+    expect(de('sala Ana falda')).not.toMatch(/frase/);
+    expect(de('sala Hola, ¿cómo estás? falda')).toMatch(/frase entera/);
+  });
+
   it('el calentamiento no lleva objetivo, y no se guarda como la lección', () => {
     const e = ejercicioDe({ tipo: 'calentamiento', id: segunda.id, texto: 'ded lol' }, []);
     expect(e).toMatchObject({ idSesion: 'calentamiento', titulo: segunda.title, texto: 'ded lol' });
@@ -86,6 +93,28 @@ describe('resolverLeccion: la última lección siempre lleva a un sitio seguro',
   it('sin dato o con uno desconocido, también', () => {
     expect(resolverLeccion(undefined, new Set(), [], ES_ISO)).toBe(primera.id);
     expect(resolverLeccion('nada', superadas, [], ES_ISO)).toBe(segunda.id);
+  });
+});
+
+describe('ultimaConocida: hasta dónde se repasa', () => {
+  const s = (...ids: string[]) => new Set(ids);
+
+  it('la última hecha, superada o no, y nunca la que solo está abierta', () => {
+    expect(ultimaConocida(s(primera.id), s(primera.id))).toBe(primera.id);
+    expect(ultimaConocida(s(primera.id, segunda.id), s(primera.id))).toBe(segunda.id);
+    expect(ultimaConocida(s(), s())).toBe(primera.id);
+    expect(ultimaConocida(s('practica-continua'), s())).toBe(primera.id);
+    // Practicada en una versión anterior y hoy cerrada: no está en el selector.
+    expect(ultimaConocida(s(primera.id, 'raras'), s(primera.id))).toBe(primera.id);
+  });
+
+  it('con solo la primera, repasar y coger soltura no salen de sus teclas', () => {
+    const hasta = ultimaConocida(s(primera.id), s(primera.id));
+    for (let i = 0; i < 50; i++) {
+      for (const t of [catalogo.textoPractica(hasta, 25), generarTanda(hasta, 25)]) {
+        expect([...t].filter((c) => c !== ' ' && !primera.nuevas.includes(c)), t).toEqual([]);
+      }
+    }
   });
 });
 

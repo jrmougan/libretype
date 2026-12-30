@@ -47,6 +47,8 @@ export interface Voz {
   costaron: string;
   /** Lo mismo cuando es una sola. */
   costo: string;
+  /** Lo mismo si hay algo que no es una tecla: «las mayúsculas» o «las comillas». */
+  loQueCosto: string;
   /** Cierra esa lista sin reprender: lo que costó se asienta practicando. */
   costaronAnimo: string;
 }
@@ -69,6 +71,7 @@ const JUEGO: Voz = {
   repaso: '¡Hora de repasar! Algunas teclas piden otra vuelta.',
   costaron: 'Las que más se han resistido:',
   costo: 'La que más se ha resistido:',
+  loQueCosto: 'Lo que más se ha resistido:',
   costaronAnimo: '¡Con un poco de práctica sale!',
 };
 
@@ -90,6 +93,7 @@ const SOBRIO: Voz = {
   repaso: 'Algunas teclas que ya conoces llevan tiempo sin salir.',
   costaron: 'Las teclas que más costaron esta vez:',
   costo: 'La tecla que más costó esta vez:',
+  loQueCosto: 'Lo que más costó esta vez:',
   costaronAnimo: 'Es normal; se asienta practicando.',
 };
 

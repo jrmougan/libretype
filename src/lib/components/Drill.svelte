@@ -31,8 +31,12 @@
      * no del `keydown`: los spikes demostraron que no se puede emparejar un
      * carácter confirmado con la tecla que lo produjo, porque el orden de los
      * eventos cambia según el motor.
+     *
+     * Con ella va el carácter que se pedía y qué pulsación suya es (0, la primera): el
+     * dominio es de la tecla, pero lo que se nombra al acabar es el carácter, y uno con
+     * tilde son dos avisos y un solo fallo.
      */
-    onTecla?: (code: string, acierto: boolean, ms: number) => void;
+    onTecla?: (code: string, acierto: boolean, ms: number, caracter: string, paso: number) => void;
     /** Dominio por tecla, para ir retirando la ayuda visual. */
     dominios?: MapaDominio;
     /** Métricas en vivo: las pinta la barra superior, no la lección. */
@@ -290,7 +294,8 @@
 
   function apuntar(d: Decidida, ms: number): void {
     const acotado = Math.min(Math.max(0, ms || 0), UMBRAL_PAUSA_MS);
-    for (const paso of index.get(target[d.pos]) ?? []) onTecla?.(paso.code, d.acierto, acotado);
+    const caracter = target[d.pos];
+    (index.get(caracter) ?? []).forEach((paso, i) => onTecla?.(paso.code, d.acierto, acotado, caracter, i));
   }
 
   /** ¿La tecla es ahora del método de entrada? 229 es el keyCode que dan algunos motores. */
@@ -300,6 +305,17 @@
   const DESPLAZAN = new Set([
     'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown',
   ]);
+
+  /**
+   * Ctrl+Z, Ctrl+Mayús+Z y Ctrl+Y, y con Cmd los dos primeros. En WebKit, deshacer vacía
+   * el campo entero y rehacer lo devuelve de golpe, con un solo sello de tiempo. Quien
+   * manda es el `beforeinput` del campo, que también corta el menú; esto es el respaldo.
+   */
+  function esDeshacer(e: KeyboardEvent): boolean {
+    if (e.altKey || !(e.ctrlKey || e.metaKey)) return false;
+    const tecla = e.key.toLowerCase();
+    return tecla === 'z' || (tecla === 'y' && e.ctrlKey);
+  }
 
   function alPulsar(e: KeyboardEvent): void {
     mirarBloqMayus(e);
@@ -312,7 +328,11 @@
       onPausar();
       return;
     }
-    // Los atajos no se tocan. AltGr llega en Windows como Ctrl+Alt, pero escribe.
+    if (esDeshacer(e)) {
+      e.preventDefault();
+      return;
+    }
+    // Los demás atajos no se tocan. AltGr llega en Windows como Ctrl+Alt, pero escribe.
     if ((e.ctrlKey || e.altKey || e.metaKey) && !e.getModifierState('AltGraph')) return;
     if (
       DESPLAZAN.has(e.key)
@@ -416,6 +436,12 @@
           e.preventDefault();
           return;
         }
+        // Deshacer y rehacer no son teclear: ver `esDeshacer`.
+        if ((ev.inputType === 'historyUndo' || ev.inputType === 'historyRedo')
+            && !ev.isComposing && !composing) {
+          e.preventDefault();
+          return;
+        }
         // El Intro que cierra el resultado puede acabar aquí sin su `keydown`: el
         // foco cambia entre que se pulsa el botón y entra el salto de línea.
         if ((ev.inputType === 'insertLineBreak' || ev.inputType === 'insertParagraph')
@@ -447,7 +473,7 @@
        pasaba nada. Lo enseña el CSS, sin tocar el foco ni el campo, y lo deja pasar
        el clic hasta la etiqueta, que es quien lo devuelve. Con el teclado no hace
        falta: el campo está justo después de los controles de arriba. -->
-  <span class="aviso-foco" aria-hidden="true">Pulsa aquí para seguir escribiendo</span>
+  <span class="aviso-foco" aria-hidden="true">Pulsa aquí para escribir</span>
 
   <!-- El mismo dato que el «Avance» de la barra de arriba, a golpe de vista: por
        eso no se anuncia. Va fuera de la caja que se desplaza, en su misma celda,
@@ -487,7 +513,8 @@
     display: grid;
     place-content: center;
     padding: var(--space-4);
-    z-index: 1;
+    /* Por encima del aviso de foco y de la barra de avance, que comparten su celda. */
+    z-index: 2;
     background: var(--surface);
     border: var(--borde-grueso) solid var(--border-strong);
     border-radius: var(--radius-card);
@@ -597,6 +624,10 @@
   /* Comparte celda con el texto y no ocupa sitio: que aparezca no mueve nada. */
   .aviso-foco {
     grid-area: texto;
+    /* WebKit pinta la caja del texto, que se desplaza, encima de lo que comparte su
+       celda: con la letra grande el aviso no se veía. */
+    position: relative;
+    z-index: 1;
     display: none;
     align-self: end;
     justify-self: end;
@@ -622,6 +653,9 @@
      celda con el texto y no ocupa sitio. */
   .avance {
     grid-area: texto;
+    /* Por lo mismo que `.aviso-foco`. */
+    position: relative;
+    z-index: 1;
     align-self: end;
     height: 4px;
     margin: 0 1px 1px;
@@ -681,7 +715,9 @@
     border-width: 0 0.08em 0.08em;
   }
 
-  @keyframes blink { 50% { opacity: 0.62; } }
+  /* Solo la raya de abajo. Con la opacidad se iban a la vez la letra y su fondo, y la
+     que toca, que es la que hay que leer, bajaba a 2,5:1 en cada parpadeo. */
+  @keyframes blink { 50% { border-bottom-color: transparent; } }
   @media (prefers-reduced-motion: reduce) {
     .ch.current {
       animation: none;
@@ -726,7 +762,7 @@
     .ch.pending { color: CanvasText; }
     .ch.correct { color: CanvasText; border-bottom-color: CanvasText; }
     .ch.corrected { color: CanvasText; border-bottom-color: CanvasText; }
-    .ch.current { background: Highlight; color: HighlightText; border-bottom-color: Highlight; }
+    .ch.current { background: Highlight; color: HighlightText; border-bottom-color: HighlightText; }
     .ch.current.wrong {
       background: Canvas;
       color: CanvasText;

@@ -519,6 +519,14 @@ describe('el cursor espera', () => {
     expect(l.estado.fin).toMatchObject({ typed: 4, correct: 0, accuracy: 0 });
   });
 
+  it('avisa del carácter que se pedía y de qué pulsación suya es', () => {
+    const avisos: unknown[][] = [];
+    const l = leccion('Áa', { onTecla: (code: string, ok: boolean, _ms: number, ch: string, paso: number) => avisos.push([code, ok, ch, paso]) });
+    l.poner('x');
+    l.poner('xÁa');
+    expect(avisos).toEqual([['Quote', false, 'Á', 0], ['KeyA', false, 'Á', 1], ['KeyA', true, 'a', 0]]);
+  });
+
   it('no termina hasta acertar la última', async () => {
     const l = leccion('as');
     l.poner('ax');
@@ -606,6 +614,40 @@ describe('teclas que se cancelan en el campo', () => {
       l.campo.dispatchEvent(ev);
       expect(ev.defaultPrevented, k).toBe(false);
     }
+  });
+
+  it('deshacer y rehacer se cancelan, por el teclado y por el menú', () => {
+    // En WebKit, Ctrl+Z vaciaba el campo entero.
+    const l = leccion('la casa');
+    l.poner('la');
+    for (const init of [
+      { key: 'z', ctrlKey: true }, { key: 'z', metaKey: true }, { key: 'Z', ctrlKey: true, shiftKey: true },
+      { key: 'Z', metaKey: true, shiftKey: true }, { key: 'y', ctrlKey: true },
+    ]) expect(l.pulsar(init.key, init), JSON.stringify(init)).toBe(true);
+    for (const inputType of ['historyUndo', 'historyRedo']) {
+      const ev = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true });
+      l.campo.dispatchEvent(ev);
+      expect(ev.defaultPrevented, inputType).toBe(true);
+    }
+    expect(l.campo.value).toBe('la');
+    // Sin Ctrl son letras.
+    expect(l.pulsar('z')).toBe(false);
+  });
+
+  it('durante una composición tampoco se toca deshacer', () => {
+    const l = leccion('á');
+    const historia = (init: InputEventInit = {}): boolean => {
+      const ev = new InputEvent('beforeinput', { inputType: 'historyUndo', bubbles: true, cancelable: true, ...init });
+      l.campo.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    expect(historia({ isComposing: true })).toBe(false);
+    expect(l.pulsar('z', { ctrlKey: true, isComposing: true })).toBe(false);
+    expect(l.pulsar('z', { ctrlKey: true, keyCode: 229 })).toBe(false);
+    l.campo.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    flushSync();
+    expect(historia()).toBe(false);
+    expect(l.pulsar('z', { ctrlKey: true })).toBe(false);
   });
 
   it('durante una composición no se cancela nada', () => {

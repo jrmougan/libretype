@@ -8,11 +8,14 @@ import {
   type EjercicioRefuerzo,
 } from './refuerzo';
 import type { EstadoTecla } from './keyboard/dominio';
-import { ES_ISO } from './keyboard/layouts';
+import { buildIndex, ES_ISO } from './keyboard/layouts';
 import { catalogo, crearCatalogo } from './lecciones/catalogo';
 import { ejercicioDe } from './lecciones/ejercicio';
 import { cuentaParaDominio, cuentaParaMarcaGlobal, ID_REFUERZO, ID_REFUERZO_SUELTO } from './lecciones/ids';
 import type { Curso, Lesson } from './lecciones/tipos';
+import { claveDe, MAYUSCULAS } from './fallos';
+
+const PRIMERA = new Set([catalogo.primera.id]);
 
 describe('refuerzo de teclas flojas', () => {
   it('identifica el caracter correspondiente al codigo físico', () => {
@@ -73,9 +76,9 @@ describe('refuerzo de teclas flojas', () => {
   describe('solo pide lo que ya se ha visto', () => {
     const floja = new Map<string, EstadoTecla>([['KeyA', { intentos: 20, aciertos: 5, msTotal: 1000 }]]);
 
-    it('con solo la primera lección abierta, ni mayúsculas ni letras sin enseñar', () => {
+    it('con solo la primera lección practicada, ni mayúsculas ni letras sin enseñar', () => {
       const enseñadas = new Set(catalogo.primera.text);
-      const { text } = generarEjercicioRefuerzo(floja)!;
+      const { text } = generarEjercicioRefuerzo(floja, PRIMERA)!;
       expect(text.length).toBeGreaterThan(10);
       for (const c of text) if (c !== ' ') expect(enseñadas.has(c), c).toBe(true);
     });
@@ -171,7 +174,7 @@ describe('refuerzo de teclas flojas', () => {
       expect(idSesion(ej)).toBe(ID_REFUERZO_SUELTO);
       expect(cuentaParaDominio(idSesion(ej))).toBe(false);
       expect(cuentaParaMarcaGlobal(idSesion(ej))).toBe(false);
-      const conPalabras = generarEjercicioRefuerzo(new Map([['KeyA', floja]]))!;
+      const conPalabras = generarEjercicioRefuerzo(new Map([['KeyA', floja]]), PRIMERA)!;
       expect(cuentaParaDominio(idSesion(conPalabras))).toBe(true);
     });
   });
@@ -182,7 +185,7 @@ describe('refuerzo de teclas flojas', () => {
 
     // La K es el caso natural: solo sale en «ka» y «kas» hasta «Las raras».
     it.each(['KeyK', 'KeyJ', 'KeyF'])('%s, con solo la primera lección, ni retira la letra ni fija marca', (code) => {
-      const ej = generarEjercicioRefuerzo(new Map([[code, floja]]), new Set())!;
+      const ej = generarEjercicioRefuerzo(new Map([[code, floja]]), PRIMERA)!;
       const palabras = ej.text.split(' ');
       expect(new Set(palabras).size).toBeLessThan(palabras.length);
       expect(ej.suelto).toBe(true);
@@ -192,7 +195,7 @@ describe('refuerzo de teclas flojas', () => {
     });
 
     it('con palabras distintas de sobra sí es vocabulario, y ninguna se repite', () => {
-      const ej = generarEjercicioRefuerzo(new Map([['KeyA', floja]]), new Set())!;
+      const ej = generarEjercicioRefuerzo(new Map([['KeyA', floja]]), PRIMERA)!;
       const palabras = ej.text.split(' ');
       expect(new Set(palabras).size).toBe(palabras.length);
       expect(ej.suelto).toBe(false);
@@ -213,20 +216,120 @@ describe('refuerzo de teclas flojas', () => {
     const conLaA = new Map([['KeyA', floja]]);
 
     it('solo pide palabras del curso que se está siguiendo', () => {
-      const ej = generarEjercicioRefuerzo(conLaA, new Set(), ES_ISO, 'uno', dos)!;
+      const ej = generarEjercicioRefuerzo(conLaA, new Set(['uno-1']), ES_ISO, 'uno', dos)!;
       expect(ej.text).toContain('sala');
       expect(ej.text).not.toMatch(/[xyz]/);
     });
 
     it('al cambiar de curso cambian las palabras', () => {
-      const ej = generarEjercicioRefuerzo(conLaA, new Set(), ES_ISO, 'dos', dos)!;
+      const ej = generarEjercicioRefuerzo(conLaA, new Set(['dos-1']), ES_ISO, 'dos', dos)!;
       expect(ej.text).toContain('yaya');
       expect(ej.text).not.toContain('sala');
     });
 
     it('el banco de palabras es de cada curso, no de todos', () => {
-      const ej = generarEjercicioRefuerzo(conLaA, new Set(), ES_ISO, 'dos', dos)!;
+      const ej = generarEjercicioRefuerzo(conLaA, new Set(['dos-1']), ES_ISO, 'dos', dos)!;
       expect(ej.text).not.toContain('la');
+    });
+  });
+
+  describe('en cada nivel del curso, para cada letra, cifra y signo', () => {
+    const { lecciones } = catalogo.principal;
+    const index = buildIndex(ES_ISO);
+    /** Todo lo que se puede leer entero en una lección: sus frases, o su texto si no las trae. */
+    const fuentes = (nivel: number): string[] =>
+      lecciones.slice(0, nivel + 1).flatMap((l) => l.frases ?? [l.text]);
+    const cuenta = (t: string, ch: string): number => t.split(ch).length - 1;
+
+    /** Lo que tiene que cumplir cualquier refuerzo con lo practicado hasta ese nivel. */
+    function comprobar(ej: EjercicioRefuerzo, nivel: number, donde: string): void {
+      const enseñado = new Set([' ', ...lecciones.slice(0, nivel + 1).flatMap((l) => [...l.nuevas, ...l.text])]);
+      expect([...ej.text].filter((c) => !enseñado.has(c)), donde).toEqual([]);
+      expect(ej.text, donde).not.toMatch(/[´¨`^]/);
+      for (const [a, c] of ['¿?', '¡!', '()']) expect(cuenta(ej.text, a), donde).toBe(cuenta(ej.text, c));
+      expect(cuenta(ej.text, '"') % 2, donde).toBe(0);
+
+      // Se quitan las frases enteras y los gestos de dedo: en lo que queda, ni un signo.
+      let resto = ` ${ej.text} `;
+      const piezas = new Set<string>();
+      const enteras = fuentes(nivel).flatMap((f) => [f, ...f.split(/(?<=[.!?]"?) (?=[¿¡]?\p{Lu})/u)]);
+      for (const f of enteras.sort((a, b) => b.length - a.length)) {
+        if (!resto.includes(` ${f} `)) continue;
+        piezas.add(f);
+        resto = resto.replaceAll(` ${f} `, '  ');
+      }
+      for (const p of resto.trim().split(/ +/).filter(Boolean)) {
+        piezas.add(p);
+        if (/^\p{Ll}+$/u.test(p)) continue;
+        const gesto = /^(\p{Ll})[^\p{L}]\1$|^(¿\p{Ll}\?|¡\p{Ll}!|\(\p{Ll}\)|"\p{Ll}")$/u.test(p)
+          || (p.length === 2 && p[0].toUpperCase() === p[1] && p[0] !== p[1]);
+        expect(gesto && ej.suelto, `${donde}: «${p}» en «${ej.text}»`).toBe(true);
+      }
+      if (!ej.suelto) expect(piezas.size, `${donde}: ${ej.text}`).toBeGreaterThanOrEqual(6);
+    }
+
+    it.each(lecciones.map((l, i) => [i + 1, l.id] as const))('hasta la %i (%s)', (n) => {
+      const nivel = n - 1;
+      const practicadas = new Set(lecciones.slice(0, n).map((l) => l.id));
+      const enseñados = [...new Set(lecciones.slice(0, n).flatMap((l) => [...l.nuevas]))];
+      const claves = [...new Set(enseñados.flatMap((ch) => index.get(ch)!.map((p) => claveDe(ch, p.code))))];
+      for (const clave of claves) {
+        // Sola y con otra al lado, que es como sale del resultado.
+        for (const otra of [null, 'KeyA', claves.at(-1)!]) {
+          const pedidas = [...new Set([clave, ...(otra ? [otra] : [])])];
+          const ej = generarRefuerzoDeTeclas(pedidas.map((code) => ({ code, fallos: 3 })), practicadas);
+          expect(ej, `${clave} en ${n}`).not.toBeNull();
+          comprobar(ej!, nivel, `${pedidas} en ${n}`);
+          expect(ej!.teclasFlojas, `${pedidas} en ${n}`).toHaveLength(pedidas.length);
+        }
+      }
+      // «Practicar las que cuestan» parte del dominio, que solo sabe de teclas.
+      const floja = { intentos: 20, aciertos: 5, msTotal: 20000 };
+      for (const code of new Set(enseñados.flatMap((ch) => index.get(ch)!.map((p) => p.code)))) {
+        const ej = generarEjercicioRefuerzo(new Map([[code, floja]]), practicadas);
+        expect(ej, `${code} en ${n}`).not.toBeNull();
+        comprobar(ej!, nivel, `${code} en ${n}`);
+      }
+    });
+  });
+
+  describe('mayúsculas, signos y cifras', () => {
+    const ids = catalogo.lecciones.map((l) => l.id);
+    const hasta = (id: string): Set<string> => new Set(ids.slice(0, ids.indexOf(id) + 1));
+    const refuerzo = (id: string, ...claves: string[]) =>
+      generarRefuerzoDeTeclas(claves.map((code) => ({ code, fallos: 3 })), hasta(id))!;
+
+    it('las mayúsculas se practican con mayúsculas', () => {
+      const ej = refuerzo('mayusculas', MAYUSCULAS);
+      expect(ej).toMatchObject({ titulo: 'Practicar las mayúsculas', suelto: false });
+      const palabras = ej.text.split(' ');
+      expect(palabras.filter((p) => /\p{Lu}/u.test(p)).length).toBeGreaterThanOrEqual(palabras.length / 2);
+    });
+
+    it('las comillas, con refranes enteros y el gesto delante, y sin contar para el dominio', () => {
+      const ej = refuerzo('refranes', '"');
+      expect(ej).toMatchObject({ titulo: 'Practicar las comillas', suelto: true });
+      expect(ej.text).toMatch(/^"s" "s" "s" /);
+      expect(ej.text).toContain('Yo me quedo con este: "más vale tarde que nunca".');
+    });
+
+    it('una cifra sin frases bastantes lleva su gesto, no «7 7 7»', () => {
+      const ej = refuerzo('numeros', '7');
+      expect(ej.text).toContain('j7j');
+      expect(ej.text).not.toMatch(/7 7/);
+      expect(ej.text).toContain('¿Quedamos a las 7?');
+    });
+
+    it('lo que solo está abierto no presta ni un signo', () => {
+      // Hecha «Refranes», la siguiente se abre: su guion aún no lo ha enseñado nadie.
+      for (const n of '1234567890') expect(refuerzo('refranes', n).text, n).not.toMatch(/[-/]/);
+    });
+
+    it('sin nada practicado no se inventa un signo suelto', () => {
+      expect(generarRefuerzoDeTeclas([{ code: '7', fallos: 3 }])).toBeNull();
+      expect(generarRefuerzoDeTeclas([{ code: '´', fallos: 3 }], new Set(ids))).toBeNull();
+      // Del «?» fallado en un texto propio falta el «¿», que no se ha visto.
+      expect(generarRefuerzoDeTeclas([{ code: '?', fallos: 3 }], PRIMERA)).toBeNull();
     });
   });
 

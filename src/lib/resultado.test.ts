@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ES_ISO } from './keyboard/layouts';
-import { nombreTecla } from './fallos';
+import { MAYUSCULAS, nombreClave } from './fallos';
 import { catalogo } from './lecciones/catalogo';
 import { decidirResultado, fraseCobertura, type DatosResultado, type EnTemario } from './resultado';
 import type { Resultado } from './intento.svelte';
@@ -13,10 +13,10 @@ const resultado = (o: Partial<Resultado> & { pct?: number; correct?: number } = 
   const { pct = 95, correct = 100, ...resto } = o;
   return {
     stats: { wpm: 18, accuracy: pct, correct, typed: 120, elapsedMs: 60000 },
-    record: false, superadaAntes: false, costaron: [], dominadas: [], mejor: 'la S', espacios: 2, ...resto,
+    record: false, superadaAntes: false, mejora: false, costaron: [], dominadas: [], mejor: 'la S', espacios: 2, ...resto,
   };
 };
-const costaron = (...codes: string[]) => codes.map((code) => ({ code, nombre: nombreTecla(code), fallos: 3 }));
+const costaron = (...codes: string[]) => codes.map((code) => ({ code, nombre: nombreClave(code), fallos: 3 }));
 
 const enTemario = (leccion = NASALES, seguidos = 1): EnTemario => ({
   leccion,
@@ -92,7 +92,7 @@ describe('qué se dice al terminar una lección del temario', () => {
   it('temario terminado: cierre propio con fluidez, texto propio e Inicio', () => {
     const v = decidir({ temario: enTemario(lecciones.at(-1)!) });
     expect(v).toMatchObject({ caso: 'temario', cierre: true, titulo: 'Has completado el temario' });
-    expect(destinos(v)).toEqual(['fluidez', 'propio', 'inicio']);
+    expect(destinos(v)).toEqual(['fluidez', 'repetir', 'propio', 'inicio']);
     // Repetirla después ya no es terminarlo.
     const otra = decidir({ temario: enTemario(lecciones.at(-1)!), resultado: resultado({ superadaAntes: true }) });
     expect(otra).toMatchObject({ caso: 'repetida', cierre: false });
@@ -107,6 +107,46 @@ describe('qué se dice al terminar una lección del temario', () => {
     expect([segunda.principal.texto, segunda.otros[0].texto]).toEqual(['Practicar la E y la J', 'Repetir']);
     // Si no se puede preparar ninguno, queda repetir.
     expect(decidir({ ...flojo, refuerzo: [], temario: enTemario(NASALES, 3) }).principal.destino).toBe('repetir');
+  });
+});
+
+describe('lo que costó, con su nombre', () => {
+  const leccion = (id: string) => lecciones.find((l) => l.id === id)!;
+
+  it('las mayúsculas y los signos no son teclas, y el botón dice lo mismo que la frase', () => {
+    const con = (...c: string[]) => decidir({
+      resultado: resultado({ pct: 80, costaron: costaron(...c) }), refuerzo: c, temario: enTemario(leccion('refranes')),
+    });
+    const mayusculas = con(MAYUSCULAS);
+    expect(mayusculas.secundario?.texto).toBe('Lo que más costó esta vez: las mayúsculas. Es normal; se asienta practicando.');
+    expect(mayusculas.otros.map((b) => b.texto)).toContain('Practicar las mayúsculas');
+    expect(con('"', 'KeyA').secundario?.texto).toMatch(/^Lo que más costó esta vez: las comillas y la A\./);
+    expect(con('KeyE', 'KeyA').secundario?.texto).toMatch(/^Las teclas que más costaron esta vez: la E y la A\./);
+  });
+
+  it('si es lo que estrena la lección, va antes que el logro, y también en los cierres', () => {
+    const dominadas = ['KeyA', 'KeyS', 'KeyD'];
+    for (const [id, nueva] of [['puntuacion', '¿'], ['raras', 'KeyW'], ['simbolos', '@']] as const) {
+      const v = decidir({
+        temario: enTemario(leccion(id)), resultado: resultado({ dominadas, costaron: costaron(nueva) }), refuerzo: [nueva],
+      });
+      expect(v.secundario?.texto, id).toContain(nombreClave(nueva));
+      expect(destinos(v), id).toContain('refuerzo');
+      // Lo que ya se conocía no le quita el sitio al logro.
+      const vieja = decidir({
+        temario: enTemario(leccion(id)), resultado: resultado({ dominadas, costaron: costaron('KeyE') }), refuerzo: ['KeyE'],
+      });
+      expect(vieja.secundario?.tipo, id).toBe(id === 'puntuacion' ? 'logro' : undefined);
+    }
+  });
+
+  it('sin superar, dice que ha mejorado solo si es verdad', () => {
+    const frase = 'Has acertado más que las otras veces.';
+    expect(decidir({ resultado: resultado({ pct: 80, mejora: true }) }).detalle).toContain(frase);
+    expect(decidir({ resultado: resultado({ pct: 80 }) }).detalle).not.toContain(frase);
+    expect(decidir({ resultado: resultado({ pct: 95, mejora: true }) }).detalle).not.toContain(frase);
+    expect(decidir({ resultado: resultado({ pct: 80, mejor: 'las mayúsculas' }) }).detalle)
+      .toEqual(['Lo que mejor te sale: las mayúsculas.']);
   });
 });
 
@@ -127,6 +167,21 @@ describe('fuera del temario', () => {
       expect([v.principal, ...v.otros].map((b) => b.texto)).toContain(principal);
     }
     expect(fuera(modo).principal.texto).toBe(principal);
+  });
+
+  it('el repaso habla de frases solo si el texto las llevaba', () => {
+    expect(fuera('continua', { texto: 'sala falda' }).detalle[0]).not.toMatch(/frase/);
+    expect(fuera('continua', { texto: 'sala Hola, ¿qué tal? falda' }).detalle[0]).toMatch(/otras frases/);
+  });
+
+  it('el botón de vuelta del refuerzo dice a dónde lleva', () => {
+    const vuelta = (volverA?: DatosResultado['volverA']) => fuera('refuerzo', { volverA }).principal;
+    expect(vuelta('fluidez')).toEqual({ destino: 'volver', texto: 'Volver a «Coger soltura»' });
+    expect(vuelta('continua').texto).toBe('Volver a «Repasar lo aprendido»');
+    expect(vuelta('propio').texto).toBe('Volver a «Tu propio texto»');
+    expect(vuelta('toca').texto).toBe('Seguir con la lección');
+    expect(vuelta('leccion').texto).toBe('Volver a la lección');
+    expect(textoDe(fuera('refuerzo', { volverA: 'fluidez' }))).not.toContain('lección');
   });
 
   it('acabado el refuerzo, volver a la lección es lo principal también si costó', () => {
@@ -153,11 +208,12 @@ describe('el mensaje secundario', () => {
       .toBe('La tecla que más costó esta vez: la P. Es normal; se asienta practicando.');
   });
 
-  it('en todas las combinaciones: uno como mucho, ninguna tecla en los dos lados y nada de «sin mirar»', () => {
+  // Por modos: todos en un solo test se acercaban a su límite de tiempo.
+  it.each(['leccion', 'propia', 'refuerzo', 'continua', 'fluidez', 'propio'] as const)(
+    'en todas las combinaciones de %s: uno como mucho, ninguna tecla en los dos lados y nada de «sin mirar»', (modo) => {
     const teclas = [[], ['KeyA'], ['KeyA', 'KeyS'], ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG']];
-    const deCostaron = [[], ['KeyE'], ['KeyE', 'KeyJ']];
+    const deCostaron = [[], ['KeyE'], ['KeyE', 'KeyJ'], ['KeyN', '@'], [MAYUSCULAS]];
     let vistos = 0;
-    for (const modo of ['leccion', 'propia', 'refuerzo', 'continua', 'fluidez', 'propio'] as const)
       for (const tono of ['sobrio', 'juego'] as const)
         for (const pct of [0, 50, 89, 90, 100])
           for (const superadaAntes of [false, true])
@@ -185,7 +241,7 @@ describe('el mensaje secundario', () => {
                       if (tono === 'sobrio') expect(t).not.toMatch(/[¡!]/);
                       if (modo === 'leccion' && pct < 90) expect(t).not.toMatch(/Lección superada/);
                     }
-    expect(vistos).toBeGreaterThan(5000);
+    expect(vistos).toBeGreaterThan(900);
   });
 });
 

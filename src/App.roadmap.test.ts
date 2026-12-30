@@ -75,6 +75,13 @@ describe('tamaño del texto', () => {
     expect(prefsGuardadas().escala).toBe(2);
   });
 
+  it('la primera vez, el foco está en el título, que dice qué es esto', async () => {
+    await abrir({ tono: null }, []);
+    const titulo = document.querySelector<HTMLElement>('.bienvenida h2')!;
+    expect(document.activeElement).toBe(titulo);
+    expect(titulo.tabIndex).toBe(-1);
+  });
+
   it('Ctrl y + sube la escala de la interfaz, y Ctrl y 0 la devuelve al 100%', async () => {
     await abrir();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '+', ctrlKey: true, cancelable: true }));

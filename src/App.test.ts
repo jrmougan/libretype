@@ -79,7 +79,7 @@ describe('captura y paneles', () => {
       expect(tituloPractica()).toBe('Repasar lo aprendido');
       expect(document.querySelector('#dialogo-resultado')).toBeNull();
       expect(campo().disabled).toBe(false);
-      expect(document.querySelector<HTMLSelectElement>('main select')?.value).toBe(LESSONS[2].id);
+      expect(document.querySelector<HTMLSelectElement>('main select')?.value).toBe(LESSONS[1].id);
     }
   });
 

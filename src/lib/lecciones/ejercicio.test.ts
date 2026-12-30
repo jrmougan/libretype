@@ -47,6 +47,12 @@ describe('ejercicioDe', () => {
     }, [])).toMatchObject({ idSesion: 'refuerzo', titulo: 'T', explicacion: 'F' });
   });
 
+  it('el repaso dice que trae frases solo si las trae', () => {
+    const de = (texto: string) => ejercicioDe({ tipo: 'continua', texto, intento: 1 }, []).explicacion;
+    expect(de('sala Ana falda')).not.toMatch(/frase/);
+    expect(de('sala Hola, ¿cómo estás? falda')).toMatch(/frase entera/);
+  });
+
   it('el calentamiento no lleva objetivo, y no se guarda como la lección', () => {
     const e = ejercicioDe({ tipo: 'calentamiento', id: segunda.id, texto: 'ded lol' }, []);
     expect(e).toMatchObject({ idSesion: 'calentamiento', titulo: segunda.title, texto: 'ded lol' });

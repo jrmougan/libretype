@@ -111,7 +111,8 @@ lección. Reglas:
   son un fallo, y borrar y repetir ni suma aciertos ni los quita. Precisión =
   posiciones a la primera entre posiciones intentadas; `Stats.typed` son posiciones
   completadas y nunca pasa del total. La lección termina al acertar la última.
-- `onTecla` avisa una vez por posición; al corregir, nada.
+- `onTecla` avisa una vez por posición, con cada tecla del carácter y el carácter mismo;
+  al corregir, nada.
 - **Bloq Mayús** no es un fallo: se detecta con `getModifierState` y, de respaldo, con
   dos letras seguidas que solo difieren en la caja. Una sola queda en duda hasta la
   siguiente. Mientras está puesto se avisa y se señala su tecla.
@@ -136,7 +137,14 @@ Otras piezas:
 
 El campo de captura es invisible, así que perder el foco no se notaba. `.aviso-foco`
 lo enseña solo con CSS (`:has(.capture:not(:focus, :disabled))`): no toca el campo,
-no ocupa sitio y deja pasar el clic a la etiqueta, que es quien devuelve el foco.
+no ocupa sitio y deja pasar el clic a la etiqueta, que es quien devuelve el foco. Lleva
+`z-index` porque WebKit pinta encima la caja del texto cuando se desplaza.
+
+**El ratón devuelve el foco; nada más lo hace** (`alBajarRaton` y `alClicar`, en `App`).
+Con la práctica activa, pulsar fuera de un control enfoca el campo; Tab y Mayús+Tab salen
+de él y nadie lo recupera solo, o no se podría llegar a los demás controles. El segundo
+clic de un doble clic no cuenta si cae en otro botón que el primero: pulsaba lo que
+acababa de aparecer debajo. En el mismo botón sí, que es como se agranda la letra deprisa.
 
 ## Todo cabe en la ventana, sin scroll
 
@@ -240,6 +248,10 @@ nuevo, Ajustes y salir están en `TarjetaPausa.svelte`, sobre el texto y sin mov
 texto en el repaso o en el texto propio, y el foco va siempre a
 lo que no pierde nada. El aviso de actualización no sale durante la práctica: reiniciar
 se saltaría esa pregunta. Sigue al volver a Inicio.
+
+Pedir y confirmar son dos botones: el de fuera (`salir`, `pedirOtroTexto`, `reiniciar`)
+solo abre la pregunta, y solo contesta el de la tarjeta (`confirmar`). Cuando era el mismo,
+un doble clic en «Inicio» preguntaba y se contestaba que sí.
 
 `intento.svelte.ts` es el único sitio que descarta o guarda un intento. Cada forma de
 salir llevaba su copia y alguna olvidaba quitar la pausa.
@@ -351,14 +363,20 @@ pieza por su lado era correcta y juntas decían «0% de precisión» y «Lecció
 - **Un caso, un mensaje principal y, como mucho, uno secundario**: el logro, las teclas que
   costaron o, si no hay nada de eso, la invitación a repasar. Una tecla no sale nunca en los dos (`Intento.balance` la quita), y con un solo
   fallo no se nombra.
+- **Si ha costado algo que estrena la lección, eso va antes que el logro**, también en los
+  cierres del alfabeto y del temario, y con su botón para practicarlo.
+- Lo que costó se dice por su nombre (`nombreClave` de `fallos.ts`), y el botón y el título
+  del refuerzo dicen lo mismo. Las mayúsculas y los signos no son «la tecla que más costó».
 - «Lección superada» es solo de la primera vez. Repetida por debajo del objetivo, ni elogio
-  ni reproche: ya la tiene superada. Sin superar, primero algo cierto y bueno.
+  ni reproche: ya la tiene superada. Sin superar, primero algo cierto y bueno; «Has acertado
+  más que las otras veces», solo si es verdad.
 - **Un récord necesita una marca anterior válida** (`esRecord`): el primer intento no lo es.
 - El logro dice lo que se mide y lo que se verá en el teclado. La aplicación no sabe si
   alguien mira: «sin mirar» no se afirma aquí.
 - El botón principal nombra a dónde va. Por debajo del objetivo es repetir, y **a partir del
-  segundo intento seguido sin llegar**, un refuerzo corto con esas teclas, del que se vuelve
-  a la misma lección.
+  segundo intento seguido sin llegar**, un refuerzo corto con esas teclas. De
+  un refuerzo se vuelve a donde se estaba (la lección, el modo o, desde Progreso, la que
+  toca), y el botón lo dice (`volverA`).
 - **Durante 700 ms, y mientras siga pulsada la última tecla, Espacio e Intro no hacen nada**:
   quien teclea va lanzado y cerraba el resultado sin verlo. El foco va primero al título y
   luego al principal. Hay un tope de 5 s por si el sistema se come el `keyup`.
@@ -408,7 +426,16 @@ dominada hace meses vuelve a enseñar su letra si hoy se falla.
 
 `fallos.ts` lleva aparte la cuenta de lo fallado **en el intento en curso**, para
 decir al terminar qué teclas costaron y ofrecer un refuerzo con ellas. El dominio es
-una media de semanas; esto es solo el intento que acaba.
+una media de semanas; esto es solo el intento que acaba. Cuenta por **clave** (`claveDe`):
+las letras por su tecla, las mayúsculas todas juntas, y cada signo y cada cifra por sí
+mismos. Por tecla, quien fallaba las comillas leía «el 2». El dominio sigue por tecla.
+
+**El refuerzo** (`refuerzo.ts`) solo usa lecciones **practicadas**: una abierta y sin hacer
+aún no ha enseñado nada. Las letras se practican con palabras limpias, sin signo pegado; las
+mayúsculas, los signos y las cifras, con frases enteras (las `frases` o, si no hay, las
+oraciones del texto), porque un signo arrancado de su frase enseña a escribir mal. Si no hay
+seis distintas se completa con el gesto del dedo («j7j», «¡ñ!») y va como `suelto`, que no
+cuenta para el dominio. Lo comprueba un test para cada carácter en cada nivel.
 
 Los intentos se atribuyen a la tecla del carácter **objetivo**, no al `keydown`:
 los spikes demostraron que no se puede emparejar un carácter confirmado con la
@@ -435,7 +462,8 @@ Cuatro cosas deliberadas que no hay que "optimizar":
 - **Se llega sola la primera vez**, y solo hasta terminarla o irse a Inicio, que cuenta
   como saltársela. Dejada a medias, se vuelve al mismo paso. Sigue accesible desde el
   camino, porque la investigación dice que hay que poder volver a las instrucciones, no
-  solo verlas una vez.
+  solo verlas una vez. Al acabarla se vuelve a lo último abierto o, si ya está superado, a
+  la lección que toca.
 - **Mientras falte algo por pulsar, el botón de seguir se llama «Saltar esta
   comprobación»**: uno solo y en el mismo sitio, por si una tecla no responde. Las ocho de
   la fila de reposo se piden de una en una, pero valen en cualquier orden.
@@ -503,7 +531,8 @@ eso «Números» tampoco se partió en dos. Hay test.
 uno fijo, al tercer intento se recita de memoria. Mientras se estrena el alfabeto
 salen palabras del vocabulario ya enseñado, con más peso para las teclas nuevas;
 después, las `frases` de la lección, que pasan por las mismas garantías que su
-texto. Una lección sin frases y fuera del alfabeto conserva su texto. Es
+texto. Una frase no se repite mientras quede otra sin usar: dos veces la misma parece un
+error. Una lección sin frases y fuera del alfabeto conserva su texto. Es
 determinista con la semilla, y el identificador de sesión no cambia.
 
 El público incluye menores y el corpus son subtítulos, con tacos entre las
@@ -579,6 +608,10 @@ Todas entran por `lecciones/ejercicio.ts` como un tipo más de `Seleccion`, para
   curso (datos del curso: `frecuentes`, `bigramas`). La meta es el ritmo propio —la
   mediana de las últimas veces con buena precisión—, nunca una cifra fija ni a costa de
   la precisión. No fija marca global: sus textos no se comparan con nada.
+- **Repasar lo aprendido** (`catalogo.textoPractica`): palabras sueltas y, en cuanto las hay,
+  dos o tres frases enteras entre ellas, que es donde se repasan los signos.
+- Las dos llegan por defecto hasta la última lección ya hecha (`ultimaConocida`), no hasta
+  la que toca, que aún no ha enseñado sus teclas. En el selector esa también está.
 - **«Busca tu punto de partida»** (`lecciones/colocacion.ts`), la prueba de colocación
   para quien ya escribe algo. Se ofrece desde Inicio, nunca por edad.
 
@@ -963,8 +996,9 @@ aparecieron ejecutando la app.
 
 En el campo se cancelan Intro (si no toca un salto de línea), las flechas, Inicio, Fin,
 las páginas y la autorrepetición de las teclas de un carácter: movían un cursor que no
-se ve o metían letras de más. No se tocan Retroceso, las teclas muertas, Tab ni los
-atajos. El Intro que cierra el resultado puede llegar sin `keydown`, y por eso se corta
+se ve o metían letras de más. También deshacer y rehacer (`historyUndo`, `historyRedo` y sus
+teclas): en WebKit, Ctrl+Z vaciaba el campo entero. No se tocan Retroceso, las teclas
+muertas, Tab ni los demás atajos. El Intro que cierra el resultado puede llegar sin `keydown`, y por eso se corta
 también en `beforeinput`.
 
 Eso, `Esc` para pausar y el filtro de rebote se escuchan en el propio `<textarea>` y no

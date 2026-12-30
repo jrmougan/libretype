@@ -40,6 +40,9 @@ export type Seleccion =
   | { tipo: 'colocacion'; parte: Parte; numero: number; total: number; repetida: boolean }
   | { tipo: 'libre'; texto: string; intento: number };
 
+/** El repaso lleva oraciones en cuanto se ha enseñado a acabarlas. */
+export const traeFrases = (texto: string): boolean => /[.?!]/.test(texto);
+
 const SIN_DESCRIPCION = 'Una lección tuya, para practicar a tu ritmo.';
 
 export function ejercicioDe(
@@ -70,7 +73,10 @@ export function ejercicioDe(
         idSesion: ID_PRACTICA_CONTINUA,
         titulo: nombreModo('continua'),
         texto: s.texto,
-        explicacion: 'Palabras mezcladas con las teclas que ya conoces.',
+        // Antes de «Puntuación» no hay frases que repasar: se dice lo que trae este texto.
+        explicacion: traeFrases(s.texto)
+          ? 'Palabras y alguna frase entera, con lo que ya conoces.'
+          : 'Palabras mezcladas con las teclas que ya conoces.',
       };
     case 'fluidez':
       return {

@@ -169,6 +169,11 @@ describe('fuera del temario', () => {
     expect(fuera(modo).principal.texto).toBe(principal);
   });
 
+  it('el repaso habla de frases solo si el texto las llevaba', () => {
+    expect(fuera('continua', { texto: 'sala falda' }).detalle[0]).not.toMatch(/frase/);
+    expect(fuera('continua', { texto: 'sala Hola, ¿qué tal? falda' }).detalle[0]).toMatch(/otras frases/);
+  });
+
   it('el botón de vuelta del refuerzo dice a dónde lleva', () => {
     const vuelta = (volverA?: DatosResultado['volverA']) => fuera('refuerzo', { volverA }).principal;
     expect(vuelta('fluidez')).toEqual({ destino: 'volver', texto: 'Volver a «Coger soltura»' });

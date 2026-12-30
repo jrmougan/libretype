@@ -12,6 +12,7 @@
 import { clavesDe, enumerar, esTecla, nombreClave, nombreTecla, type TeclaConFallos } from './fallos';
 import type { Resultado } from './intento.svelte';
 import type { Layout } from './keyboard/layouts';
+import { traeFrases } from './lecciones/ejercicio';
 import { nombreModo, type Modo } from './lecciones/modos';
 import { teclasNuevas, type TeclaNueva } from './lecciones/teclas-nuevas';
 import type { Lesson } from './lecciones/tipos';
@@ -97,7 +98,6 @@ export interface VistaResultado {
 }
 
 const FUERA_DEL_TEMARIO = {
-  continua: 'Cada texto de repaso trae palabras distintas con las teclas que ya conoces.',
   propio: 'Puedes repetirlo o practicar con otro.',
   propia: 'La tienes en «Tus lecciones» siempre que quieras.',
 } as const;
@@ -226,7 +226,12 @@ function mensajeDe(d: DatosResultado, caso: Caso): { titulo: string; detalle: st
     );
     case 'fluidez': return titulo(voz.fluidez, d.valoracion);
     case 'refuerzo': return titulo(voz.refuerzo, vueltaDe(d.volverA).detalle);
-    case 'continua': return titulo(voz.continua, FUERA_DEL_TEMARIO.continua);
+    case 'continua': return titulo(
+      voz.continua,
+      traeFrases(d.texto)
+        ? 'Cada texto de repaso trae otras palabras y otras frases, con lo que ya conoces.'
+        : 'Cada texto de repaso trae palabras distintas con las teclas que ya conoces.',
+    );
     case 'propio': return titulo(voz.texto, FUERA_DEL_TEMARIO.propio);
     case 'propia': return titulo(d.resultado.record ? voz.record : voz.terminada, FUERA_DEL_TEMARIO.propia);
   }

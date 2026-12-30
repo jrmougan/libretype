@@ -992,6 +992,18 @@
     else if (vista === 'inicio' && (!document.activeElement || document.activeElement === document.body)) inicio?.enfocar();
   }
 
+  /**
+   * La primera vez que se abre no se ha pulsado nada, y el foco se quedaba en el
+   * documento: un lector de pantalla no decía dónde se estaba. Va al título, no a una
+   * opción, para que se lea qué es esto antes de elegir.
+   */
+  function enfocarTitulo(pantalla: HTMLElement): void {
+    const titulo = pantalla.querySelector('h2');
+    if (!titulo) return;
+    titulo.tabIndex = -1;
+    titulo.focus({ preventScroll: true });
+  }
+
   const CONTROL = 'button, a, select, input, textarea, summary, dialog';
   const dentroDe = (e: MouseEvent, selector: string): Element | null =>
     (e.target instanceof Element ? e.target.closest(selector) : null);
@@ -1113,7 +1125,7 @@
           onTraerCopia={() => void traerCopia()}
         />
       {:else if vista === 'tono'}
-        <div class="centrado bienvenida">
+        <div class="centrado bienvenida" {@attach enfocarTitulo}>
           <SelectorTono onElegir={elegirTono} escala={prefs.escala}
                         onEscala={(escala) => (prefs = { ...prefs, escala })} />
         </div>
@@ -1345,6 +1357,8 @@
   /* `safe`: si no cabe, centrar dejaría la parte de arriba donde no se puede llegar. */
   .centrado { align-self: safe center; justify-self: center; max-width: 72ch; }
   .centrado.bienvenida { max-width: none; }
+  /* El foco pasa por el título para que se lea, pero no es un control. */
+  .centrado.bienvenida :global(h2:focus) { outline: none; }
   .primera { display: grid; gap: var(--space-6); }
   .compacta .primera { gap: var(--space-3); }
 

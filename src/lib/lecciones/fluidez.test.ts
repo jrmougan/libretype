@@ -119,6 +119,14 @@ describe('meta contra el propio ritmo, nunca a costa de la precisión', () => {
     expect(valorarTanda(15, 96, null)).toContain('tu ritmo de hoy');
   });
 
+  it('igualar el ritmo no es superarlo', () => {
+    expect(valorarTanda(20, 95, 20))
+      .toBe('Has igualado tu ritmo habitual (20 palabras por minuto) y sin perder precisión.');
+    expect(valorarTanda(21, 95, 20)).toContain('Por encima de tu ritmo habitual');
+    expect(valorarTanda(19, 95, 20)).toBe('Tu ritmo habitual aquí es de 20 palabras por minuto; hoy, 19. ' +
+      'Sin prisa: la soltura llega con la práctica.');
+  });
+
   it('la explicación nunca da una meta fija de velocidad', () => {
     expect(explicacionFluidez(null)).not.toMatch(/\d/);
     expect(explicacionFluidez(18)).toContain('sin perder precisión');

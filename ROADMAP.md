@@ -124,6 +124,7 @@ trimestre, y las pruebas en máquina real de 3.4 y 3.5.
 | 4.8 | Endurecer la CSP (`object-src`, `base-uri`). Perfil de release con `lto` y `strip`. Medir el tamaño de los binarios en CI. Seguir troceando `App.svelte` (#75 sacó cinco componentes, pero con perfiles y modos nuevos vuelve a pasar de 1300 líneas y sigue fuera de cobertura) y subir los umbrales de cobertura a lo real menos 2 puntos | Medio | M |
 | 4.9 | **Declaración de accesibilidad** EN 301 549 / RD 1112/2018, diciendo con honestidad qué se cumple y qué no (incluido que la práctica no está pensada para personas ciegas) | Alto (centros públicos) | S |
 | 4.10 | **Adopción escolar**: ficha técnica de una página (sin red salvo actualizaciones, que se pueden apagar; sin cuentas; licencia libre) y propuesta a Vitalinux, empezando por una sola comunidad | Alto | S (gestión) |
+| 4.11 | **Recordar el tamaño y la posición de la ventana.** Hoy se abre siempre centrada a 1280×800, o más pequeña si la pantalla no da para tanto, con un mínimo de 960×600. Recordarlo pide `tauri-plugin-window-state`: una dependencia de Rust que hay que compilar y probar en los tres sistemas, incluido que no reabra fuera de la vista al quitar un monitor | Medio | S |
 
 **Hecho cuando** alguien no técnico instale la app en Windows y Ubuntu sin pasar
 por un aviso de seguridad (y en macOS con una guía de un paso), y ninguna

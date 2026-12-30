@@ -160,7 +160,7 @@
     <div class="confirmar-borrado" role="group" aria-labelledby="borrar-tit">
       <p id="borrar-tit">
         ¿Borrar el perfil «{borrando.alias}» y todo lo suyo? Se pierden sus
-        sesiones, sus teclas aprendidas y sus lecciones, y no se puede deshacer.
+        prácticas, sus teclas aprendidas y sus lecciones, y no se puede deshacer.
         Si quieres conservarlo, practica con ese perfil y exporta antes una
         copia de seguridad.
       </p>

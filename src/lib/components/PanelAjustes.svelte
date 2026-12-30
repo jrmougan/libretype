@@ -213,7 +213,7 @@
           </button>
         {/each}
       </div>
-      <p class="note">Se sugiere al terminar un ejercicio o en la pausa, nunca mientras tecleas.</p>
+      <p class="note">Se sugiere al terminar una práctica o en la pausa, nunca mientras tecleas.</p>
     </div>
 
     <div class="field">

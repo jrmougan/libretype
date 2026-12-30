@@ -228,7 +228,7 @@ function botonesDe(d: DatosResultado, caso: Caso, bien: boolean, secundario: Sec
         ...siguiente, inicio,
       ];
     case 'refuerzo': return [{ destino: 'volver', texto: 'Volver a la lección' }, repetir, inicio];
-    case 'fluidez': return [{ destino: 'otro', texto: 'Otra tanda' }, repetir, ...refuerzo, inicio];
+    case 'fluidez': return [{ destino: 'otro', texto: 'Otra práctica' }, repetir, ...refuerzo, inicio];
     case 'continua':
     case 'propio':
     case 'propia': {

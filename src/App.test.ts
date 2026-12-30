@@ -357,7 +357,7 @@ describe('el objetivo de precisión nunca es un número aislado (#54)', () => {
     const nota = document.querySelector('dialog#dialogo-resultado p.note');
     expect(nota?.textContent).toContain(`${PCT_OBJETIVO}% de precisión`);
     expect(nota?.textContent).toMatch(RE_SIN_PRESION);
-    expect(nota?.textContent).toContain('desbloquear la siguiente lección');
+    expect(nota?.textContent).toContain('la siguiente lección se abre al superar esta');
     ningunaCifraSuelta();
   });
 });

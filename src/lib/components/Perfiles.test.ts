@@ -96,7 +96,7 @@ describe('Perfiles.svelte', () => {
     boton('Borrar', fila(2)).click();
     await tick();
     const confirmacion = document.querySelector('.confirmar-borrado')!;
-    expect(confirmacion.textContent).toMatch(/sesiones, sus teclas aprendidas y sus lecciones/);
+    expect(confirmacion.textContent).toMatch(/prácticas, sus teclas aprendidas y sus lecciones/);
     expect(confirmacion.textContent).toContain('no se puede deshacer');
     await vi.waitFor(() => expect(document.activeElement).toBe(boton('Cancelar', confirmacion)));
     expect(onBorrar).not.toHaveBeenCalled();

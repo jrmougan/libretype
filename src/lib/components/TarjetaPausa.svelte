@@ -48,10 +48,10 @@
 <!-- El manejador solo recoge Esc de los botones de dentro: el grupo no es un control. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="tarjeta" role="group" aria-labelledby="pausa-tit" aria-describedby={sugerencia ? 'pausa-desc pausa-descanso' : 'pausa-desc'} onkeydown={alPulsar}>
-  <h2 id="pausa-tit">{pregunta ? TITULOS[pregunta] : 'Ejercicio pausado'}</h2>
+  <h2 id="pausa-tit">{pregunta ? TITULOS[pregunta] : 'Práctica en pausa'}</h2>
   <p id="pausa-desc">
-    {pregunta === 'salir' ? 'Este intento no se guardará.'
-      : pregunta ? 'Se borrará lo que llevas escrito en este intento.'
+    {pregunta === 'salir' ? 'Esta práctica no se guardará.'
+      : pregunta ? 'Se borrará lo que llevas escrito en esta práctica.'
       : 'Lo que llevas escrito te espera aquí.'}
   </p>
   {#if sugerencia}<RecordatorioPausa id="pausa-descanso" />{/if}

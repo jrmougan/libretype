@@ -25,20 +25,6 @@ function montar() {
   return document.querySelector('textarea')!;
 }
 
-describe('la cifra de cobertura', () => {
-  it('habla del idioma del curso, no siempre del español', () => {
-    componente = mount(Drill, {
-      target: document.body,
-      props: { layout: ES_ISO, target: 'ás', titulo: 'T', cobertura: '45', idioma: 'inglés' },
-    });
-    flushSync();
-    const chapa = document.querySelector('.cobertura')!;
-    expect(chapa.textContent).toContain('45% del inglés');
-    expect(chapa.getAttribute('aria-label')).toContain('se escriben en inglés');
-    expect(document.body.textContent).not.toContain('español');
-  });
-});
-
 describe('texto largo dentro de su caja', () => {
   const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
 

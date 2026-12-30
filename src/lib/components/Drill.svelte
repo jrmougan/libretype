@@ -44,9 +44,6 @@
      * mejor que enseñar que ese párrafo: «Ver las teclas» o salir del calentamiento.
      */
     accion?: { texto: string; onclick: () => void } | null;
-    cobertura?: string;
-    /** El idioma de esa cobertura, tras «del» y «en». */
-    idioma?: string;
     /**
      * Con la letra muy grande no cabe todo. El orden de sacrificio es
      * explícito: primero se pliega la explicación, luego el texto se desplaza
@@ -77,7 +74,7 @@
 
   let {
     layout, target, activo = true, onDone, onTecla, dominios, onStats,
-    titulo = '', explicacion = '', accion = null, cobertura = '', idioma = '', espacioJusto = false,
+    titulo = '', explicacion = '', accion = null, espacioJusto = false,
     movimiento = 'auto', animaciones = 'auto', pausado = false, tarjetaPausa, onPausar,
     ignorarRepeticion = false,
   }: Props = $props();
@@ -371,12 +368,6 @@
 <div class="drill" class:sin-animaciones={sinAnimaciones} class:compacta={espacioJusto}>
   <!-- El título va en la barra de arriba y no se repite aquí. -->
   <header class="cab">
-    {#if cobertura}
-      <span class="chip cobertura"
-            aria-label="Al terminarla podrás escribir el {cobertura}% de las palabras que se escriben en {idioma}">
-        {cobertura}% del {idioma}
-      </span>
-    {/if}
     {#if accion}
       <button class="enlace explica" onclick={accion.onclick}>{accion.texto}</button>
     {:else if explicacion}
@@ -388,8 +379,7 @@
   </header>
 
   {#if explicacionAbierta && explicacion}
-    <!-- Con la letra grande la cifra de cobertura no cabe en la fila y baja aquí. -->
-    <p class="focus">{explicacion}{#if espacioJusto && cobertura}{' '}Al terminarla podrás escribir el {cobertura}% de las palabras que se escriben en {idioma}.{/if}</p>
+    <p class="focus">{explicacion}</p>
   {/if}
 
   <!-- Hermano de la etiqueta, no hijo: un botón dentro de un <label> es HTML
@@ -539,7 +529,6 @@
       minmax(calc(1.7 * var(--text-drill) + 2 * var(--space-1) + 4px + 2px), auto)
       auto minmax(var(--suelo-teclado), 1fr);
   }
-  .compacta .cobertura { display: none; }
   /* Con la letra grande la caja enseña una línea y poco más, y al llegar al final
      de esa línea no se veía nada de lo que viene: leer por delante es como mantiene
      el ritmo quien ya no reacciona tan rápido. Con el interlineado más prieto, en el
@@ -562,9 +551,6 @@
   }
 
   .cab { grid-area: cabecera; display: flex; align-items: center; gap: var(--space-2) var(--space-3); flex-wrap: wrap; }
-
-  /* El chip (base.css) en acento suave: es lo que se gana, no un aviso. */
-  .cobertura { font-variant-numeric: tabular-nums; }
 
   /* Con aspecto de enlace (base.css), pero sigue midiendo lo que un botón. */
   .explica {

@@ -49,7 +49,10 @@ describe('una lección personalizada', () => {
     expect(resumirLecciones([floja]).get(ID)?.mejorPpm).toBe(0);
 
     const limpia = sesion({ pctAcierto: PCT_MINIMO_PARA_RECORD, ppm: 40 });
-    expect(esRecord(undefined, limpia)).toBe(true);
+    // La primera limpia fija la marca; la siguiente, si es más rápida, la mejora.
+    expect(esRecord(undefined, limpia)).toBe(false);
+    expect(esRecord(resumirLecciones([limpia]).get(ID), { ...limpia, ppm: 41 })).toBe(true);
+    expect(esRecord(resumirLecciones([limpia]).get(ID), { ...floja, ppm: 41 })).toBe(false);
     expect(resumirLecciones([floja, limpia]).get(ID)?.mejorPpm).toBe(40);
   });
 

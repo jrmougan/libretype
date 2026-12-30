@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /** Lo que se está preguntando antes de tirar un intento empezado. */
-  export type Pregunta = 'salir' | 'reiniciar' | null;
+  export type Pregunta = 'salir' | 'reiniciar' | 'texto' | null;
 </script>
 
 <script lang="ts">
@@ -10,16 +10,25 @@
    * y Esc hace lo mismo que él.
    */
   import Icono from './Icono.svelte';
+  import RecordatorioPausa from './RecordatorioPausa.svelte';
 
   interface Props {
     pregunta: Pregunta;
+    /** Toca sugerir un descanso: se dice aquí, y no sobre la práctica. */
+    descanso?: boolean;
     onSeguir: () => void;
     onReiniciar: () => void;
+    /** Cambiar el texto por otro, cuando `pregunta` es 'texto'. */
+    onCambiarTexto: () => void;
     onAjustes: () => void;
     onSalir: () => void;
   }
 
-  let { pregunta, onSeguir, onReiniciar, onAjustes, onSalir }: Props = $props();
+  let { pregunta, descanso = false, onSeguir, onReiniciar, onCambiarTexto, onAjustes, onSalir }: Props = $props();
+
+  const TITULOS = { salir: '¿Lo dejamos aquí?', reiniciar: '¿Empezamos de nuevo?', texto: '¿Cambiamos de texto?' };
+  /** Con una pregunta delante, lo único que se dice es la pregunta. */
+  const sugerencia = $derived(descanso && !pregunta);
 
   let seguro = $state<HTMLButtonElement | null>(null);
   $effect(() => {
@@ -38,26 +47,27 @@
 
 <!-- El manejador solo recoge Esc de los botones de dentro: el grupo no es un control. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="tarjeta" role="group" aria-labelledby="pausa-tit" aria-describedby="pausa-desc" onkeydown={alPulsar}>
-  <h2 id="pausa-tit">
-    {pregunta === 'salir' ? '¿Lo dejamos aquí?' : pregunta === 'reiniciar' ? '¿Empezamos de nuevo?' : 'Ejercicio pausado'}
-  </h2>
+<div class="tarjeta" role="group" aria-labelledby="pausa-tit" aria-describedby={sugerencia ? 'pausa-desc pausa-descanso' : 'pausa-desc'} onkeydown={alPulsar}>
+  <h2 id="pausa-tit">{pregunta ? TITULOS[pregunta] : 'Ejercicio pausado'}</h2>
   <p id="pausa-desc">
     {pregunta === 'salir' ? 'Este intento no se guardará.'
-      : pregunta === 'reiniciar' ? 'Se borrará lo que llevas escrito en este intento.'
+      : pregunta ? 'Se borrará lo que llevas escrito en este intento.'
       : 'Lo que llevas escrito te espera aquí.'}
   </p>
+  {#if sugerencia}<RecordatorioPausa id="pausa-descanso" />{/if}
   <div class="botones">
     <button type="button" class="primario" bind:this={seguro} onclick={onSeguir}>
       <Icono nombre="seguir" />{pregunta ? 'Seguir practicando' : 'Seguir'}
     </button>
-    {#if pregunta !== 'salir'}
+    {#if pregunta === 'texto'}
+      <button type="button" onclick={onCambiarTexto}><Icono nombre="texto" />Cambiar de texto</button>
+    {:else if pregunta !== 'salir'}
       <button type="button" onclick={onReiniciar}><Icono nombre="reiniciar" />Empezar de nuevo</button>
     {/if}
     {#if !pregunta}
       <button type="button" onclick={onAjustes}><Icono nombre="ajustes" />Ajustes</button>
     {/if}
-    {#if pregunta !== 'reiniciar'}
+    {#if !pregunta || pregunta === 'salir'}
       <button type="button" onclick={onSalir}><Icono nombre="inicio" />Salir al inicio</button>
     {/if}
   </div>

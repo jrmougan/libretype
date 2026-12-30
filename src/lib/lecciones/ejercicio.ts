@@ -20,10 +20,6 @@ export interface Ejercicio {
   titulo: string;
   texto: string;
   explicacion: string;
-  /** Vacío si el dato no aplica: solo lo tiene lo que sigue el temario. */
-  cobertura: string;
-  /** El idioma al que se refiere la cobertura; vacío si no hay cobertura. */
-  idioma: string;
 }
 
 export type Seleccion =
@@ -43,10 +39,6 @@ export type Seleccion =
   | { tipo: 'colocacion'; id: string; tramo: number }
   | { tipo: 'libre'; texto: string; intento: number };
 
-/** En español el separador decimal es la coma, no el punto. */
-export const formatearPct = (n: number): string =>
-  n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
-
 const SIN_DESCRIPCION = 'Una lección tuya, para practicar a tu ritmo.';
 
 export function ejercicioDe(
@@ -62,8 +54,6 @@ export function ejercicioDe(
         titulo: s.ejercicio.titulo,
         texto: s.ejercicio.text,
         explicacion: s.ejercicio.focus,
-        cobertura: '',
-        idioma: '',
       };
     case 'calentamiento':
       return {
@@ -72,8 +62,6 @@ export function ejercicioDe(
         titulo: (catalogo.leccion(s.id) ?? catalogo.primera).title,
         texto: s.texto,
         explicacion: 'Un calentamiento corto para que los dedos conozcan las teclas. Aquí no se mide nada.',
-        cobertura: '',
-        idioma: '',
       };
     case 'continua': {
       const hasta = catalogo.leccion(s.hasta) ?? catalogo.primera;
@@ -83,8 +71,6 @@ export function ejercicioDe(
         titulo: 'Práctica continua',
         texto: s.texto,
         explicacion: `Vocabulario acumulado hasta la lección ${catalogo.indiceEnCurso(hasta.id) + 1}: ${hasta.title}.`,
-        cobertura: formatearPct(hasta.cobertura),
-        idioma: catalogo.cursoDe(hasta.id)?.idioma ?? '',
       };
     }
     case 'fluidez':
@@ -94,8 +80,6 @@ export function ejercicioDe(
         titulo: 'Fluidez',
         texto: s.texto,
         explicacion: explicacionFluidez(s.referencia),
-        cobertura: '',
-        idioma: '',
       };
     case 'colocacion': {
       const leccion = catalogo.leccion(s.id) ?? catalogo.primera;
@@ -106,8 +90,6 @@ export function ejercicioDe(
         titulo: `Prueba de colocación · ${leccion.title}`,
         texto: tramoDe(leccion),
         explicacion: `Tramo ${s.tramo}: palabras de la lección «${leccion.title}». Sin prisa: aquí no cuenta la velocidad.`,
-        cobertura: '',
-        idioma: '',
       };
     }
     case 'libre':
@@ -117,8 +99,6 @@ export function ejercicioDe(
         titulo: 'Texto propio',
         texto: s.texto,
         explicacion: 'Práctica libre con tu propio texto.',
-        cobertura: '',
-        idioma: '',
       };
     case 'leccion': {
       if (esIdPropio(s.id)) {
@@ -131,8 +111,6 @@ export function ejercicioDe(
             titulo: propia.titulo,
             texto: propia.texto,
             explicacion: propia.descripcion || SIN_DESCRIPCION,
-            cobertura: '',
-            idioma: '',
           };
         }
       }
@@ -144,8 +122,6 @@ export function ejercicioDe(
         titulo: leccion.title,
         texto: generado ?? leccion.text,
         explicacion: objetivoLeccion(leccion.focus),
-        cobertura: formatearPct(leccion.cobertura),
-        idioma: catalogo.cursoDe(leccion.id)?.idioma ?? '',
       };
     }
   }

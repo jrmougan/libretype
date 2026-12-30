@@ -11,20 +11,15 @@ const propia = crearLeccion({ titulo: 'Mía', descripcion: '', texto: 'una frase
 const [primera, segunda, tercera] = catalogo.lecciones;
 
 describe('ejercicioDe', () => {
-  it('la cobertura sabe de qué idioma habla', () => {
-    expect(ejercicioDe({ tipo: 'leccion', id: catalogo.primera.id }, []).idioma).toBe(catalogo.principal.idioma);
-  });
-
-  it('una lección del temario lleva su objetivo y su cobertura', () => {
+  it('una lección del temario lleva su objetivo', () => {
     const e = ejercicioDe({ tipo: 'leccion', id: segunda.id }, []);
     expect(e).toMatchObject({ idSesion: segunda.id, titulo: segunda.title, texto: segunda.text });
     expect(e.explicacion).toBe(objetivoLeccion(segunda.focus));
-    expect(e.cobertura).not.toBe('');
   });
 
-  it('una personalizada se guarda con su identificador, sin objetivo ni cobertura', () => {
+  it('una personalizada se guarda con su identificador, sin objetivo', () => {
     const e = ejercicioDe({ tipo: 'leccion', id: propia.id }, [propia]);
-    expect(e).toMatchObject({ idSesion: propia.id, titulo: 'Mía', texto: propia.texto, cobertura: '' });
+    expect(e).toMatchObject({ idSesion: propia.id, titulo: 'Mía', texto: propia.texto });
     expect(e.explicacion).not.toContain('Objetivo');
     expect(ejercicioDe({ tipo: 'leccion', id: propia.id }, [{ ...propia, descripcion: 'Algo' }]).explicacion).toBe('Algo');
   });
@@ -43,18 +38,18 @@ describe('ejercicioDe', () => {
   });
 
   it('la práctica libre, la continua y el refuerzo guardan su identificador de siempre', () => {
-    expect(ejercicioDe({ tipo: 'libre', texto: 'hola', intento: 1 }, [])).toMatchObject({ idSesion: 'texto-propio', texto: 'hola', cobertura: '' });
+    expect(ejercicioDe({ tipo: 'libre', texto: 'hola', intento: 1 }, [])).toMatchObject({ idSesion: 'texto-propio', texto: 'hola' });
     expect(ejercicioDe({ tipo: 'continua', hasta: segunda.id, texto: 'la', intento: 1 }, [])).toMatchObject({ idSesion: 'practica-continua', titulo: 'Práctica continua' });
     expect(ejercicioDe({ tipo: 'continua', hasta: 'nada', texto: 'la', intento: 1 }, []).explicacion).toContain(primera.title);
     expect(ejercicioDe({
       tipo: 'refuerzo',
       ejercicio: { id: 'refuerzo', titulo: 'T', focus: 'F', text: 'xy', teclasFlojas: ['x'] },
-    }, [])).toMatchObject({ idSesion: 'refuerzo', titulo: 'T', explicacion: 'F', cobertura: '' });
+    }, [])).toMatchObject({ idSesion: 'refuerzo', titulo: 'T', explicacion: 'F' });
   });
 
-  it('el calentamiento no lleva cobertura ni objetivo, y no se guarda como la lección', () => {
+  it('el calentamiento no lleva objetivo, y no se guarda como la lección', () => {
     const e = ejercicioDe({ tipo: 'calentamiento', id: segunda.id, texto: 'ded lol' }, []);
-    expect(e).toMatchObject({ idSesion: 'calentamiento', titulo: segunda.title, texto: 'ded lol', cobertura: '' });
+    expect(e).toMatchObject({ idSesion: 'calentamiento', titulo: segunda.title, texto: 'ded lol' });
     expect(e.explicacion).not.toMatch(/Objetivo|%/);
   });
 

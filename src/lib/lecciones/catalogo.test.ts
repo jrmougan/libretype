@@ -11,6 +11,7 @@ import type { Sesion } from '../storage/progreso';
 import { catalogo, crearCatalogo } from './catalogo';
 import { CURSOS } from './cursos';
 import { comprobarCurso } from './garantias';
+import { azar } from './generador';
 import type { Curso, Lesson } from './tipos';
 
 const leccion = (id: string, nuevas: string, text: string, cobertura = 10): Lesson => ({
@@ -145,6 +146,88 @@ describe('consultas', () => {
     texto.forEach((p, j) => {
       if (j > 0) expect(p).not.toBe(texto[j - 1]);
     });
+  });
+});
+
+describe('repasar lo aprendido', () => {
+  const lecciones = catalogo.principal.lecciones;
+  const primeraConFrases = lecciones.findIndex((l) => l.frases);
+  /** Saca del texto las frases enteras; lo que queda son las palabras sueltas. */
+  function separar(texto: string): { frases: string[]; sueltas: string[] } {
+    let resto = ` ${texto} `;
+    const frases: string[] = [];
+    // De más larga a más corta, por si una frase estuviera dentro de otra.
+    for (const f of lecciones.flatMap((l) => l.frases ?? []).sort((a, b) => b.length - a.length)) {
+      while (resto.includes(` ${f} `)) {
+        frases.push(f);
+        resto = resto.replace(` ${f} `, '  ');
+      }
+    }
+    return { frases, sueltas: resto.split(' ').filter(Boolean) };
+  }
+  const textos = (id: string, cantidad: number, n = 50): string[] =>
+    Array.from({ length: n }, (_, s) => catalogo.textoPractica(id, cantidad, azar(s * 7919 + 13)));
+
+  it.each([10, 20, 40])('con todo superado y %i palabras trae frases enteras con sus signos', (cantidad) => {
+    for (const texto of textos('simbolos', cantidad)) {
+      const { frases, sueltas } = separar(texto);
+      expect(frases.length, texto).toBeGreaterThanOrEqual(2);
+      expect(frases.length, texto).toBeLessThanOrEqual(3);
+      expect(new Set(frases).size, texto).toBe(frases.length);
+      // De lecciones distintas: hay cinco con frases.
+      const origen = frases.map((f) => lecciones.findIndex((l) => l.frases?.includes(f)));
+      expect(new Set(origen).size, texto).toBe(frases.length);
+      const cuenta = (signo: string) => texto.split(signo).length;
+      expect(cuenta('¿'), texto).toBe(cuenta('?'));
+      expect(cuenta('¡'), texto).toBe(cuenta('!'));
+      // Fuera de las frases no queda ningún signo suelto.
+      for (const p of sueltas) expect(p, texto).toMatch(/^[\p{L}\p{N}]+$/u);
+      const total = texto.split(' ').length;
+      expect(total, texto).toBeGreaterThanOrEqual(cantidad);
+      expect(total, texto).toBeLessThanOrEqual(cantidad + 3);
+    }
+  });
+
+  it('las únicas palabras sueltas con mayúscula son nombres propios', () => {
+    const conMayuscula = catalogo.vocabularioHasta('simbolos').filter((p) => /^\p{Lu}/u.test(p));
+    const nombres = catalogo.leccion('mayusculas')!.text.split(' ');
+    expect(conMayuscula).toEqual(expect.arrayContaining(['Marta', 'Madrid']));
+    expect(conMayuscula.filter((p) => !nombres.includes(p))).toEqual(['Dios']);
+    for (const p of ['Espera', 'Dónde', 'Qué', 'Nació', 'Apunta']) expect(conMayuscula).not.toContain(p);
+  });
+
+  it('con cualquier nivel usa solo lo enseñado', () => {
+    for (const l of catalogo.lecciones) {
+      const permitidas = catalogo.alfabetoHasta(l.id);
+      for (const texto of textos(l.id, 20)) {
+        expect([...new Set(texto)].filter((c) => c !== ' ' && !permitidas.has(c)), `${l.id}: ${texto}`).toEqual([]);
+      }
+    }
+  });
+
+  it('antes de la primera lección con frases son solo palabras en minúscula', () => {
+    expect(primeraConFrases).toBeGreaterThan(0);
+    for (const l of lecciones.slice(0, primeraConFrases)) {
+      for (const texto of textos(l.id, 20)) {
+        expect(texto.split(' '), l.id).toHaveLength(20);
+        expect(texto, l.id).toMatch(/^[\p{Ll} ]+$/u);
+      }
+    }
+  });
+
+  it('con una sola lección con frases, salen de ella y sin repetir', () => {
+    for (const texto of textos('mayusculas', 20)) {
+      const { frases } = separar(texto);
+      expect(frases, texto).toHaveLength(3);
+      expect(new Set(frases).size).toBe(3);
+    }
+  });
+
+  it('con menos frases de las que harían falta pone las que hay', () => {
+    const corto = crearCatalogo([{
+      id: 'c', titulo: 'C', idioma: 'x', lecciones: [{ ...leccion('c1', 'salS.', 'sal las'), frases: ['Sal.'] }],
+    }]);
+    expect(corto.textoPractica('c1', 20, () => 0).split(' ').filter((p) => p === 'Sal.')).toHaveLength(1);
   });
 });
 

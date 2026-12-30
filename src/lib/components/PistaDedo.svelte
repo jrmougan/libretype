@@ -25,6 +25,7 @@
   import type { Finger, KeyStep } from '../keyboard/layouts';
   import Manos, { dedosDeMano, type DedoMano } from './Manos.svelte';
   import { modificadorDe, pistaDe } from '../keyboard/pista';
+  import RotuloTecla from './RotuloTecla.svelte';
 
   interface Props {
     /** Tecla que toca pulsar, o null si la lección ha terminado. */
@@ -86,7 +87,7 @@
             <span class="teja larga" style:--dedo={dedoVar(mod.dedo)}>{mod.rotulo}</span>
             <span class="flecha">+</span>
           {/if}
-          <span class={['teja', { larga: esEspacio }]} style:--dedo={dedoVar(paso.finger)}>{teja}</span>
+          <span class={['teja', { larga: esEspacio }]} style:--dedo={dedoVar(paso.finger)}><RotuloTecla texto={teja} /></span>
         {/if}
         {#if paso.dead && despues && !bloqMayus}
           <span class="flecha">→</span>
@@ -136,6 +137,7 @@
   /* 48px a escala 100%. */
   .teja {
     --lado: calc(3rem * var(--ui-scale));
+    --ajuste-acento: 0.8;
     min-width: var(--lado);
     height: var(--lado);
     padding: 0 var(--space-2);
@@ -197,6 +199,7 @@
   .compacta .tarjeta { padding: 0 var(--space-3); gap: var(--space-2); }
   .compacta .teja {
     --lado: calc(var(--target-min) - 6px);
+    --ajuste-acento: 0.65;
     font-size: calc(1.125rem * var(--ui-scale));
     box-shadow: 0 2px 0 var(--scrim), 0 2px 0 var(--dedo);
   }

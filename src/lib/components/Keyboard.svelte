@@ -23,12 +23,15 @@
    *   tecla. El triángulo y el anillo son la señal de FORMA: nunca depende
    *   solo del color. El triángulo va dentro y no encima, como antes, porque
    *   fuera tapaba la barrita de dedo de la tecla de la fila de arriba.
+   * - Acento suelto (´ ` ¨ ^): agrandado y centrado, que al tamaño de una letra es una mota
+   *   y la tecla de la tilde parecía vacía.
    * - Tecla dominada: sin letras y con un punto (ver `dominio.ts`).
    */
   import { opacidadEtiqueta, type MapaDominio } from '../keyboard/dominio';
   import { FINGER_NAMES, type Finger, type KeyDef, type KeyStep, type Layout }
     from '../keyboard/layouts';
   import { modificadorDe } from '../keyboard/pista';
+  import { ACENTOS } from './RotuloTecla.svelte';
 
   interface Props {
     layout: Layout;
@@ -61,6 +64,12 @@
      * llevan relieve, es decir, la F y la J: el ancla a la que se vuelve.
      */
     objetivos?: ReadonlySet<string>;
+    /**
+     * Solo en `variante="reposo"`: los signos que se estrenan. En una tecla de `guia`, el
+     * que salga con Mayús o AltGr se escribe en su esquina, donde está en el teclado de la
+     * práctica; sin esto, presentar la arroba señalaba un 2.
+     */
+    signos?: ReadonlySet<string>;
     /** Etiqueta accesible; si no se pasa, se describe la tecla objetivo. */
     etiqueta?: string;
     /**
@@ -75,6 +84,7 @@
   let {
     layout, held, next = null, lastWrong = false,
     guia = new Set<string>(), variante = 'practica', objetivos = undefined,
+    signos = new Set<string>(),
     etiqueta = undefined,
     dominios = new Map<string, number>(),
   }: Props = $props();
@@ -146,8 +156,23 @@
    */
   const modificador = $derived(next ? (modificadorDe(next)?.code ?? null) : null);
 
+  const estrena = (ch: string | undefined): boolean => ch !== undefined && signos.has(ch);
+
   /** La letra como está impresa en la tecla: el teclado que se tiene delante va en mayúsculas. */
   const impresa = (k: KeyDef): string => k.base?.toUpperCase() ?? '';
+
+  /** Cuánto se agranda un acento cuando va en una esquina, sobre lo que crece en el centro. */
+  const EN_ESQUINA = 0.55;
+  /**
+   * Un acento en su esquina crece desde el centro de lo dibujado, para quedarse donde
+   * estaba. 0,316 y 0,34 em es donde cae el centro de un signo corriente.
+   */
+  function enEsquina(ch: string): { veces: number; dx: string; dy: string } | null {
+    const a = ACENTOS[ch];
+    if (!a) return null;
+    const veces = a.veces * EN_ESQUINA;
+    return { veces, dx: `${(-0.316 * (1 - 1 / veces)).toFixed(3)}em`, dy: `${(a.centro - 0.34 / veces).toFixed(3)}em` };
+  }
 
   /* La tecla siguiente se dibuja la última: su anillo sobresale hacia las
      vecinas y tiene que quedar por encima de ellas, no debajo. */
@@ -164,6 +189,13 @@
         : 'Teclado en pantalla.'),
   );
 </script>
+
+{#snippet acentoCentrado(k: Placed, opacidad: number, color: string, acompanado = false)}
+  <!-- Con el signo que se estrena encima, le deja sitio. -->
+  {const a = $derived(ACENTOS[k.base!])}
+  <text class="lbl main centro" style:--veces={a.veces * (acompanado ? 0.6 : 1)}
+        x={k.x + k.w / 2} y={k.y + H * (acompanado ? 0.66 : 0.5)} dy="{a.centro}em" opacity={opacidad} fill={color}>{k.base}</text>
+{/snippet}
 
 <svg
   class="keyboard"
@@ -237,6 +269,23 @@
           {#each lineas as linea, n (n)}<tspan
             x={k.x + k.w / 2} y={k.y + H / 2 + 4 + (n * 2 - lineas.length + 1) * 11}>{linea}</tspan>{/each}
         </text>
+      {:else if reposo && enGuia && (estrena(k.shift) || estrena(k.altgr))}
+        <!-- Lo que se estrena, en su esquina y más marcado que lo que ya se conocía. -->
+        {#if ACENTOS[k.base!]}
+          {@render acentoCentrado(k, 1, tinta ?? 'var(--fg)', true)}
+        {:else}
+          <text class="lbl main" x={k.x + 9} y={k.y + H - 15} fill={tinta ?? 'var(--fg)'}>{impresa(k)}</text>
+        {/if}
+        {#if estrena(k.shift)}
+          {const e = $derived(enEsquina(k.shift!))}
+          <text class="lbl main sup estrena" style:--veces={e?.veces} dx={e?.dx} dy={e?.dy}
+                x={k.x + 6} y={k.y + 23} fill={tinta ?? 'var(--fg)'}>{k.shift}</text>
+        {/if}
+        {#if estrena(k.altgr)}
+          <text class="lbl main alt estrena" x={k.x + k.w - 8} y={k.y + H - 15} fill={tinta ?? 'var(--fg)'}>{k.altgr}</text>
+        {/if}
+      {:else if reposo && enGuia && ACENTOS[k.base!]}
+        {@render acentoCentrado(k, 1, tinta ?? 'var(--fg)')}
       {:else if reposo}
         <!-- Lección cero: la letra como está impresa en la tecla de verdad. -->
         <text class="lbl main centro" x={k.x + k.w / 2} y={k.y + H / 2 + 8}
@@ -244,12 +293,17 @@
       {:else}
         {#if k.shift && k.shift !== impresa(k)}
           <text x={k.x + 9} y={k.y + 21} class="lbl tiny sup" opacity={opac}
+                style:--veces={enEsquina(k.shift)?.veces} dx={enEsquina(k.shift)?.dx} dy={enEsquina(k.shift)?.dy}
                 fill={tinta ?? (opac < 1 ? 'var(--fg)' : 'var(--fg-muted)')}>{k.shift}</text>
         {/if}
-        <text
-          x={k.x + 9} y={k.y + H - 15} class="lbl main" opacity={opac}
-          fill={tinta ?? 'var(--fg)'}
-        >{impresa(k)}</text>
+        {#if ACENTOS[k.base!]}
+          {@render acentoCentrado(k, opac, tinta ?? 'var(--fg)')}
+        {:else}
+          <text
+            x={k.x + 9} y={k.y + H - 15} class="lbl main" opacity={opac}
+            fill={tinta ?? 'var(--fg)'}
+          >{impresa(k)}</text>
+        {/if}
         {#if k.altgr}
           <text x={k.x + k.w - 9} y={k.y + H - 15} class="lbl tiny alt" opacity={opac}
                 fill={tinta ?? (opac < 1 ? 'var(--fg)' : 'var(--fg-muted)')}>{k.altgr}</text>
@@ -309,11 +363,13 @@
     pointer-events: none;
     user-select: none;
   }
-  .main { font-size: var(--text-key-main); font-weight: 500; }
+  /* `--veces` solo lo llevan los acentos sueltos (ver RotuloTecla.svelte). */
+  .main { font-size: calc(var(--text-key-main) * var(--veces, 1)); font-weight: 500; }
   .centro { text-anchor: middle; }
   .small { font-size: var(--text-key-small); text-anchor: middle; }
-  .tiny { font-size: var(--text-key-tiny); }
+  .tiny { font-size: calc(var(--text-key-tiny) * var(--veces, 1)); }
   .alt { text-anchor: end; }
+  .estrena { font-weight: 700; }
   /* La `y` de esta etiqueta es una constante del viewBox (k.y + 21), así que al
      crecer la letra principal se le echa encima. Se sube en proporción a lo que
      ha crecido la fuente; a escala 1 es translateY(0). */

@@ -48,6 +48,18 @@ describe('Presentacion', () => {
     expect(document.querySelectorAll('.key.guia')).toHaveLength(10);
   });
 
+  it('las teclas enseñan los signos que presenta, y las demás lecciones siguen igual', async () => {
+    const estrenados = () => [...document.querySelectorAll('.estrena')].map((t) => t.textContent).sort();
+    for (const [id, signos] of [
+      ['simbolos', ['%', '@', '€']], ['puntuacion', ['!', '?', '¿']], ['raras', ['¨']], ['reposo', []], ['tildes', []],
+    ] as const) {
+      montar(id);
+      expect(estrenados(), id).toEqual([...signos].sort());
+      await unmount(app!);
+      app = null;
+    }
+  });
+
   it('cada momento tiene su salida, y consultar a medias no ofrece tirar el texto', async () => {
     montar('nasales', 'conocidas');
     expect(document.querySelector('h2')?.textContent).toBe('Ya las conoces');

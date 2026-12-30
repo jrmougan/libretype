@@ -33,6 +33,7 @@
   let alias = $state('');
   let error = $state('');
   let campo = $state<HTMLInputElement | null>(null);
+  let otro = $state<HTMLButtonElement | null>(null);
 
   // Quien llega con el teclado empieza ya sobre el primer nombre.
   onMount(() => lista?.querySelector('button')?.focus());
@@ -52,6 +53,14 @@
     creando = true;
     await tick();
     campo?.focus();
+  }
+
+  /** «Cancelar» desaparece con el formulario: el foco vuelve al botón que lo abrió. */
+  async function cancelar(): Promise<void> {
+    creando = false;
+    error = '';
+    await tick();
+    otro?.focus();
   }
 </script>
 
@@ -84,12 +93,12 @@
           aria-invalid={error ? 'true' : undefined}
         />
         <button type="submit" class="primario">Empezar</button>
-        <button type="button" onclick={() => { creando = false; error = ''; }}>Cancelar</button>
+        <button type="button" onclick={cancelar}>Cancelar</button>
       </div>
       {#if error}<p id="alias-error" class="error" role="alert">{error}</p>{/if}
     </form>
   {:else}
-    <button type="button" class="otro" onclick={abrirFormulario}>No estoy en la lista</button>
+    <button type="button" class="otro" bind:this={otro} onclick={abrirFormulario}>No estoy en la lista</button>
   {/if}
 
   <p class="nota">

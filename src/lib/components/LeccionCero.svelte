@@ -185,6 +185,13 @@
     };
   });
 
+  /**
+   * El segundo clic de un doble clic, que se saltaba una lámina. Vale para los cuatro
+   * botones porque comparten sitio: el primer clic cambia cuál hay debajo del puntero.
+   * Intro y Espacio llegan con `detail` a 0.
+   */
+  const esRepetido = (e: MouseEvent): boolean => e.detail > 1;
+
   async function ir(n: number): Promise<void> {
     i = Math.max(0, Math.min(PASOS.length - 1, n));
     hechas = new Set();
@@ -359,7 +366,7 @@
   </div>
 
   <nav class="pasos" aria-label="Pasos de «Antes de empezar»">
-    <button onclick={() => ir(i - 1)} disabled={i === 0}>Anterior</button>
+    <button onclick={(e) => { if (!esRepetido(e)) ir(i - 1); }} disabled={i === 0}>Anterior</button>
 
     <!-- Los puntos no dependen del color: los hechos van rellenos, el actual es
          una píldora más ancha y los pendientes son un aro. Y el texto lo dice;
@@ -376,11 +383,11 @@
     <!-- Mientras falte algo por pulsar, seguir es saltárselo, y se dice así. Un solo
          botón, siempre en el mismo sitio: nadie se queda encallado. -->
     {#if !listo}
-      <button class="enlace" title="Por si alguna tecla no responde" onclick={() => ir(i + 1)}>Saltar esta comprobación</button>
+      <button class="enlace" title="Por si alguna tecla no responde" onclick={(e) => { if (!esRepetido(e)) ir(i + 1); }}>Saltar esta comprobación</button>
     {:else if ultimo}
-      <button class="primario" onclick={() => onTerminar?.()}>{textoTerminar}</button>
+      <button class="primario" onclick={(e) => { if (!esRepetido(e)) onTerminar?.(); }}>{textoTerminar}</button>
     {:else}
-      <button class="primario" onclick={() => ir(i + 1)}>Siguiente</button>
+      <button class="primario" onclick={(e) => { if (!esRepetido(e)) ir(i + 1); }}>Siguiente</button>
     {/if}
   </nav>
 </section>

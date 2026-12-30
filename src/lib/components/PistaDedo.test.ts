@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import PistaDedo from './PistaDedo.svelte';
 import pistaSvelte from './PistaDedo.svelte?raw';
 import manosSvelte from './Manos.svelte?raw';
+import rotuloSvelte from './RotuloTecla.svelte?raw';
 import { buildIndex, ES_ISO, type KeyStep } from '../keyboard/layouts';
 
 let componente: ReturnType<typeof PistaDedo> | undefined;
@@ -86,6 +87,14 @@ describe('PistaDedo.svelte', () => {
     expect(document.querySelector('.descripcion')?.textContent)
       .toBe('Es un acento: no se verá nada hasta que pulses la a.');
     expect(pistaSvelte).toMatch(/\.teja\.despues\s*\{[^}]*border:\s*2px dashed var\(--dedo\)/);
+  });
+
+  it('el acento va agrandado en una caja sin tamaño, que no ensancha la teja', () => {
+    montar({ paso: indice.get('á')![0], despues: indice.get('á')![1] });
+    const acento = document.querySelector<HTMLElement>('.teja .acento')!;
+    expect(Number(acento.style.getPropertyValue('--veces'))).toBeGreaterThan(3);
+    expect(document.querySelectorAll('.teja .acento')).toHaveLength(1);
+    expect(rotuloSvelte).toMatch(/\.acento\s*\{[^}]*width:\s*0;\s*height:\s*0;/);
   });
 
   it('con la composición a medias ya pide la vocal, sin flecha', () => {

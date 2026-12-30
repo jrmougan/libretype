@@ -158,6 +158,16 @@
     void enfocar(`[data-borrar="${id}"]`);
   }
 
+  /**
+   * Con la pregunta de borrar abierta, Escape la cancela a ella y no cierra el panel.
+   * Cancelar la tecla es lo que evita que el diálogo se cierre también.
+   */
+  function alPulsar(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented || confirmarBorrado === null) return;
+    e.preventDefault();
+    cancelarBorrado(confirmarBorrado);
+  }
+
   /** Sustituye en la lista completa, que incluye las lápidas. */
   function conCambios(cambiadas: readonly LeccionPropia[]): LeccionPropia[] {
     const ids = new Set(cambiadas.map((l) => l.id));
@@ -288,6 +298,8 @@
     decir(leido.rechazadas.length > 0 || fusion.sinSitio.length > 0 ? 'problema' : 'ok', ...textos);
   }
 </script>
+
+<svelte:window onkeydown={alPulsar} />
 
 <div class="propias" bind:this={raiz}>
   <!-- Siempre en el DOM: un lector de pantalla solo anuncia cambios en una región

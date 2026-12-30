@@ -410,9 +410,10 @@ describe("Progreso.svelte - comparado con uno mismo", () => {
     expect(document.querySelector("#titulo-evolucion")?.closest("section")?.querySelector("table")).not.toBeNull();
   });
 
-  it("un día solo con una lección propia no dibuja una barra a cero", () => {
+  it("un día solo con una lección propia no cuenta: con uno del temario sale la frase, no la gráfica", () => {
     montar([dia("2026-09-01", { ppm: 10 }), dia("2026-09-02", { leccion: "propia:abc", ppm: 99 })]);
-    expect(document.querySelectorAll(".grafica rect.barra")).toHaveLength(1);
+    expect(document.querySelectorAll(".grafica rect.barra")).toHaveLength(0);
+    expect(document.querySelector(".grafica")?.textContent).toContain("Cuando practiques otro día");
   });
 
   it("compara con los comienzos solo cuando hay historia, y sin la última sesión como vara", () => {

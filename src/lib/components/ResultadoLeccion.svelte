@@ -29,6 +29,9 @@
     vista, stats, celebra = false, errorGuardado = false, descanso = false, teclaPulsada = null, onAccion,
   }: Props = $props();
 
+  /** La franja celebra algo que se acaba de conseguir: sin superar la lección no toca. */
+  const conFranja = $derived(celebra && vista.caso !== 'pendiente' && vista.caso !== 'ya-superada');
+
   let titulo: HTMLHeadingElement;
   let principal: HTMLButtonElement;
   let cuerpo: HTMLDivElement;
@@ -120,8 +123,8 @@
   <div class="resultado" class:celebra={celebra && vista.record} class:cierre={vista.cierre}
        data-caso={vista.caso} aria-live="polite">
     <!-- La franja con los colores de los dedos es del tono con celebración: en
-         el tranquilo, el resultado no se adorna. -->
-    {#if celebra}<div class="franja" aria-hidden="true"></div>{/if}
+         el tranquilo, el resultado no se adorna; y sin superar la lección, tampoco. -->
+    {#if conFranja}<div class="franja" aria-hidden="true"></div>{/if}
     <!-- Se puede enfocar solo cuando hay que desplazarlo: es la única manera de leerlo
          entero con el teclado. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -226,6 +229,9 @@
   .cierre .detalle { font-size: var(--text-lg); }
   .detalle + .objetivo { margin-top: calc(-1 * var(--space-2)); }
   .note { font-size: var(--text-base); line-height: 1.4; color: var(--fg-muted); }
+  /* Es lo que hay que leer, no una nota: en tinta normal y junto a la precisión. */
+  .objetivo { color: var(--fg); }
+  .objetivo + .cifras { margin-top: calc(-1 * var(--space-3)); }
   .cifras { display: flex; flex-wrap: wrap; gap: 0 0.35em; }
   .secundario {
     padding: var(--space-3) var(--space-4);
@@ -258,6 +264,7 @@
   :global(.compacta) .detalle, :global(.compacta) .cierre .detalle { font-size: var(--text-base); line-height: 1.3; }
   :global(.compacta) .note, :global(.compacta) .secundario { font-size: var(--text-sm); line-height: 1.3; }
   :global(.compacta) .detalle + .objetivo { margin-top: 0; }
+  :global(.compacta) .objetivo + .cifras { margin-top: calc(-1 * var(--space-2)); }
   :global(.compacta) .secundario { padding: var(--space-2) var(--space-3); }
   :global(.compacta) .botones { padding: var(--space-1) var(--space-4) var(--space-3); }
   :global(.compacta) .botones button { padding: var(--space-1) var(--space-3); line-height: 1.2; }

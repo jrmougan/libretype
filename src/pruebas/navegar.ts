@@ -41,6 +41,15 @@ export async function irAInicio(): Promise<void> {
   if (!enInicio()) await pulsar(boton('Salir al inicio'), 'Salir al inicio');
 }
 
+/**
+ * La primera vez, una lección enseña antes sus teclas. Los tests que miran la práctica
+ * se la saltan por el botón que tiene cualquiera; el recorrido entero lo prueba
+ * `App.presentacion.test.ts`.
+ */
+export async function saltarPresentacion(): Promise<void> {
+  if (document.querySelector('.presentacion')) await pulsar(boton('Ir directamente al texto'), 'Ir directamente al texto');
+}
+
 const ENLACES: Record<string, RegExp> = { cero: /^Antes de empezar/, colocacion: /^¿Ya escribes algo\?/ };
 
 /**
@@ -52,7 +61,8 @@ export async function elegir(valor: string): Promise<void> {
   if (ENLACES[valor]) {
     return pulsar([...document.querySelectorAll('button')].find((b) => ENLACES[valor].test(limpio(b))), valor);
   }
-  return pulsar(tarjeta(valor) ?? document.querySelector<HTMLButtonElement>(`[data-modo="${valor}"]`), valor);
+  await pulsar(tarjeta(valor) ?? document.querySelector<HTMLButtonElement>(`[data-modo="${valor}"]`), valor);
+  await saltarPresentacion();
 }
 
 /** Una lección propia, por su título: se llega desde el panel «Tus lecciones». */
@@ -62,7 +72,10 @@ export async function elegirPropia(titulo: string): Promise<void> {
 }
 
 /** El botón principal de Inicio. */
-export const seguir = (): Promise<void> => pulsar(document.querySelector<HTMLButtonElement>('.principal .primario'), 'lo que toca');
+export async function seguir(): Promise<void> {
+  await pulsar(document.querySelector<HTMLButtonElement>('.principal .primario'), 'lo que toca');
+  await saltarPresentacion();
+}
 
 /** Pausa y pulsa un botón de la tarjeta. */
 export async function desdePausa(texto: string): Promise<void> {

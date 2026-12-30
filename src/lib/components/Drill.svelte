@@ -39,6 +39,11 @@
     onStats?: (s: Stats) => void;
     titulo?: string;
     explicacion?: string;
+    /**
+     * Un botón en lugar del que abre y cierra la explicación, para lo que tiene algo
+     * mejor que enseñar que ese párrafo: «Ver las teclas» o salir del calentamiento.
+     */
+    accion?: { texto: string; onclick: () => void } | null;
     cobertura?: string;
     /** El idioma de esa cobertura, tras «del» y «en». */
     idioma?: string;
@@ -72,7 +77,7 @@
 
   let {
     layout, target, activo = true, onDone, onTecla, dominios, onStats,
-    titulo = '', explicacion = '', cobertura = '', idioma = '', espacioJusto = false,
+    titulo = '', explicacion = '', accion = null, cobertura = '', idioma = '', espacioJusto = false,
     movimiento = 'auto', animaciones = 'auto', pausado = false, tarjetaPausa, onPausar,
     ignorarRepeticion = false,
   }: Props = $props();
@@ -372,7 +377,9 @@
         {cobertura}% del {idioma}
       </span>
     {/if}
-    {#if explicacion}
+    {#if accion}
+      <button class="enlace explica" onclick={accion.onclick}>{accion.texto}</button>
+    {:else if explicacion}
       <button class="enlace explica" aria-expanded={explicacionAbierta}
               onclick={() => (decisionManual = !explicacionAbierta)}>
         {explicacionAbierta ? 'Ocultar' : '¿Qué se practica?'}

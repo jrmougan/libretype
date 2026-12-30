@@ -64,7 +64,7 @@ function elegir(piezas: readonly Pieza[], r: () => number): Pieza {
 }
 
 /** Mezcla en el sitio (Fisher-Yates) con el generador dado. */
-function barajar<T>(lista: T[], r: () => number): T[] {
+export function barajar<T>(lista: T[], r: () => number): T[] {
   for (let i = lista.length - 1; i > 0; i--) {
     const j = Math.floor(r() * (i + 1));
     [lista[i], lista[j]] = [lista[j], lista[i]];

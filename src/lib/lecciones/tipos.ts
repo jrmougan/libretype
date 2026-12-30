@@ -19,7 +19,9 @@ export interface Lesson {
   /**
    * Frases completas con las que componer los intentos siguientes, para las
    * lecciones en las que las palabras sueltas no sirven (mayúsculas, signos,
-   * cifras). Solo usan teclas ya enseñadas; `garantias.ts` lo comprueba. Sin
+   * cifras). Se pegan unas detrás de otras, así que cada una acaba en su signo o,
+   * donde la puntuación no se ha enseñado, es un grupo de nombres propios. Solo usan
+   * teclas ya enseñadas; `garantias.ts` comprueba las dos cosas. Sin
    * ellas, una lección que ya no estrena letras conserva siempre su texto.
    */
   frases?: readonly string[];

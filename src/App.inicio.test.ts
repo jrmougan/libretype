@@ -8,7 +8,7 @@ import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { guardar, POR_DEFECTO } from './lib/preferencias';
 import { AlmacenLocal } from './lib/storage/almacen';
-import { abrirEsteEquipo, abrirPanel, boton, elegir, estado, irAInicio, queToca, seguir, tarjeta, tituloPractica } from './pruebas/navegar';
+import { abrirEsteEquipo, abrirPanel, boton, elegir, estado, irAInicio, queToca, saltarPresentacion, seguir, tarjeta, tituloPractica } from './pruebas/navegar';
 
 /** El componente que se rompe a propósito, para ver qué queda en pantalla. */
 const romper = vi.hoisted(() => ({ si: false }));
@@ -114,7 +114,9 @@ describe('la lección cero no se repite', () => {
     await abrir();
     while (!boton('Ir a la primera lección')) await avanzar();
     boton('Ir a la primera lección').click();
-    await vi.waitFor(() => expect(tituloPractica()).toBe(L[0].title));
+    await vi.waitFor(() => expect(document.querySelector('.presentacion')).not.toBeNull());
+    await saltarPresentacion();
+    expect(tituloPractica()).toBe(L[0].title);
     await reabrir();
     expect(document.querySelector('.cero')).toBeNull();
     expect(foco()).toBe('Empezar');

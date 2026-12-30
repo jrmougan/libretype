@@ -24,6 +24,9 @@ const NOMBRES: ReadonlyMap<string, string> = new Map([
   ['-', 'guion'], ['/', 'barra'], ['@', 'arroba'], ['€', 'euro'], ['%', 'tanto por ciento'],
 ]);
 
+/** Cómo se dice un signo suelto; `undefined` si es una letra o una cifra. */
+export const nombreSigno = (ch: string): string | undefined => NOMBRES.get(ch);
+
 export function teclasNuevas(leccion: Lesson, layout: Layout): TeclaNueva[] {
   const indice = buildIndex(layout);
   const teclas = new Map<string, TeclaNueva>();

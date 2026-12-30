@@ -18,7 +18,7 @@
  */
 import type { EstadoTecla } from "../keyboard/dominio";
 import {
-  aplicarDeCopia, LIMITES, sanearLista, sanearLeccion, lapidaDe, type LeccionPropia,
+  aplicarDeCopia, FORMATO_EXPORTACION, LIMITES, sanearLista, sanearLeccion, lapidaDe, type LeccionPropia,
 } from "../lecciones/personalizadas";
 import type { Sesion } from "./progreso";
 import { conservarLogros } from "./objetivos";
@@ -337,6 +337,12 @@ export function parsearCopiaSeguridad(json: string): {
   }
 
   const obj = datos as Record<string, unknown>;
+
+  // Lo exporta la propia aplicación: el fichero está bien, el sitio no. Va antes que la
+  // versión, porque su número es el de las lecciones y no el de las copias.
+  if (obj.formato === FORMATO_EXPORTACION) {
+    throw new Error("Este fichero trae lecciones, no una copia de tu progreso. Se importa desde «Tus lecciones».");
+  }
 
   // Interpretarla a medias perdería justo lo que esta versión no conoce. Sin número,
   // o con uno que no lo es, se lee como siempre: ya se comprueba campo a campo.

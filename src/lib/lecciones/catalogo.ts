@@ -21,6 +21,32 @@ export interface TramoCurso {
   lecciones: readonly Lesson[];
 }
 
+/** Los signos que rodean a una palabra y no son parte de ella. */
+const SIGNOS = /[.,:;¿?¡!"()]/g;
+
+/**
+ * Las palabras de un texto que se pueden sacar de su frase. Las que abren oración se
+ * quedan fuera: su mayúscula es de la frase, y sueltas («Espera», «Dónde») están mal
+ * escritas. No se pasan a minúscula porque la que abre puede ser un nombre propio. Un
+ * texto sin signos es una lista, no una oración, y ahí la mayúscula sí es de la palabra.
+ */
+function palabrasSueltas(texto: string): string[] {
+  const trozos = texto.split(' ');
+  const esLista = texto.replace(SIGNOS, '') === texto;
+  return trozos
+    .filter((w, i) => {
+      const abre = i === 0 || /[.?!][")]*$/.test(trozos[i - 1]) || /^[¿¡"(]/.test(w);
+      return esLista || !abre || !/^\P{L}*\p{Lu}/u.test(w);
+    })
+    .map((w) => w.replace(SIGNOS, ''))
+    // Lo que aún lleve un signo por dentro («Madrid-Toledo», un correo, «3/10»)
+    // no es una palabra suelta que se pueda sacar de su frase.
+    .filter((w) => w.length >= 2 && /^[\p{L}\p{N}]+$/u.test(w));
+}
+
+/** Con menos palabras que estas en el repaso, dos frases; desde aquí, tres. */
+const PALABRAS_TRES_FRASES = 20;
+
 export interface Catalogo {
   readonly cursos: readonly Curso[];
   /** El curso que se ofrece primero. */
@@ -51,6 +77,11 @@ export interface Catalogo {
   alfabetoHasta(id: string): Set<string>;
   /** Palabras reales escribibles con ese alfabeto. */
   vocabularioHasta(id: string): string[];
+  /**
+   * Un texto para repasar todo lo visto hasta esa lección: palabras sueltas y, si alguna
+   * de esas lecciones trae `frases`, dos o tres enteras entre ellas. Los signos solo se
+   * repasan ahí, porque una palabra suelta no lleva ninguno.
+   */
   textoPractica(id: string, palabras?: number, azar?: () => number): string;
 }
 
@@ -111,14 +142,38 @@ export function crearCatalogo(cursos: readonly Curso[]): Catalogo {
     if (!entrada) return [];
     const permitidas = alfabetoHasta(id);
     const deLecciones = entrada.curso.lecciones.slice(0, entrada.indice + 1)
-      .flatMap((l) => l.text.split(' '))
-      .map((w) => w.replace(/[.,:;¿?¡!"()]/g, ''))
-      // Lo que aún lleve un signo por dentro («Madrid-Toledo», un correo, «3/10»)
-      // no es una palabra suelta que se pueda sacar de su frase.
-      .filter((w) => w.length >= 2 && /^[\p{L}\p{N}]+$/u.test(w));
+      .flatMap((l) => palabrasSueltas(l.text));
     const todas = [...new Set([...deLecciones, ...(entrada.curso.vocabulario ?? [])])];
     const validas = todas.filter((w) => [...w].every((ch) => permitidas.has(ch)));
     return validas.length > 0 ? validas : entrada.leccion.text.split(' ');
+  }
+
+  /** Frases enteras para el repaso, cada una de una lección distinta mientras se pueda. */
+  function frasesDeRepaso(id: string, cantidad: number, azar: () => number): string[] {
+    const entrada = porId.get(id);
+    if (!entrada) return [];
+    const conFrases = entrada.curso.lecciones.slice(0, entrada.indice + 1)
+      .map((l) => l.frases ?? [])
+      .filter((f) => f.length > 0);
+    const cuantas = cantidad < PALABRAS_TRES_FRASES ? 2 : 3;
+    // Que entre todas no se coman el texto: lo demás son palabras sueltas.
+    const tope = Math.ceil((cantidad * 0.8) / cuantas);
+    const largo = (f: string) => f.split(' ').length;
+    const elegidas: string[] = [];
+    let turno: (readonly string[])[] = [];
+    while (elegidas.length < cuantas) {
+      const libres = conFrases.filter((fs) => fs.some((f) => !elegidas.includes(f)));
+      if (libres.length === 0) break;
+      turno = turno.filter((fs) => libres.includes(fs));
+      if (turno.length === 0) turno = libres;
+      const fuente = turno[Math.floor(azar() * turno.length)];
+      turno = turno.filter((fs) => fs !== fuente);
+      const sinUsar = fuente.filter((f) => !elegidas.includes(f));
+      const minimo = Math.min(...sinUsar.map(largo));
+      const caben = sinUsar.filter((f) => largo(f) <= Math.max(tope, minimo));
+      elegidas.push(caben[Math.floor(azar() * caben.length)]);
+    }
+    return elegidas;
   }
 
   function ultimaDisponible(superadas: Iterable<string>, cursoId?: string): Lesson {
@@ -169,9 +224,18 @@ export function crearCatalogo(cursos: readonly Curso[]): Catalogo {
     vocabularioHasta,
     textoPractica(id, cantidad = 20, azar = Math.random) {
       const palabras = vocabularioHasta(id);
+      const frases = frasesDeRepaso(id, cantidad, azar);
+      const enFrases = frases.reduce((n, f) => n + f.split(' ').length, 0);
+      // Al menos una palabra antes, entre medias y después de las frases.
+      const sueltas = frases.length === 0 ? cantidad : Math.max(cantidad - enFrases, frases.length + 1);
       const elegidas: string[] = [];
       let anterior = '';
-      for (let i = 0; i < cantidad; i++) {
+      let puestas = 0;
+      for (let i = 0; i < sueltas; i++) {
+        // Las frases, repartidas a intervalos iguales entre las palabras.
+        if (puestas < frases.length && i === Math.round(((puestas + 1) * sueltas) / (frases.length + 1))) {
+          elegidas.push(frases[puestas++]);
+        }
         const opciones = palabras.filter((p) => p !== anterior);
         const palabra = opciones[Math.floor(azar() * opciones.length)] ?? palabras[0];
         elegidas.push(palabra);

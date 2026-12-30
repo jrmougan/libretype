@@ -16,6 +16,10 @@
  * - Una lección sin frases y fuera del alfabeto (los textos seguidos de
  *   consolidación) **no se genera**: conserva su texto.
  *
+ * Las frases **no se repiten mientras quede alguna sin usar**: hay pocas por lección, y
+ * una frase entera dos veces en el mismo texto parece un error de la aplicación. Con las
+ * palabras sueltas basta con que la repetición sea rara.
+ *
  * Tres cosas que se mantienen aunque el texto cambie, y que vigilan los tests
  * generando cientos de semillas para cada lección de cada curso:
  *
@@ -89,13 +93,15 @@ export interface OpcionesGenerar {
    * cinco teclas nuevas salen todas; con las 33 mayúsculas, no tendría sentido.
    */
   maxCobertura?: number;
+  /** No repetir ninguna pieza hasta haberlas usado todas. */
+  agotar?: boolean;
 }
 
 /** Construye un texto con piezas, de forma determinista para una semilla. */
 export function construirTexto(
   piezasTexto: readonly string[],
   semilla: number,
-  { largo, nuevas = '', maxCobertura = 6 }: OpcionesGenerar,
+  { largo, nuevas = '', maxCobertura = 6, agotar = false }: OpcionesGenerar,
 ): string {
   const r = azar(semilla);
   const setNuevas = new Set(nuevas);
@@ -127,7 +133,14 @@ export function construirTexto(
   }
 
   // 2. Relleno por peso. Lo ya usado se rechaza casi siempre, para que el
-  //    texto varíe dentro de sí mismo y no solo de un intento a otro.
+  //    texto varíe dentro de sí mismo y no solo de un intento a otro. Con
+  //    `agotar`, siempre: solo se elige entre las menos usadas hasta ahora.
+  while (agotar && longitud < largo) {
+    const minimo = Math.min(...piezas.map((p) => usadas.get(p.texto) ?? 0));
+    const p = elegir(piezas.filter((x) => (usadas.get(x.texto) ?? 0) === minimo), r);
+    anotar(p.texto);
+    sumar(p.texto);
+  }
   let vueltas = 0;
   while (longitud < largo && vueltas < 10_000) {
     vueltas++;
@@ -138,10 +151,11 @@ export function construirTexto(
     sumar(p.texto);
   }
 
-  // 3. Orden al azar, sin la misma palabra dos veces seguidas si se puede
-  //    evitar (también en la juntura de una frase con la palabra de al lado).
+  // 3. Orden al azar, sin la misma pieza ni la misma palabra dos veces seguidas
+  //    si se puede evitar (también en la juntura de una frase con la palabra de al lado).
   barajar(elegidas, r);
-  const pegadas = (a: string, b: string) => a.split(' ').at(-1) === b.split(' ')[0];
+  const pegadas = (a: string, b: string) =>
+    a === b || a.split(' ').at(-1) === b.split(' ')[0];
   for (let pasada = 0; pasada < 3; pasada++) {
     for (let i = 1; i < elegidas.length; i++) {
       if (!pegadas(elegidas[i - 1], elegidas[i])) continue;
@@ -196,6 +210,7 @@ export function generarTextoLeccion(
   return construirTexto(piezas, semilla, {
     largo: Math.max(LARGO_MINIMO, Math.round(leccion.text.length * escala)),
     nuevas: leccion.nuevas,
+    agotar: (leccion.frases?.length ?? 0) > 0,
   });
 }
 

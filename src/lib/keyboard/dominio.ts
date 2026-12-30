@@ -148,10 +148,3 @@ export function mapaDeDominio(estados: ReadonlyMap<string, EstadoTecla>): Map<st
   for (const [code, e] of estados) m.set(code, dominioDe(e));
   return m;
 }
-
-/** Cuántas teclas se consideran aprendidas, para poder decírselo al alumno. */
-export function contarDominadas(dominios: MapaDominio): number {
-  let n = 0;
-  for (const d of dominios.values()) if (d >= DOMINADA) n++;
-  return n;
-}

@@ -39,6 +39,19 @@ describe('la frase de la pista', () => {
     expect(titulo('á', 1, { seguidos: 1 })).toBe('Ahora la A, con el meñique izquierdo');
   });
 
+  it('con la letra grande dice lo mismo en una línea', () => {
+    const corto = (ch: string, seguidos = 0, n = 0) => titulo(ch, n, { corta: true, seguidos });
+    expect(corto('E')).toBe('Meñique derecho y corazón izquierdo');
+    expect(corto('Ñ')).toBe('Los dos meñiques');
+    expect(corto('ü')).toBe('Diéresis: los dos meñiques');
+    expect(corto('a', 1)).toBe('Aquí va la A: meñique izquierdo');
+    expect(corto('a', 3)).toBe('Te espero: la A, meñique izquierdo');
+    expect(corto('E', 1)).toBe('Aquí va la E, con Mayús');
+    expect(corto('?', 3)).toBe('Te espero: «?», con Mayús');
+    expect(corto('á', 1)).toBe('Aquí, el acento: meñique derecho');
+    expect(corto('á', 1, 1)).toBe('Ahora la A: meñique izquierdo');
+  });
+
   it('nunca reprende, en ningún carácter ni a ningún tamaño', () => {
     for (const ch of indice.keys()) {
       for (const seguidos of [0, 1, 3]) {

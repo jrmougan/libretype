@@ -235,7 +235,7 @@
         {@const lineas = k.label!.split(' ')}
         <text class="lbl small" fill={tinta ?? 'var(--fg-muted)'}>
           {#each lineas as linea, n (n)}<tspan
-            x={k.x + k.w / 2} y={k.y + H / 2 + 4 + (n * 2 - lineas.length + 1) * 10}>{linea}</tspan>{/each}
+            x={k.x + k.w / 2} y={k.y + H / 2 + 4 + (n * 2 - lineas.length + 1) * 11}>{linea}</tspan>{/each}
         </text>
       {:else if reposo}
         <!-- Lección cero: la letra como está impresa en la tecla de verdad. -->
@@ -315,7 +315,7 @@
   /* La `y` de esta etiqueta es una constante del viewBox (k.y + 21), así que al
      crecer la letra principal se le echa encima. Se sube en proporción a lo que
      ha crecido la fuente; a escala 1 es translateY(0). */
-  .sup { transform: translateY(calc(-15px * (var(--factor-tecla) - 1))); }
+  .sup { transform: translateY(calc(-22px * (var(--factor-tecla) - 1))); }
 
   /* Alto contraste del sistema. Fondos y bordes ya llegan en Canvas y CanvasText
      (final de tokens.css); Highlight se pone aquí y no en :root porque en el HTML

@@ -63,13 +63,37 @@ const tecla = (paso: KeyStep): string =>
   paso.char === ' ' ? 'Espacio' : esLetra(paso.char) ? paso.char.toUpperCase() : `«${paso.char}»`;
 
 /** «Mayús con el meñique derecho y E con el corazón izquierdo». */
-function pulsaciones(paso: KeyStep, corta: boolean): string {
+function pulsaciones(paso: KeyStep): string {
   const dedo = FINGER_NAMES[paso.finger];
   const mod = modificadorDe(paso);
-  if (!mod) return `con el ${dedo}`;
-  return corta
-    ? `${mod.rotulo}, ${mod.nombreDedo}; ${tecla(paso)}, ${dedo}`
-    : `${mod.rotulo} con el ${mod.nombreDedo} y ${tecla(paso)} con el ${dedo}`;
+  return mod
+    ? `${mod.rotulo} con el ${mod.nombreDedo} y ${tecla(paso)} con el ${dedo}`
+    : `con el ${dedo}`;
+}
+
+/**
+ * Las frases para una sola línea al 200%, medidas a 1024 de ancho. Las tejas de al
+ * lado ya enseñan las teclas, así que aquí van los dedos; tras un fallo con Mayús no
+ * caben las dos cosas y manda qué tecla es. La región viva usa siempre las largas.
+ */
+function tituloCorto(paso: KeyStep, seguidos: number, segunda: boolean): string {
+  const dedo = FINGER_NAMES[paso.finger];
+  const mod = modificadorDe(paso);
+  const acento = paso.dead ? (ACENTOS[paso.char] ?? ACENTOS['´']) : null;
+  const espera = seguidos >= ESPERA_TRAS;
+  if (mod) {
+    const nombre = esLetra(paso.char) ? `la ${tecla(paso)}` : tecla(paso);
+    if (seguidos > 0) return `${espera ? 'Te espero:' : 'Aquí va'} ${nombre}, con ${mod.rotulo}`;
+    const dedos = mod.nombreDedo.split(' ')[0] === dedo.split(' ')[0]
+      ? 'los dos meñiques' : `${mod.nombreDedo} y ${dedo}`;
+    return acento ? `${acento.nombre}: ${dedos}` : dedos[0].toUpperCase() + dedos.slice(1);
+  }
+  if (acento) {
+    return espera ? `Te espero: ${acento.nombre.toLowerCase()}, ${dedo}` : `Aquí, ${acento.con}: ${dedo}`;
+  }
+  const nombre = nombreCaracter(paso.char);
+  if (segunda) return `Ahora ${nombre}: ${dedo}`;
+  return espera ? `Te espero: ${nombre}, ${dedo}` : `Aquí va ${nombre}: ${dedo}`;
 }
 
 export function pistaDe(d: DatosPista): Pista {
@@ -85,17 +109,19 @@ export function pistaDe(d: DatosPista): Pista {
   if (!paso) return { titulo: '', descripcion: '' };
 
   const mod = modificadorDe(paso);
-  const como = pulsaciones(paso, corta);
+  const como = pulsaciones(paso);
   const acento = paso.dead ? (ACENTOS[paso.char] ?? ACENTOS['´']) : null;
   const descripcion = !acento ? ''
     : `Es ${acento.con.startsWith('la') ? 'una' : 'un'} ${acento.nombre.toLowerCase()}: no se verá nada hasta ` +
       (despues ? `que pulses ${despues.shift ? 'Mayús y ' : ''}la ${despues.char}.` : 'la letra siguiente.');
 
+  const caracter = d.caracter ?? paso.char;
+  // Con el acento ya puesto, lo que falta es la vocal, no la letra entera.
+  const segunda = !acento && caracter !== paso.char;
+  if (corta && (mod || seguidos > 0)) return { titulo: tituloCorto(paso, seguidos, segunda), descripcion };
+
   if (seguidos > 0) {
-    const caracter = d.caracter ?? paso.char;
     const entrada = seguidos >= ESPERA_TRAS ? 'Te espero aquí:' : 'Aquí va';
-    // Con el acento ya puesto, lo que falta es la vocal, no la letra entera.
-    const segunda = !acento && caracter !== paso.char;
     const inicio = segunda ? `Ahora ${nombreCaracter(paso.char)}` : `${entrada} ${nombreCaracter(caracter)}`;
     const detalle = acento ? `primero ${acento.con}, ${como}` : como;
     return { titulo: `${inicio}${mod || acento ? ':' : ','} ${detalle}`, descripcion };

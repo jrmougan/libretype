@@ -59,8 +59,10 @@
  * avance crece ×1,11 en el peor caso (la fuente avanza 0,632 em por carácter,
  * frente a 0,600 de la anterior, y su caja lateral es algo más ancha). El
  * ascendente se deja como estaba, que ya era el peor de los dos; descendente y
- * avance suben en lo medido más su margen. Con eso el tope de 1,25 sigue
- * cabiendo (el máximo sale 1,276, y lo que ata sigue siendo el borde superior).
+ * avance suben en lo medido más su margen.
+ *
+ * Al agrandar los rótulos base (que ninguno baje de 9px reales a 1024x640) el tope
+ * pasó de 1,25 a 1,13: aun así, al 200% las letras salen más grandes que antes.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -94,7 +96,7 @@ const AVANCE_EM = 0.68;
 /**
  * Holgura mínima que le exigimos a cada lado de una etiqueta larga dentro de su
  * tecla. No es estética: sin ella el texto toca el borde y parece un fallo de
- * dibujo. Medido con `Bloq Mayús` al tope: sobran 10,97 unidades.
+ * dibujo.
  */
 const HOLGURA_HORIZONTAL_MIN = 4;
 
@@ -224,9 +226,10 @@ describe('presupuesto geométrico de las etiquetas del teclado', () => {
   it('el factor está topado y el tope es menor que el presupuesto geométrico', () => {
     const maximo = factorMaximo();
     // Con la geometría de hoy (tecla de 62, Mayús en y+21, principal en y+47,
-    // barra del dedo en y+55) y una subida de 15u por unidad de factor, con el
-    // tope en 1,25 el cálculo deja 0,45u contra el borde superior y 0,50u entre
-    // la etiqueta de Mayús y la principal: está repartido, y no sobra para más.
+    // barra del dedo en y+55) y una subida de 22u por unidad de factor, con el
+    // tope en 1,13 el cálculo deja 1,6u contra el borde superior y 0,4u entre
+    // la etiqueta de Mayús y la principal. A lo ancho ata antes «Opción», la
+    // etiqueta de AltGr en macOS (test de más abajo).
     // Las constantes de arriba son a propósito pesimistas.
     expect(TOPE).toBeLessThanOrEqual(maximo);
     expect(TOPE).toBeGreaterThan(1); // si no, la palanca no hace nada
@@ -282,7 +285,7 @@ describe('los rótulos de dos líneas', () => {
     const alto = PX_SMALL * TOPE;
     const [primera, segunda] = [medio - paso, medio + paso];
     expect(primera - ASCENDENTE_EM * alto).toBeGreaterThan(0);
-    expect(segunda - ASCENDENTE_EM * alto).toBeGreaterThan(primera + DESCENDENTE_EM * alto - 1.5);
+    expect(segunda - ASCENDENTE_EM * alto).toBeGreaterThan(primera + DESCENDENTE_EM * alto);
     expect(segunda + DESCENDENTE_EM * alto).toBeLessThan(BARRA_DEDO);
   });
 });

@@ -68,13 +68,20 @@
 
   const mod = $derived(paso && !bloqMayus ? modificadorDe(paso) : null);
   const pista = $derived(pistaDe({ paso, despues, caracter, seguidos, bloqMayus, corta: compacta }));
+  /**
+   * Con poco ancho al 200%, «derecho» e «izquierdo» se abrevian antes que cortar la
+   * frase con puntos suspensivos, que se comía justo el dedo. Solo las largas.
+   */
+  const CORTO: Record<string, string> = { derecho: 'der.', izquierdo: 'izq.' };
+  const partes = $derived(pista.titulo.split(/(derecho|izquierdo)/));
+  const abreviable = $derived(compacta && (mod !== null || pista.titulo.length > 31));
   /** El dedo de la letra y, si hay que mantener otra tecla, el que la mantiene. */
   const dedos = $derived<Finger[]>(
     bloqMayus ? ['l-pinky'] : paso ? [paso.finger, ...(mod ? [mod.dedo] : [])] : [],
   );
 </script>
 
-<div class="pista" class:compacta aria-hidden="true">
+<div class="pista" class:compacta class:con-modificador={mod !== null} class:bloqueada={bloqMayus} aria-hidden="true">
   {#if paso}
     <div class="tarjeta">
       <span class="tejas">
@@ -93,7 +100,7 @@
         {/if}
       </span>
       <span class="textos">
-        <strong class="titulo">{pista.titulo}</strong>
+        <strong class={['titulo', { abreviable }]}>{#each partes as parte, n (n)}{#if CORTO[parte]}<span class="lado" data-corto={CORTO[parte]}>{parte}</span>{:else}{parte}{/if}{/each}</strong>
         {#if pista.descripcion}<span class="descripcion">{pista.descripcion}</span>{/if}
       </span>
     </div>
@@ -206,6 +213,7 @@
   }
 
   .leyenda {
+    align-self: stretch;
     display: flex;
     justify-content: space-between;
     gap: var(--space-2);
@@ -231,7 +239,7 @@
     font-size: calc(1.125rem * var(--ui-scale));
     box-shadow: 0 2px 0 var(--scrim), 0 2px 0 var(--dedo);
   }
-  .compacta .teja.larga { font-size: var(--text-sm); }
+  .compacta .teja.larga { font-size: var(--text-sm); padding: 0 var(--space-1); }
   /* Las dos tejas seguidas ya se leen como «primero esta, luego esa»; la
      flecha le quitaba al título el ancho que le falta a 1024 de ventana. */
   .compacta .flecha { display: none; }
@@ -259,6 +267,14 @@
     text-overflow: ellipsis;
   }
   .compacta .descripcion { font-size: var(--text-sm); line-height: 1.2; white-space: nowrap; }
+
+  /* Letra grande y ventana estrecha (medido a 1024x640 al 200%): se abrevia el lado de
+     la mano y salen las tejas que menos dicen. */
+  @media (max-width: 1180px) {
+    .compacta .abreviable .lado { font-size: 0; }
+    .compacta .abreviable .lado::after { content: attr(data-corto); font-size: var(--text-base); }
+    .compacta.con-modificador .despues, .compacta.bloqueada .tejas { display: none; }
+  }
 
   /* Con poco ancho, la tarjeta de manos también es lo primero que se va. */
   @media (max-width: 40rem) {

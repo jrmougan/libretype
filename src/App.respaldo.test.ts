@@ -58,6 +58,33 @@ describe('practicando en el respaldo', () => {
     expect(localStorage.getItem('libretype.sesiones')).toBeNull();
   });
 
+  it('con el almacenamiento lleno, el resultado dice que no se ha guardado', async () => {
+    guardar({ ...POR_DEFECTO, tono: 'sobrio' });
+    localStorage.setItem('libretype.sesiones', JSON.stringify([{
+      leccion: LECCIONES[0].id, pctAcierto: 95, ppm: 20, aciertos: 95, escritos: 100, ms: 60000,
+      terminadaEn: '2026-11-01T10:00:00.000Z',
+    }]));
+    app = mount(App, { target: document.body });
+    await vi.waitFor(() => expect(document.querySelector('textarea.capture')).not.toBeNull());
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const lleno = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('sin sitio', 'QuotaExceededError');
+    });
+    try {
+      const campo = document.querySelector<HTMLTextAreaElement>('textarea.capture')!;
+      // El segundo intento lleva un texto generado: se escribe el que se enseña.
+      campo.value = document.getElementById(campo.getAttribute('aria-describedby')!)!
+        .textContent!.replace(/^Texto: /, '');
+      campo.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      flushSync();
+      await vi.waitFor(() => expect(document.body.textContent).toContain('No se ha podido guardar el resultado'));
+      expect(JSON.parse(localStorage.getItem('libretype.sesiones')!)).toHaveLength(1);
+    } finally {
+      lleno.mockRestore();
+      aviso.mockRestore();
+    }
+  });
+
   it('el panel de progreso avisa del respaldo y no ofrece gestionar perfiles', async () => {
     guardar({ ...POR_DEFECTO, tono: 'sobrio' });
     localStorage.setItem('libretype.sesiones', JSON.stringify([{

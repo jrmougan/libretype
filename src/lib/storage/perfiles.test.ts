@@ -258,6 +258,35 @@ describe('el respaldo de localStorage con perfiles', () => {
     expect((await new AlmacenLocal().listarPerfiles()).map((p) => p.alias)).toEqual(['Principal', 'Ana']);
   });
 
+  it('sin sitio, crear o renombrar un perfil lo dice en español y no cambia la lista', async () => {
+    const a = new AlmacenLocal();
+    const ana = await a.crearPerfil('Ana');
+    const lleno = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException("Failed to execute 'setItem' on 'Storage'", 'QuotaExceededError');
+    });
+    try {
+      await expect(a.crearPerfil('Leo')).rejects.toThrow('No queda sitio para guardar en este equipo.');
+      await expect(a.renombrarPerfil(ana.id, 'Eva')).rejects.toThrow('No queda sitio para guardar en este equipo.');
+      expect((await a.listarPerfiles()).map((p) => p.alias)).toEqual(['Principal', 'Ana']);
+    } finally {
+      lleno.mockRestore();
+    }
+  });
+
+  it('si no se puede borrar, el perfil sigue en la lista y se puede volver a intentar', async () => {
+    const a = new AlmacenLocal();
+    const ana = await a.crearPerfil('Ana');
+    const roto = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('denied'); });
+    try {
+      await expect(a.borrarPerfil(ana.id)).rejects.toThrow('No se ha podido borrar lo guardado en este equipo.');
+    } finally {
+      roto.mockRestore();
+    }
+    expect(await a.listarPerfiles()).toHaveLength(2);
+    await a.borrarPerfil(ana.id);
+    expect(await a.listarPerfiles()).toHaveLength(1);
+  });
+
   it('el traspaso a SQLite va perfil a perfil, y lo de un perfil que ya no existe va al principal', async () => {
     const sqlite = new AlmacenSqlite(await sqliteReal());
     const ana = await sqlite.crearPerfil('Ana');

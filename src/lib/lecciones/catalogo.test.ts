@@ -44,6 +44,53 @@ const sesion = (leccion: string, terminadaEn = '2026-09-01T10:00:00Z'): Sesion =
   leccion, ppm: 20, pctAcierto: 95, aciertos: 95, escritos: 100, ms: 60000, terminadaEn,
 });
 
+describe('qué toca', () => {
+  const toca = (superadas: string[], ultima?: string) => dos.queToca(new Set(superadas), ultima)?.id ?? null;
+
+  it('sin haber practicado, la primera', () => expect(toca([])).toBe('a1'));
+  it('la última, si está abierta y sin superar', () => expect(toca(['a1'], 'a2')).toBe('a2'));
+  it('si la última ya está superada, la más avanzada: no se reabre lo hecho', () => {
+    expect(toca(['a1', 'a2'], 'a2')).toBe('a3');
+    expect(toca(['a1', 'a2'], 'a1')).toBe('a3');
+  });
+  it('una última que no se puede abrir no se propone', () => expect(toca(['a1'], 'a3')).toBe('a2'));
+  it('una lección propia o borrada no dice nada: el temario sigue por donde iba', () => {
+    expect(toca(['a1'], 'propia:x')).toBe('a2');
+  });
+  it('se queda en el curso que se sigue', () => {
+    expect(toca(['a1'], 'b1')).toBe('b1');
+    expect(toca(['a1', 'b1'], 'b1')).toBe('b2');
+  });
+  it('con el curso completo no toca ninguna', () => {
+    expect(toca(['a1', 'a2', 'a3'], 'a3')).toBeNull();
+    expect(toca(['b1', 'b2'], 'b2')).toBeNull();
+  });
+});
+
+describe('las etapas del camino', () => {
+  const con = (etapas: Curso['etapas']) => crearCatalogo([{ ...CURSO_A, etapas }]).etapas()
+    .map((t) => [t.titulo, t.lecciones.map((l) => l.id)]);
+
+  it('un curso sin etapas va seguido y sin título', () => {
+    expect(dos.etapas('b')).toEqual([{ titulo: null, lecciones: CURSO_B.lecciones }]);
+  });
+  it('cada una llega hasta la siguiente, y la última hasta el final', () => {
+    expect(con([{ titulo: 'Uno', desde: 'a1' }, { titulo: 'Dos', desde: 'a2' }]))
+      .toEqual([['Uno', ['a1']], ['Dos', ['a2', 'a3']]]);
+  });
+  it('lo que quede por delante no se pierde', () => {
+    expect(con([{ titulo: 'Dos', desde: 'a2' }])).toEqual([[null, ['a1']], ['Dos', ['a2', 'a3']]]);
+  });
+  it('una etapa inexistente o desordenada impide arrancar', () => {
+    expect(() => con([{ titulo: 'X', desde: 'nada' }])).toThrow('Etapa fuera de sitio');
+    expect(() => con([{ titulo: 'Dos', desde: 'a2' }, { titulo: 'Uno', desde: 'a1' }])).toThrow('Etapa fuera de sitio');
+  });
+  it('el temario de español tiene tres, con sus dieciséis lecciones', () => {
+    expect(catalogo.etapas().map((t) => [t.titulo, t.lecciones.length]))
+      .toEqual([['Las letras', 9], ['Escribir de verdad', 5], ['Para el día a día', 2]]);
+  });
+});
+
 describe('consultas', () => {
   it('encuentra cualquier lección de cualquier curso', () => {
     expect(dos.lecciones.map((l) => l.id)).toEqual(['a1', 'a2', 'a3', 'b1', 'b2']);

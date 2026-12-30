@@ -21,8 +21,8 @@ comprueban atributos (`role`, `aria-*`), no lo que de verdad se anuncia.
 
 **Lo que no se evalúa aquí:** la práctica en sí no está pensada para personas
 ciegas (el modo específico queda fuera de la 1.0). Lo que sí se exige —EN 301
-549, RD 1112/2018— es que el *chrome* sea operable y se entienda: la barra, el
-selector de lección, Ajustes, Progreso y los diálogos. También lo usan personas
+549, RD 1112/2018— es que el *chrome* sea operable y se entienda: la barra, Inicio,
+Ajustes, Progreso y los diálogos. También lo usan personas
 con baja visión que se apoyan en el lector a ratos.
 
 ## Preparación
@@ -70,16 +70,17 @@ palabras («botón», «button», «pulsador»).
 | 2.2 | Llega a un paso que pide pulsar una tecla | Se dice qué tecla pulsar. Existe y se alcanza con `Tab` el botón «Saltar esta comprobación». |
 | 2.3 | Termina o salta hasta el final | Lleva a la lección 1 y el foco queda en el campo de práctica. |
 
-## 3. Barra superior y selector de lección
+## 3. Inicio y la barra de práctica
 
 | # | Acción | Qué debe anunciarse |
 |---|---|---|
-| 3.1 | `Mayús+Tab` desde el campo hasta la barra | Cuadro combinado «Lección o modo de práctica» con el valor «1. Fila de reposo». Botones «Reiniciar esta lección» y «Pausar lección». Botones «Progreso» y «Ajustes», contraídos y de tipo «abre diálogo». Las métricas se leen como lista de definiciones: «Velocidad 0 ppm», «Precisión 100 %», «Avance 0/…». |
-| 3.2 | En el selector, pulsa flecha abajo | Se anuncia la opción siguiente y la pista «Pulsa Intro para abrirla · Esc para volver». **La lección en curso no cambia**: el encabezado de la práctica sigue siendo el mismo. Este es el caso de WCAG 3.2.2. |
-| 3.3 | `Esc` | El selector vuelve a decir la lección que estaba abierta. |
-| 3.4 | Flecha hasta una lección bloqueada | Se anuncia como no disponible («· Bloqueada», atenuada) y no se puede elegir. |
-| 3.5 | Flecha a otra lección abierta e `Intro` | Se abre esa lección y el foco pasa al campo de práctica. |
-| 3.6 | Los grupos del selector | «Temario de español», «Práctica libre» (práctica continua, fluidez, texto propio) y «Tus lecciones». Arriba, «Antes de empezar» y, si queda algo por abrir, «Prueba de colocación». |
+| 3.1 | Abre la aplicación con alguna lección superada | El foco está en «Seguir con la lección N». `Intro` la abre y el foco pasa al campo de práctica. |
+| 3.2 | Recorre «Tu camino» con `Tab` | Cada lección es un botón con su número, su título, «Teclas nuevas: …» y su estado: «Superada», «Te toca», «Disponible» o «Se abre al superar la anterior». **Recibir el foco no cambia de pantalla** (WCAG 3.2.2). |
+| 3.3 | `Intro` en una lección cerrada | No se abre nada. Se anuncia por la región viva que se abre más adelante y cuál toca ahora. |
+| 3.4 | Navega por encabezados | «LibreType» de nivel 1; lo que toca, «Tu camino» y «Más formas de practicar» de nivel 2; las etapas de nivel 3. |
+| 3.5 | En la práctica, `Mayús+Tab` desde el campo hasta la barra | Botón «Pausar» (con su atajo, Escape) y botón «Inicio». El encabezado de nivel 1 es la lección: «5 · Tildes». Velocidad y precisión dicen «todavía no» hasta llevar 20 caracteres. |
+| 3.6 | «Inicio» con más de 20 caracteres escritos | Grupo «¿Lo dejamos aquí?», «Este intento no se guardará.», con el foco en «Seguir practicando». |
+| 3.7 | En «Repasar lo aprendido», el desplegable «Con lo aprendido hasta:» y flecha abajo | Se anuncia la opción y la pista «Pulsa Intro para usarlo · Esc para volver». El texto **no cambia** hasta pulsar `Intro`. |
 
 ## 4. Práctica
 
@@ -87,7 +88,7 @@ palabras («botón», «button», «pulsador»).
 |---|---|---|
 | 4.1 | Foco en el campo | Un campo de texto editable con el nombre «Campo de práctica: Fila de reposo» y, **después**, la descripción «Texto: …» con el texto de la lección. El nombre no lleva el texto entero, y al volver el foco al campo no se repite la lección como nombre. |
 | 4.2 | Teclea una letra | Se anuncia la pista de la siguiente tecla («s · anular izquierdo» o similar) por la región viva, sin interrumpir a lo bruto. |
-| 4.3 | `Esc` en el campo | Se pausa: se anuncia «Ejercicio pausado» y el foco pasa al botón «Reanudar». `Intro` reanuda y devuelve el foco al campo. |
+| 4.3 | `Esc` en el campo | Se pausa: se anuncia «Ejercicio pausado» y el foco pasa al botón «Seguir». `Intro` o `Esc` siguen y devuelve el foco al campo. |
 | 4.4 | Lección «Tildes» con `´` + `a` | `Esc` a mitad del acento **no** pausa: cancela el acento, como en cualquier campo del sistema. |
 | 4.5 | Termina la lección | Se abre un diálogo con nombre (el titular: «Lección terminada.» o la marca) y descripción (palabras por minuto, precisión y ánimo). Se anuncia **una sola vez**, no dos. |
 | 4.6 | Recorre el diálogo | Botones «Repetir» y «Siguiente lección» (o «Nuevo texto», «Otra tanda», «Ver tu progreso»…). Si hubo fallos, se lee «Las teclas que más costaron esta vez: …» y el botón «Practicar estas teclas». Si hay teclas recién dominadas, «Ya escribes sin mirar…». `Esc` vuelve a la misma lección. |

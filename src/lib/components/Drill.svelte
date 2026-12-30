@@ -8,7 +8,7 @@
    * a nivel de documento y reconstruir el texto sería justamente el error que
    * los spikes descartaron.
    */
-  import { onMount } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import Keyboard from './Keyboard.svelte';
   import PistaDedo from './PistaDedo.svelte';
   import { TypingEngine, computeStats, UMBRAL_PAUSA_MS, type Stats } from '../keyboard/engine';
@@ -54,8 +54,8 @@
     animaciones?: 'normales' | 'reducidas' | 'auto';
     /** Indica si el ejercicio está pausado. */
     pausado?: boolean;
-    /** Callback para reanudar desde el cartel de pausa. */
-    onReanudar?: () => void;
+    /** Lo que se puede hacer en pausa: lo decide quien conoce las demás pantallas. */
+    tarjetaPausa?: Snippet;
     /**
      * Esc desde el propio campo. Se escucha en el `<textarea>` y no en la
      * ventana: un manejador global de teclas es justo lo que descartaron los
@@ -73,7 +73,7 @@
   let {
     layout, target, activo = true, onDone, onTecla, dominios, onStats,
     titulo = '', explicacion = '', cobertura = '', idioma = '', espacioJusto = false,
-    movimiento = 'auto', animaciones = 'auto', pausado = false, onReanudar, onPausar,
+    movimiento = 'auto', animaciones = 'auto', pausado = false, tarjetaPausa, onPausar,
     ignorarRepeticion = false,
   }: Props = $props();
 
@@ -364,8 +364,8 @@
 </script>
 
 <div class="drill" class:sin-animaciones={sinAnimaciones} class:compacta={espacioJusto}>
+  <!-- El título va en la barra de arriba y no se repite aquí. -->
   <header class="cab">
-    <h2>{titulo}</h2>
     {#if cobertura}
       <span class="chip cobertura"
             aria-label="Al terminarla podrás escribir el {cobertura}% de las palabras que se escriben en {idioma}">
@@ -388,15 +388,10 @@
   <!-- Hermano de la etiqueta, no hijo: un botón dentro de un <label> es HTML
        inválido, y comparte su celda de la rejilla para taparla solo a ella. Sin
        eso se quedaba sin caja de referencia y cubría la aplicación entera,
-       incluida la barra desde la que también se puede reanudar. -->
+       incluida la barra. -->
   {#if pausado}
-    <div class="pausa-cartel" role="status">
-      <span>Ejercicio pausado</span>
-      {#if onReanudar}
-        <button type="button" class="primario" onclick={onReanudar}>
-          Reanudar
-        </button>
-      {/if}
+    <div class="pausa-cartel">
+      {#if tarjetaPausa}{@render tarjetaPausa()}{:else}<p>Ejercicio pausado</p>{/if}
     </div>
   {/if}
 
@@ -484,22 +479,23 @@
 </div>
 
 <style>
-  /* Misma celda que `.text`: la tapa sin moverla, y el teclado sigue en su sitio. */
+  /* Tapa el texto entero y, si no cabe en su alto, sigue por encima de la pista y el
+     teclado. El margen negativo es lo que evita que esa altura cuente para la fila:
+     pausar no mueve nada de sitio. */
   .pausa-cartel {
     grid-area: texto;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    border: 1px solid var(--border-strong);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2) var(--space-4);
-    padding: var(--space-2);
+    align-self: start;
+    min-height: 100%;
+    margin-bottom: -100vh;
+    display: grid;
+    place-content: center;
+    padding: var(--space-4);
     z-index: 1;
+    background: var(--surface);
+    border: var(--borde-grueso) solid var(--border-strong);
     border-radius: var(--radius-card);
-    font-size: var(--text-lg);
-    font-weight: 700;
   }
+  .compacta .pausa-cartel { padding: var(--space-2); }
 
   /* El teclado se lleva el espacio que sobre; todo lo demás ocupa lo justo.
      `min-height: 0` es lo que permite que la rejilla encoja de verdad en vez
@@ -526,9 +522,8 @@
     --suelo-teclado: min(calc(min(34vh, 230px) * var(--ui-scale)), 33cqw);
   }
 
-  /* Letra grande: cada fila cuesta el doble y el título ya está en el selector de
-     la barra, así que la pista y la explicación comparten fila encima del teclado.
-     El título sigue en el árbol para el lector de pantalla. */
+  /* Letra grande: cada fila cuesta el doble, así que la pista y la explicación
+     comparten fila encima del teclado. */
   .compacta {
     gap: calc(var(--space-1) / 2);
     grid-template-areas: 'explicacion explicacion' 'texto texto' 'pista cabecera' 'teclado teclado';
@@ -536,10 +531,6 @@
     grid-template-rows: auto
       minmax(calc(1.7 * var(--text-drill) + 2 * var(--space-1) + 4px + 2px), auto)
       auto minmax(var(--suelo-teclado), 1fr);
-  }
-  .compacta .cab h2 {
-    position: absolute; width: 1px; height: 1px;
-    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .compacta .cobertura { display: none; }
   /* Con la letra grande la caja enseña una línea y poco más, y al llegar al final
@@ -564,9 +555,6 @@
   }
 
   .cab { grid-area: cabecera; display: flex; align-items: center; gap: var(--space-2) var(--space-3); flex-wrap: wrap; }
-  /* `anywhere`, no `break-word`: solo el primero reduce el ancho mínimo. Un título sin
-     espacios, que la validación admite, ensancharía si no toda la lección. */
-  .cab h2 { margin: 0; font-size: var(--text-xl); font-weight: 700; line-height: 1.15; min-width: 0; overflow-wrap: anywhere; }
 
   /* El chip (base.css) en acento suave: es lo que se gana, no un aviso. */
   .cobertura { font-variant-numeric: tabular-nums; }

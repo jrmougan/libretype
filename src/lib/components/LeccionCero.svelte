@@ -11,7 +11,7 @@
    * texto explicativo generoso, porque al contrario que el tópico del
    * onboarding, las personas mayores sí leen las instrucciones.
    */
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import Keyboard from './Keyboard.svelte';
   import { ES_ISO, FINGER_NAMES, type Layout } from '../keyboard/layouts';
   import { PASOS } from '../leccion-cero';
@@ -21,11 +21,15 @@
     onTerminar?: () => void;
     /** Quien vuelve a repasar esto no va a la primera lección, sino a la suya. */
     textoTerminar?: string;
+    /** Por dónde seguir si se dejó a medias. */
+    pasoInicial?: number;
+    /** Se llama al cambiar de paso, para poder volver a él. */
+    onPaso?: (paso: number) => void;
   }
 
-  let { layout = ES_ISO, onTerminar, textoTerminar = 'Ir a la primera lección' }: Props = $props();
+  let { layout = ES_ISO, onTerminar, textoTerminar = 'Ir a la primera lección', pasoInicial = 0, onPaso }: Props = $props();
 
-  let i = $state(0);
+  let i = $state(untrack(() => Math.max(0, Math.min(PASOS.length - 1, pasoInicial))));
   let campo = $state<HTMLTextAreaElement | null>(null);
   let pulsadas = $state<Set<string>>(new Set());
   let hechas = $state<Set<string>>(new Set());
@@ -66,6 +70,8 @@
   }
 
   onMount(() => {
+    // Quien vuelve a un paso con comprobación puede pulsar ya, igual que al llegar a él.
+    campo?.focus();
     window.addEventListener('blur', alPerderFoco);
     return () => window.removeEventListener('blur', alPerderFoco);
   });
@@ -75,6 +81,7 @@
     hechas = new Set();
     pulsadas = new Set();
     aviso = '';
+    onPaso?.(i);
 
     // Hay que esperar a que el paso nuevo esté en el DOM: el campo se renderiza
     // condicionalmente y antes de esto no existe. Sin el foco automático habría

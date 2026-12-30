@@ -1,7 +1,7 @@
 /**
  * Los identificadores que acaban en la columna `leccion` del histórico y qué
  * significa cada familia. Es la única tabla de esto: el progreso, el dominio y
- * el selector preguntan aquí, y así una regla no puede cambiar en un sitio sí y
+ * Inicio preguntan aquí, y así una regla no puede cambiar en un sitio sí y
  * en otro no.
  */
 
@@ -20,7 +20,7 @@ export const ID_FLUIDEZ = 'fluidez';
 
 /**
  * Lo que un curso no puede usar como identificador de lección: los modos de
- * práctica del histórico y los valores del selector de la barra.
+ * práctica del histórico y los nombres de las demás pantallas.
  */
 export const IDS_RESERVADOS: ReadonlySet<string> = new Set([
   ID_PRACTICA_CONTINUA, ID_TEXTO_PROPIO, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_FLUIDEZ,

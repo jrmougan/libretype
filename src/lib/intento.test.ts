@@ -1,0 +1,73 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Intento, sesionDe, STATS_CERO } from './intento.svelte';
+import { ES_ISO } from './keyboard/layouts';
+import type { Almacen } from './storage/almacen';
+
+const STATS = { wpm: 20, accuracy: 95, correct: 19, typed: 20, elapsedMs: 12000.4 };
+const SESION = sesionDe('reposo', STATS, new Date('2026-11-04T10:00:00.000Z'));
+const almacen = (o: Partial<Almacen> = {}): Almacen =>
+  ({ guardar: vi.fn(async () => {}), guardarTeclas: vi.fn(async () => {}), ...o }) as unknown as Almacen;
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('el intento en curso', () => {
+  it('la sesión sale de las métricas, con los milisegundos enteros', () => {
+    expect(SESION).toEqual({
+      leccion: 'reposo', ppm: 20, pctAcierto: 95, aciertos: 19, escritos: 20, ms: 12000,
+      terminadaEn: '2026-11-04T10:00:00.000Z',
+    });
+  });
+
+  it('descartar lo deja todo como antes de empezar', () => {
+    const i = new Intento();
+    i.cargarTeclas(new Map([['KeyA', { intentos: 5, aciertos: 5, msTotal: 1000 }]]));
+    i.anotar('KeyA', false, 200, true);
+    i.anotar('KeyS', false, 200, true);
+    i.pausado = true;
+    i.stats = STATS;
+    i.descartar();
+    expect([...i.teclas]).toEqual([['KeyA', { intentos: 5, aciertos: 5, msTotal: 1000 }]]);
+    expect(i.balance(ES_ISO).costaron).toEqual([]);
+    expect([i.pausado, i.stats, i.resultado]).toEqual([false, STATS_CERO, null]);
+  });
+
+  it('lo que no sirve para el dominio cuenta como fallo del intento, pero no toca las teclas', () => {
+    const i = new Intento();
+    i.anotar('KeyA', false, 200, false);
+    expect(i.teclas.size).toBe(0);
+    expect(i.balance(ES_ISO).costaron).toHaveLength(1);
+  });
+
+  it('tras guardar, descartar ya no pierde lo practicado', async () => {
+    const i = new Intento();
+    const a = almacen();
+    i.anotar('KeyA', true, 200, true);
+    await i.guardar(a, SESION);
+    i.descartar();
+    expect(i.teclas.get('KeyA')?.intentos).toBe(1);
+    expect(a.guardar).toHaveBeenCalledExactlyOnceWith(SESION);
+  });
+
+  it('lo que se teclea mientras se guarda es del intento siguiente y no se cuela en disco', async () => {
+    const i = new Intento();
+    let seguir = (): void => {};
+    const guardarTeclas = vi.fn(async (_t: ReadonlyMap<string, unknown>) => {});
+    const a = almacen({ guardar: () => new Promise<void>((r) => { seguir = r; }), guardarTeclas });
+    i.anotar('KeyA', true, 200, true);
+    const guardado = i.guardar(a, SESION);
+    i.descartar();
+    i.anotar('KeyS', true, 200, true);
+    seguir();
+    await guardado;
+    expect([...guardarTeclas.mock.calls[0][0].keys()]).toEqual(['KeyA']);
+  });
+
+  it('un guardado que falla se cuenta y no lanza', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const i = new Intento();
+    await i.guardar(almacen({ guardar: async () => { throw new Error('lleno'); } }), SESION);
+    expect(i.errorGuardado).toBe(true);
+    await i.guardar(almacen(), SESION);
+    expect(i.errorGuardado).toBe(false);
+  });
+});

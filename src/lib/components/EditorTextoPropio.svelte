@@ -1,5 +1,8 @@
 <script lang="ts">
-  /** Texto de un solo uso: se pega, se practica y no se guarda salvo que se pida. */
+  /**
+   * Tu propio texto: se pega y se practica. El último se recuerda en este perfil
+   * (`recuerdos.ts`); para tener varios están las lecciones propias.
+   */
   import { onMount } from 'svelte';
 
   interface Props {
@@ -19,9 +22,8 @@
 
 <!-- Una tarjeta centrada, como las demás pantallas de entrada. -->
 <section class="centrado editor-propio" aria-labelledby="propio-tit">
-  <p class="antetitulo">Práctica libre · Texto propio</p>
-  <h2 id="propio-tit">Práctica libre con texto propio</h2>
-  <p class="descripcion" id="propio-desc">Escribe o pega el texto que quieras practicar. Los caracteres que no estén en tu teclado se quitarán.</p>
+  <h2 id="propio-tit">Tu propio texto</h2>
+  <p class="descripcion" id="propio-desc">Escribe o pega el texto que quieras practicar. Los caracteres que no estén en tu teclado se quitarán. Lo que escribas seguirá aquí la próxima vez.</p>
   <label for="texto-propio-input" class="sr-only">Tu texto</label>
   <textarea
     bind:this={campo}

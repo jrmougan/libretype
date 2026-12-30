@@ -1,11 +1,15 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
+  import BarraSuperior from './lib/components/BarraSuperior.svelte';
   import Drill from './lib/components/Drill.svelte';
   import EditorTextoPropio from './lib/components/EditorTextoPropio.svelte';
+  import EscenaRota from './lib/components/EscenaRota.svelte';
   import Informe from './lib/components/Informe.svelte';
+  import Inicio from './lib/components/Inicio.svelte';
   import LeccionCero from './lib/components/LeccionCero.svelte';
   import LeccionesPropias from './lib/components/LeccionesPropias.svelte';
   import PanelAjustes from './lib/components/PanelAjustes.svelte';
+  import PanelSuperpuesto from './lib/components/PanelSuperpuesto.svelte';
   import Perfiles from './lib/components/Perfiles.svelte';
   import Progreso from './lib/components/Progreso.svelte';
   import PruebaColocacion from './lib/components/PruebaColocacion.svelte';
@@ -13,8 +17,8 @@
   import RecordatorioPausa from './lib/components/RecordatorioPausa.svelte';
   import ResultadoLeccion, { type Accion } from './lib/components/ResultadoLeccion.svelte';
   import SelectConfirmado from './lib/components/SelectConfirmado.svelte';
-  import SelectorLeccion from './lib/components/SelectorLeccion.svelte';
   import SelectorTono from './lib/components/SelectorTono.svelte';
+  import TarjetaPausa, { type Pregunta } from './lib/components/TarjetaPausa.svelte';
   import TamanoTexto from './lib/components/TamanoTexto.svelte';
   import { escucharAtajosTamano } from './lib/tamano';
   import { obtenerLayout } from './lib/keyboard/layouts';
@@ -24,19 +28,20 @@
   import { generarTanda, ritmoReferencia, valorarTanda } from './lib/lecciones/fluidez';
   import { semillaNueva, textoDeIntento } from './lib/lecciones/generador';
   import { cuentaParaDominio, esIdPropio } from './lib/lecciones/ids';
+  import { nombreModo, type Modo } from './lib/lecciones/modos';
   import { LIMITES, type Borrador, type LeccionPropia } from './lib/lecciones/personalizadas';
   import { caracteresEscribibles, normalizarTextoLibre } from './lib/lecciones/texto';
   import { generarRefuerzoDeTeclas, type EjercicioRefuerzo } from './lib/refuerzo';
-  import { anotarFallo, enumerar, nombreTecla, teclasConMasFallos, type TeclaConFallos } from './lib/fallos';
-  import { recienDominadas } from './lib/storage/comparacion';
+  import { enumerar, nombreTecla } from './lib/fallos';
+  import { Intento, sesionDe } from './lib/intento.svelte';
   import type { Stats } from './lib/keyboard/engine';
-  import {
-    contarDominadas, mapaDeDominio, registrar, type EstadoTecla,
-  } from './lib/keyboard/dominio';
+  import { contarDominadas, mapaDeDominio } from './lib/keyboard/dominio';
   import {
     abrirAlmacen, buscarPerfil, cargarDatos, PERFIL_PRINCIPAL,
     type Almacen, type ModoImportacion, type Perfil, type ResultadoRestauracion,
   } from './lib/storage/almacen';
+  import { guardarFichero } from './lib/ficheros';
+  import { cargarRecuerdos, olvidarPerfil, olvidarPractica, recordar, SIN_RECUERDOS, type Recuerdos } from './lib/recuerdos';
   import { leerPolitica } from './lib/politica';
   import { leccionesOxidadas } from './lib/storage/repaso';
   import { esRecord, resumirLecciones, type Sesion } from './lib/storage/progreso';
@@ -45,7 +50,7 @@
     aplicar, cargar, guardar as guardarPrefs, PALABRAS_POR_LONGITUD, palabrasPorTexto, POR_DEFECTO,
     type Preferencias, type Tono,
   } from './lib/preferencias';
-  import { QUE_ES_PPM, vozDe } from './lib/voz';
+  import { vozDe } from './lib/voz';
   import { crearSonido } from './lib/sonido';
   import {
     crearActualizador, detectarEntorno,
@@ -80,17 +85,11 @@
   let textoIntento = $state<string | null>(null);
   let numIntento = $state(0);
   let progresoCargado = $state(false);
-  let errorGuardado = $state(false);
-  let pausado = $state(false);
+  /** Lo que se lleva de este intento, y la única forma de tirarlo o guardarlo. */
+  const intento = new Intento();
   let drill = $state<ReturnType<typeof Drill> | null>(null);
-  let result = $state<{ stats: Stats; record: boolean; costaron: TeclaConFallos[]; logro: string } | null>(null);
-  /** Fallos por tecla del intento en curso; aparte del dominio, que es una media de semanas. */
-  let fallosIntento = new Map<string, number>();
-  let dialogoPanel = $state<HTMLDialogElement | null>(null);
+  let dialogo = $state<ReturnType<typeof PanelSuperpuesto> | null>(null);
   let panelLecciones = $state<ReturnType<typeof LeccionesPropias> | null>(null);
-  const STATS_CERO: Stats = { wpm: 0, accuracy: 100, correct: 0, typed: 0, elapsedMs: 0 };
-  /** Métricas en vivo, que ahora viven en la barra de arriba. */
-  let ultimasStats = $state<Stats>(STATS_CERO);
 
   let almacen = $state<Almacen | null>(null);
   let sesiones = $state<Sesion[]>([]);
@@ -99,15 +98,24 @@
   let tipoAlmacen = $state<'sqlite' | 'local'>('local');
   let errorAlmacen = $state(false);
   /**
-   * 'perfil' pregunta quién practica y solo aparece con más de un perfil; 'tono' solo
-   * la primera vez; 'cero' es la colocación de manos; el resto son formas de practicar.
+   * 'inicio' es donde se abre y a donde se vuelve de todo. 'perfil' pregunta quién
+   * practica y solo sale con más de un perfil; 'tono', solo la primera vez; 'cero' es la
+   * colocación de manos; el resto son formas de practicar.
    */
-  let vista = $state<'perfil' | 'tono' | 'cero' | 'leccion' | 'continua' | 'propio' | 'fluidez' | 'colocacion'>('leccion');
+  let vista = $state<'inicio' | 'perfil' | 'tono' | 'cero' | 'leccion' | 'continua' | 'propio' | 'fluidez' | 'colocacion'>('inicio');
+  let inicio = $state<ReturnType<typeof Inicio> | null>(null);
+  /** La escena no se ha podido pintar: lo que se enseña es la salida de emergencia. */
+  let escenaRota = $state(false);
+  /** Lo que se está preguntando en la tarjeta de pausa antes de tirar el intento. */
+  let pregunta = $state<Pregunta>(null);
 
   /** Los perfiles de este equipo y cuál está practicando. Ver `storage/almacen.ts`. */
   let perfiles = $state<Perfil[]>([]);
   let perfilActivo = $state(PERFIL_PRINCIPAL);
   const aliasActivo = $derived(perfiles.find((p) => p.id === perfilActivo)?.alias ?? '');
+
+  /** Lo que se recuerda de quien practica y no es progreso. Ver `lib/recuerdos.ts`. */
+  let recuerdos = $state.raw<Recuerdos>(SIN_RECUERDOS);
 
   /** La prueba de colocación en curso; solo cuenta mientras `vista` es 'colocacion'. */
   let colocacion = $state<Colocacion | null>(null);
@@ -131,15 +139,10 @@
   let errorTextoPropio = $state('');
   let propioKey = $state(0);
 
-  /** Intentos acumulados por tecla, que deciden cuánta ayuda visual retirar. */
-  let teclas = $state<Map<string, EstadoTecla>>(new Map());
-  /** Copia del estado persistido para preservar el dominio si se abandona la lección. */
-  let teclasBase = new Map<string, EstadoTecla>();
-
   const dominios = $derived(
-    prefs.ayudaTeclado === 'siempre' ? new Map<string, number>() : mapaDeDominio(teclas),
+    prefs.ayudaTeclado === 'siempre' ? new Map<string, number>() : mapaDeDominio(intento.teclas),
   );
-  const aprendidas = $derived(contarDominadas(mapaDeDominio(teclas)));
+  const aprendidas = $derived(contarDominadas(mapaDeDominio(intento.teclas)));
 
   /**
    * Actualizaciones. Fuera del escritorio no hay nada que hacer, así que el
@@ -180,6 +183,15 @@
           : { tipo: 'leccion', id: leccionId, texto: textoIntento, intento: numIntento },
   );
   const ejercicio = $derived(ejercicioDe(seleccion, propias));
+  /** Como se llama arriba: numerado si es del temario, y con el nombre por el que se entró. */
+  const titulo = $derived(
+    vista === 'continua' || vista === 'fluidez' || vista === 'propio' ? nombreModo(vista)
+      : vista === 'leccion' && !refuerzo && catalogo.tiene(leccionId)
+        ? `${catalogo.indiceEnCurso(leccionId) + 1} · ${ejercicio.titulo}`
+        : ejercicio.titulo,
+  );
+  const toca = $derived(catalogo.queToca(superadas, leccionId));
+  const propiaReciente = $derived(propias.find((l) => l.id === leccionId && l.borradaEn === null) ?? null);
   /** Solo el temario habla de objetivos, desbloqueos y lección siguiente. */
   const enTemario = $derived(vista === 'leccion' && !refuerzo && catalogo.tiene(leccionId));
   const siguiente = $derived.by(() => {
@@ -188,8 +200,8 @@
   });
   /** La captura está activa solo si hay algo que teclear y nada encima. */
   const practicando = $derived(
-    vista === 'leccion' || vista === 'continua' || vista === 'fluidez'
-      || (vista === 'propio' && !enEdicionPropio) || (vista === 'colocacion' && colocacion?.fase === 'tramo'),
+    !escenaRota && (vista === 'leccion' || vista === 'continua' || vista === 'fluidez'
+      || (vista === 'propio' && !enEdicionPropio) || (vista === 'colocacion' && colocacion?.fase === 'tramo')),
   );
   /** Con la letra grande cada fila cuesta el doble: barra y lección se aprietan. */
   const compacta = $derived(prefs.escala >= 1.4);
@@ -206,7 +218,8 @@
   });
   const notaResultado = $derived.by(() => {
     // La tanda se valora contra el ritmo de las anteriores, no contra una cifra.
-    if (vista === 'fluidez') return result ? valorarTanda(result.stats.wpm, result.stats.accuracy, ritmoFluidez) : null;
+    if (vista === 'fluidez') return intento.resultado
+      ? valorarTanda(intento.resultado.stats.wpm, intento.resultado.stats.accuracy, ritmoFluidez) : null;
     if (!enTemario) return null;
     if (!superadas.has(leccionId)) return OBJETIVO_PENDIENTE;
     return catalogo.siguiente(leccionId)
@@ -215,15 +228,16 @@
   });
   const repasoResultado = $derived<Accion | null>(
     enTemario && leccionesOxidadas(sesiones, undefined, leccionId).length > 0
-      ? { texto: 'Repasar con práctica continua', onclick: () => void activarContinua() }
+      ? { texto: nombreModo('continua'), onclick: () => void activarContinua() }
       : null,
   );
 
   /** Las teclas del intento, dichas como en una frase, y un ejercicio hecho con ellas. */
-  const costaronResultado = $derived(result ? enumerar(result.costaron.map((t) => t.nombre)) : '');
+  const costaronResultado = $derived(enumerar(intento.resultado?.costaron.map((t) => t.nombre) ?? []));
   const refuerzoResultado = $derived.by<Accion | null>(() => {
-    if (!result || result.costaron.length === 0) return null;
-    const ej = generarRefuerzoDeTeclas(result.costaron, superadas, layout, catalogo.cursoDe(leccionId)?.id);
+    const costaron = intento.resultado?.costaron ?? [];
+    if (costaron.length === 0) return null;
+    const ej = generarRefuerzoDeTeclas(costaron, superadas, layout, catalogo.cursoDe(leccionId)?.id);
     return ej ? { texto: voz.refuerzo, onclick: () => void practicarRefuerzo(ej) } : null;
   });
 
@@ -285,25 +299,33 @@
     perfilActivo = id;
     sesiones = datos.sesiones;
     propias = datos.propias;
-    teclas = datos.teclas;
-    teclasBase = new Map(teclas);
+    intento.cargarTeclas(datos.teclas);
     // `ultimaLeccion` es del último perfil que practicó aquí: a otro no le dice nada.
     const guardada = prefs.perfil === id ? prefs.ultimaLeccion : undefined;
     if (prefs.perfil !== id) prefs = { ...prefs, perfil: id };
     fijarLeccion(resolverLeccion(guardada, leccionesSuperadas(sesiones), propias, layout));
 
-    // Primera vez: primero cómo quiere la aplicación, luego dónde van las
-    // manos. Nunca soltarle un ejercicio a alguien que no ha tecleado nunca.
-    if (prefs.tono === null) vista = 'tono';
-    else if (sesiones.length === 0) vista = 'cero';
-    else vista = 'leccion';
+    recuerdos = cargarRecuerdos(id);
+    textoPropio = recuerdos.textoPropio;
+    textoPropioActivo = '';
+    errorTextoPropio = '';
+    enEdicionPropio = true;
+
+    vista = prefs.tono === null ? 'tono' : primeraVista();
   }
+
+  /**
+   * A dónde se llega. Nunca se le suelta un ejercicio a nadie nada más abrir: quien no
+   * ha tecleado nunca empieza por dónde van las manos, hasta que la termine o se la
+   * salte, y los demás por Inicio, que dice qué toca.
+   */
+  const primeraVista = (): 'cero' | 'inicio' =>
+    sesiones.length === 0 && recuerdos.cero === null ? 'cero' : 'inicio';
 
   async function cambiarDePerfil(id: number): Promise<void> {
     await entrarConPerfil(id);
     await tick();
-    drill?.restart();
-    drill?.enfocar();
+    inicio?.enfocar();
   }
 
   /** Desde «¿Quién practica?»: quien no está en la lista se añade y entra. */
@@ -330,6 +352,7 @@
   async function borrarPerfil(id: number): Promise<void> {
     if (!almacen) return;
     await almacen.borrarPerfil(id);
+    olvidarPerfil(id);
     perfiles = await almacen.listarPerfiles();
     if (id === perfilActivo) await cambiarDePerfil(PERFIL_PRINCIPAL);
   }
@@ -351,8 +374,8 @@
 
   onMount(() => {
     function onWindowBlur(): void {
-      if (practicando && !result && !panel && ultimasStats.typed > 0) {
-        pausado = true;
+      if (practicando && !intento.resultado && !panel && !intento.pausado && intento.stats.typed > 0) {
+        pausar();
       }
     }
     window.addEventListener('blur', onWindowBlur);
@@ -368,7 +391,7 @@
 
   function elegirTono(tono: Tono): void {
     prefs = { ...prefs, tono };
-    vista = sesiones.length === 0 ? 'cero' : 'leccion';
+    vista = primeraVista();
   }
 
   function anotarTecla(code: string, acierto: boolean, ms: number): void {
@@ -376,12 +399,7 @@
       if (acierto) sonido.acierto(prefs.volumen);
       else sonido.fallo(prefs.volumen);
     }
-    fallosIntento = anotarFallo(fallosIntento, code, acierto);
-    if (!cuentaParaDominio(ejercicio.idSesion)) return;
-    // Se muta un mapa nuevo para que Svelte lo vea cambiar.
-    const m = new Map(teclas);
-    m.set(code, registrar(m.get(code), acierto, ms));
-    teclas = m;
+    intento.anotar(code, acierto, ms, cuentaParaDominio(ejercicio.idSesion));
   }
 
   /** Pocas se nombran; muchas de golpe se cuentan, que una lista de ocho no se lee. */
@@ -393,63 +411,30 @@
   }
 
   async function terminada(stats: Stats): Promise<void> {
-    const idLeccion = ejercicio.idSesion;
-    const sesion: Sesion = {
-      leccion: idLeccion,
-      ppm: stats.wpm,
-      pctAcierto: stats.accuracy,
-      aciertos: stats.correct,
-      escritos: stats.typed,
-      ms: Math.round(stats.elapsedMs),
-      terminadaEn: new Date().toISOString(),
-    };
+    const sesion = sesionDe(ejercicio.idSesion, stats);
 
     // Un tramo de la prueba de colocación no abre el diálogo de resultado: se
     // guarda como una sesión normal y se pasa al siguiente, o la prueba se para.
     if (vista === 'colocacion' && colocacion) {
       sesiones = [...sesiones, sesion];
-      teclasBase = new Map(teclas);
-      fallosIntento = new Map();
-      ultimasStats = STATS_CERO;
       colocacion = trasTramo(colocacion, sesion);
-      try {
-        await almacen?.guardar(sesion);
-        await almacen?.guardarTeclas(teclas);
-      } catch (err) {
-        console.warn('[libretype] no se pudo guardar el tramo:', err);
-      }
+      const guardado = intento.guardar(almacen, sesion);
+      intento.descartar();
+      await guardado;
       await tick();
       if (colocacion?.fase === 'tramo') drill?.enfocar();
       else document.querySelector<HTMLElement>('.prueba .primario')?.focus();
       return;
     }
 
-    // Se calcula antes de guardar: después, la propia sesión ya sería la marca.
-    const record = esRecord(porLeccion.get(idLeccion), sesion);
-    errorGuardado = false;
+    // Todo esto se calcula antes de guardar: después, la propia sesión ya sería la
+    // marca, y las teclas recién dominadas ya no serían nuevas.
+    const record = esRecord(porLeccion.get(sesion.leccion), sesion);
+    const { costaron, dominadas } = intento.balance(layout);
     sesiones = [...sesiones, sesion];
-    result = {
-      stats, record,
-      costaron: teclasConMasFallos(fallosIntento, 3, layout),
-      // Contra lo guardado antes de este ejercicio: las que acaban de perder la letra.
-      logro: logroDe(recienDominadas(teclasBase, teclas)),
-    };
-    fallosIntento = new Map();
+    intento.resultado = { stats, record, costaron, logro: logroDe(dominadas) };
     if (prefs.sonido) sonido.fin(prefs.volumen);
-    // Este intento ya no se descarta aunque falle el guardado: al siguiente se reintenta.
-    teclasBase = new Map(teclas);
-
-    // Que falle el guardado no puede tumbar la práctica.
-    // El dominio por tecla se persiste al terminar la lección, no en cada
-    // pulsación: escribir en la base de datos sesenta veces por minuto no
-    // aporta nada y se nota.
-    try {
-      await almacen?.guardar(sesion);
-      await almacen?.guardarTeclas(teclas);
-    } catch (err) {
-      errorGuardado = true;
-      console.warn('[libretype] no se pudo guardar la sesión:', err);
-    }
+    await intento.guardar(almacen, sesion);
   }
 
   async function exportarProgreso(): Promise<string> {
@@ -478,8 +463,7 @@
       descartarIntento();
       refuerzo = null;
       fijarLeccion(resolverLeccion(leccionId, superadas, propias, layout));
-      if (vista !== 'tono') vista = 'leccion';
-      drill?.restart();
+      vista = 'inicio';
       return resultado;
     } finally {
       // Hasta aquí, no antes: mientras se relee, «Cerrar» enseñaría datos a medias.
@@ -492,21 +476,39 @@
     try {
       sesiones = await almacen.leerTodas();
       propias = await almacen.leerLecciones();
-      teclas = await almacen.leerTeclas();
-      teclasBase = new Map(teclas);
+      intento.cargarTeclas(await almacen.leerTeclas());
     } catch (err) {
       console.warn('[libretype] no se pudo releer el progreso:', err);
     }
   }
 
+  /** Rechaza si no se ha podido, para que el panel lo diga en vez de cerrarse. */
   async function borrarProgreso(): Promise<void> {
-    await almacen?.borrarTodo();
+    try {
+      await almacen?.borrarTodo();
+    } catch (err) {
+      // Puede haberse borrado una parte: que se vea lo que hay en disco.
+      await releerDelAlmacen();
+      throw err;
+    }
     sesiones = [];
     propias = await almacen?.leerLecciones() ?? [];
-    teclas = new Map();
-    teclasBase = new Map();
-    await elegirLeccion(catalogo.primera.id);
+    intento.cargarTeclas(new Map());
+    recuerdos = olvidarPractica(perfilActivo);
+    textoPropio = '';
+    textoPropioActivo = '';
+    enEdicionPropio = true;
+    fijarLeccion(catalogo.primera.id);
+    await irAInicio();
   }
+
+  /** El último texto propio se recuerda según se escribe: cerrar no puede perderlo. */
+  $effect(() => {
+    const texto = textoPropio;
+    untrack(() => {
+      if (progresoCargado && texto !== recuerdos.textoPropio) recuerdos = recordar(perfilActivo, { textoPropio: texto });
+    });
+  });
 
   // Aplicar y guardar van juntos: un ajuste que no sobrevive a cerrar la app
   // deja fuera a quien depende de él.
@@ -539,18 +541,11 @@
     numIntento++;
   }
 
-  /**
-   * Lo que había a medias deja de contar. Si se abandona la lección antes de
-   * terminarla, se preserva el estado persistido según AGENTS.md (el dominio solo
-   * se persiste al terminar).
-   */
+  /** Lo que había a medias deja de contar, y con ello se va el resultado que lo enseñaba. */
   function descartarIntento(): void {
     cerrarResultado();
-    if (!result) teclas = new Map(teclasBase);
-    result = null;
-    pausado = false;
-    ultimasStats = STATS_CERO;
-    fallosIntento = new Map();
+    intento.descartar();
+    pregunta = null;
   }
 
   /**
@@ -560,7 +555,7 @@
    */
   function soltarIntento(): void {
     descartarIntento();
-    dialogoPanel?.close();
+    dialogo?.cerrar();
     panel = null;
     borradorPanel = null;
   }
@@ -584,19 +579,51 @@
     await arrancarDrill();
   }
 
-  function alElegirEnSelector(valor: string): void {
-    if (valor === 'cero') {
-      soltarIntento();
-      // Un refuerzo abandonado no se puede retomar: dejarlo en la lista sería una
-      // opción que no hace nada al elegirla.
-      refuerzo = null;
-      vista = 'cero';
-    } else if (valor === 'continua') void activarContinua();
-    else if (valor === 'colocacion') abrirColocacion();
-    else if (valor === 'fluidez') void nuevaFluidez();
-    else if (valor === 'propio') void activarPropio();
-    else if (valor === 'gestionar') abrirLecciones();
-    else if (valor !== 'refuerzo') void elegirLeccion(valor);
+  /** A Inicio desde donde sea. Lo que hubiera a medias se pierde: preguntar es de `salir()`. */
+  async function irAInicio(): Promise<void> {
+    soltarIntento();
+    // Un refuerzo abandonado no se puede retomar.
+    refuerzo = null;
+    escenaRota = false;
+    vista = 'inicio';
+    await tick();
+    inicio?.enfocar();
+  }
+
+  /** Por debajo de esto, repetirlo cuesta menos que contestar a una pregunta. */
+  const MUCHO_ESCRITO = 20;
+
+  /** El botón «Inicio» de la barra y el de la tarjeta de pausa. */
+  function salir(): void {
+    if (practicando && pregunta !== 'salir' && intento.stats.typed > MUCHO_ESCRITO) {
+      pausar('salir');
+      return;
+    }
+    // Irse de la lección cero a propósito es saltársela: no se vuelve a ella sola,
+    // pero al abrirla otra vez sigue por el mismo paso.
+    if (vista === 'cero' && recuerdos.cero === null) recuerdos = recordar(perfilActivo, { cero: 'saltada' });
+    void irAInicio();
+  }
+
+  function abrirCero(): void {
+    soltarIntento();
+    refuerzo = null;
+    vista = 'cero';
+  }
+
+  function terminarCero(): void {
+    recuerdos = recordar(perfilActivo, { cero: 'hecha', paso: 0 });
+    // Quien ya practica ha venido a repasar: vuelve a lo suyo, sin perder el sitio.
+    void elegirLeccion(
+      sesiones.length > 0 ? resolverLeccion(leccionId, superadas, propias, layout) : catalogo.primera.id,
+    );
+  }
+
+  function abrirModo(modo: Modo): void {
+    if (modo === 'continua') void activarContinua();
+    else if (modo === 'fluidez') void nuevaFluidez();
+    else if (modo === 'propio') void activarPropio();
+    else void abrirLecciones();
   }
 
   async function abrirLecciones(borrador: Partial<Borrador> | null = null): Promise<void> {
@@ -607,7 +634,7 @@
     // El diálogo sigue abierto y solo cambia lo de dentro: el botón pulsado se ha ido
     // y con él el foco, que caería al documento. El título, además, dice dónde se está.
     await tick();
-    dialogoPanel?.querySelector<HTMLElement>('.panel-cab h2')?.focus();
+    dialogo?.enfocarTitulo();
   }
 
   async function activarContinua(): Promise<void> {
@@ -695,7 +722,7 @@
     textoPropioActivo = limpio;
     enEdicionPropio = false;
     propioKey++;
-    ultimasStats = STATS_CERO;
+    intento.descartar();
     await arrancarDrill();
   }
 
@@ -711,55 +738,44 @@
   }
 
   function abrirDesdeResultado(cual: 'lecciones' | 'progreso'): void {
-    cerrarResultado();
-    result = null;
     // Al volver del panel no puede quedar una lección ya terminada y sin nada que hacer.
-    void reiniciarLeccion();
+    void empezarDeNuevo();
     panel = cual;
   }
 
-  async function again(): Promise<void> {
-    cerrarResultado();
-    if (!result) {
-      teclas = new Map(teclasBase);
-    }
-    // Repetir tras terminar es otro intento: en el temario toca texto nuevo.
-    if (result && enTemario) prepararTextoIntento();
-    result = null;
-    pausado = false;
-    fallosIntento = new Map();
-    drill?.restart();
-    await tick();
-    drill?.enfocar();
+  /** El mismo intento desde el principio, con el mismo texto. Pregunta si hay mucho escrito. */
+  function reiniciar(): void {
+    if (pregunta !== 'reiniciar' && intento.stats.typed > MUCHO_ESCRITO) pausar('reiniciar');
+    else void empezarDeNuevo();
   }
 
-  async function reiniciarLeccion(): Promise<void> {
-    // Lo abandonado no cuenta, o se podría acumular dominio a base de reiniciar.
-    teclas = new Map(teclasBase);
-    pausado = false;
-    ultimasStats = STATS_CERO;
-    fallosIntento = new Map();
-    drill?.restart();
-    await tick();
-    drill?.enfocar();
+  async function empezarDeNuevo(): Promise<void> {
+    descartarIntento();
+    await arrancarDrill();
   }
 
-  function alternarPausa(): void {
-    pausado = !pausado;
-    if (!pausado) {
-      tick().then(() => drill?.enfocar());
-    }
+  /** Repetir tras terminar es otro intento: en el temario toca texto nuevo. */
+  async function repetir(): Promise<void> {
+    const otroTexto = intento.resultado !== null && enTemario;
+    descartarIntento();
+    if (otroTexto) prepararTextoIntento();
+    await arrancarDrill();
   }
 
   /**
-   * Esc desde el campo. Al pausar el campo se desactiva y el foco se iría al
-   * documento: va a «Reanudar», para que Intro devuelva a la práctica.
+   * Para el intento y abre su tarjeta, que es quien se lleva el foco: el campo se
+   * desactiva y, sin eso, el teclado se quedaría en el documento.
    */
-  async function pausarDesdeCampo(): Promise<void> {
-    if (pausado) return;
-    pausado = true;
+  function pausar(motivo: Pregunta = null): void {
+    pregunta = motivo;
+    intento.pausado = true;
+  }
+
+  async function seguir(): Promise<void> {
+    pregunta = null;
+    intento.pausado = false;
     await tick();
-    document.querySelector<HTMLElement>('.pausa-cartel button')?.focus();
+    drill?.enfocar();
   }
 
   async function practicarRefuerzo(ej: EjercicioRefuerzo): Promise<void> {
@@ -776,24 +792,14 @@
   function alCambiarPropias(lista: LeccionPropia[]): void {
     const antes = ejercicio.clave;
     propias = lista;
-    if (ejercicioDe(seleccion, lista).clave !== antes) {
-      if (!result) teclas = new Map(teclasBase);
-      ultimasStats = STATS_CERO;
-    }
+    if (ejercicioDe(seleccion, lista).clave !== antes) intento.descartar();
   }
 
   /** Si se borra la que estaba abierta, se vuelve a un sitio seguro sin cerrar el panel. */
   function alBorrarPropia(id: string): void {
     if (leccionId !== id) return;
     fijarLeccion(resolverLeccion(undefined, superadas, propias, layout));
-    if (vista === 'leccion' && !refuerzo) pausado = false;
-  }
-
-  // El diálogo nativo lleva el foco al primer control, mantiene Tab dentro y
-  // hace inerte el fondo. Al desmontarlo restaura el foco de quien lo abrió.
-  function abrirDialogo(dialogo: HTMLDialogElement): { destroy: () => void } {
-    dialogo.showModal();
-    return { destroy: () => dialogo.close() };
+    if (vista === 'leccion' && !refuerzo) intento.descartar();
   }
 
   function cambiarAjustes(cambios: Partial<Preferencias>): void {
@@ -801,34 +807,32 @@
     prefs = { ...prefs, ...cambios };
   }
 
-  /**
-   * Chromium, y con él WebView2, deja de avisar con `cancel` tras varios Escape y
-   * cierra el diálogo por su cuenta. Sin esto, `panel` seguiría abierto en un diálogo
-   * que ya no es modal: fondo sin inertizar, Tab fuera y Escape sin efecto. Un cierre
-   * nuestro también pasa por aquí, pero para entonces `panel` ya es null.
-   */
-  function alCerrarseDialogo(e: Event): void {
-    const dialogo = e.currentTarget as HTMLDialogElement;
-    if (!panel || dialogo !== dialogoPanel || dialogo.open) return;
-    if (importando) dialogo.showModal();
-    else if (panelLecciones && !panelLecciones.intentarCerrar()) dialogo.showModal();
-    else void cerrarPanelYa();
-  }
-
   /** Lo que se esté escribiendo en «Tus lecciones» no se pierde por un Escape. */
-  async function cerrarPanel(): Promise<void> {
-    if (panelLecciones && !panelLecciones.intentarCerrar()) return;
-    await cerrarPanelYa();
-  }
+  const sePuedeCerrar = (): boolean => !panelLecciones || panelLecciones.intentarCerrar();
 
-  async function cerrarPanelYa(): Promise<void> {
+  async function cerrarPanel(): Promise<void> {
     // El resultado de restaurar una copia se dice en este panel: no puede irse antes.
     if (importando) return;
-    dialogoPanel?.close();
+    dialogo?.cerrar();
     panel = null;
     borradorPanel = null;
     await tick();
-    if (practicando) drill?.enfocar();
+    // Los Ajustes se abren desde la tarjeta de pausa: ahí se vuelve, y no al texto.
+    if (practicando && intento.pausado) document.querySelector<HTMLElement>('.pausa-cartel .primario')?.focus();
+    else if (practicando) drill?.enfocar();
+    // Quien abrió el panel puede haberse ido con lo que cambió dentro.
+    else if (vista === 'inicio' && (!document.activeElement || document.activeElement === document.body)) inicio?.enfocar();
+  }
+
+  function alFallarEscena(err: unknown): void {
+    console.error('[libretype] no se pudo pintar la escena:', err);
+    escenaRota = true;
+  }
+
+  async function copiaDeEmergencia(): Promise<string | null> {
+    const json = await exportarProgreso();
+    if (!json) throw new Error('No hay almacén del que copiar.');
+    return (await guardarFichero(`libretype-progreso-${new Date().toISOString().slice(0, 10)}.json`, json)).ruta;
   }
 </script>
 
@@ -842,304 +846,243 @@
   empujen el contenido hacia abajo.
 -->
 <div class="app" class:compacta>
-  <header class="barra">
-    <h1 class="logo">Libre<span class="logo-type">Type</span></h1>
+  <BarraSuperior
+    modo={!progresoCargado || vista === 'tono' || vista === 'perfil' ? 'entrada'
+      : practicando ? 'practica' : vista === 'inicio' && !escenaRota ? 'inicio' : 'aparte'}
+    {titulo}
+    pausado={intento.pausado}
+    stats={prefs.ocultarMetricas || vista === 'colocacion' ? null : intento.stats}
+    aviso={avisoActualizacion}
+    {panel}
+    hayProgreso={sesiones.length > 0}
+    onInicio={salir}
+    onPausar={() => pausar()}
+    onPanel={(cual) => (panel = panel === cual ? null : cual)}
+    onInstalar={() => void actualizador?.instalar()}
+    onReiniciarApp={() => void actualizador?.reiniciar()}
+  />
 
-    <!-- Antes de elegir el tono, o de saber quién practica, no hay nada que elegir
-         aquí: se vería vacío. -->
-    {#if vista !== 'tono' && vista !== 'perfil'}
-      <SelectorLeccion
-        valor={vista === 'leccion' ? (refuerzo ? 'refuerzo' : leccionId) : vista}
-        deshabilitado={!progresoCargado}
-        {superadas}
-        {porLeccion}
-        seguiaEn={sesiones.length > 0 ? prefs.ultimaLeccion : null}
-        tituloRefuerzo={refuerzo?.titulo ?? null}
-        {propias}
-        onElegir={alElegirEnSelector}
-      />
-    {/if}
-
-    {#if practicando}
-      <div class="controles-intento">
-        <button
-          type="button"
-          class="btn-barra btn-intento"
-          onclick={reiniciarLeccion}
-          aria-label="Reiniciar esta lección"
-        >
-          <!-- El icono acompaña al texto, no lo sustituye: «↺» a secas no lo
-               entiende todo el mundo. -->
-          <span class="ico ico-reiniciar" aria-hidden="true"></span>Reiniciar
-        </button>
-        <button
-          type="button"
-          class="btn-barra btn-intento"
-          class:activo={pausado}
-          onclick={alternarPausa}
-          aria-label={pausado ? 'Reanudar lección' : 'Pausar lección'}
-        >
-          <span class="ico {pausado ? 'ico-seguir' : 'ico-pausa'}" aria-hidden="true"></span>{pausado ? 'Reanudar' : 'Pausar'}
-        </button>
-      </div>
-
-      <!-- Quien se distrae o se agobia con los números puede quitarlos de la vista;
-           el resultado se sigue enseñando al terminar. -->
-      {#if !prefs.ocultarMetricas && vista !== 'colocacion'}
-        <dl class="metricas">
-          <div title={QUE_ES_PPM}><dt>Velocidad</dt><dd>{ultimasStats.wpm}<small>ppm</small></dd></div>
-          <div><dt>Precisión</dt><dd>{ultimasStats.accuracy}<small>%</small></dd></div>
-          <div><dt>Avance</dt><dd>{ultimasStats.typed}<small>/{ejercicio.texto.length}</small></dd></div>
-        </dl>
-      {/if}
-    {/if}
-
-    <div class="acciones">
-      <!--
-        role="status" y no "alert": se anuncia cuando el lector de pantalla
-        termine lo que esté diciendo, no interrumpiendo a media lección. Nunca
-        instala ni reinicia solo; las dos cosas son un clic.
-      -->
-      {#if avisoActualizacion}
-        <div class="actualizacion" role="status">
-          {#if avisoActualizacion.fase === 'disponible'}
-            <button
-              class="primario"
-              onclick={() => void actualizador?.instalar()}
-              title={avisoActualizacion.notas || undefined}
-            >
-              Actualizar <small>a la {avisoActualizacion.version}</small>
-            </button>
-          {:else if avisoActualizacion.fase === 'descargando'}
-            <span class="act-texto">
-              Descargando{avisoActualizacion.pct >= 0 ? ` ${avisoActualizacion.pct}%` : '…'}
-            </span>
-          {:else}
-            <button class="primario" onclick={() => void actualizador?.reiniciar()}>
-              Actualizar <small>y reiniciar</small>
-            </button>
-          {/if}
-        </div>
-      {/if}
-      <button
-        class="btn-barra contorno"
-        aria-expanded={panel === 'progreso'}
-        aria-controls="panel-dialogo"
-        aria-haspopup="dialog"
-        disabled={vista === 'perfil'}
-        onclick={() => { panel = panel === 'progreso' ? null : 'progreso'; }}
-      >
-        Progreso
-      </button>
-      <button
-        class="btn-barra contorno"
-        aria-expanded={panel === 'ajustes'}
-        aria-controls="panel-dialogo"
-        aria-haspopup="dialog"
-        onclick={() => { panel = panel === 'ajustes' ? null : 'ajustes'; }}
-      >
-        Ajustes
-      </button>
-    </div>
-  </header>
+  {#snippet tarjetaPausa()}
+    <TarjetaPausa
+      {pregunta}
+      onSeguir={() => void seguir()}
+      onReiniciar={reiniciar}
+      onAjustes={() => (panel = 'ajustes')}
+      onSalir={salir}
+    />
+  {/snippet}
 
   <main class="escena">
-    {#if !progresoCargado}
-      <p class="note" role="status">Cargando progreso…</p>
-    {:else if vista === 'perfil'}
-      <!-- También aquí el tamaño: es la primera pantalla de un equipo compartido. -->
-      <div class="centrado primera">
-        <TamanoTexto id="tamano-perfil" escala={prefs.escala}
-                     onCambiar={(escala) => (prefs = { ...prefs, escala })} />
-        <QuienPractica {perfiles} onElegir={(id) => void entrarConPerfil(id)} onCrear={crearYEntrar} />
-      </div>
-    {:else if vista === 'tono'}
-      <!-- El tamaño va ya aquí: quien necesita la letra grande no puede tener que
-           leer en pequeño para encontrar dónde se agranda. -->
-      <div class="centrado primera">
-        <TamanoTexto id="tamano-inicio" escala={prefs.escala}
-                     onCambiar={(escala) => (prefs = { ...prefs, escala })} />
-        <SelectorTono onElegir={elegirTono} />
-      </div>
-    {:else if vista === 'cero'}
-      <!-- Quien ya practica ha venido a repasar: vuelve a lo suyo, sin perder el sitio. -->
-      <LeccionCero
-        {layout}
-        textoTerminar={sesiones.length > 0 ? 'Volver a tu lección' : undefined}
-        onTerminar={() => elegirLeccion(
-          sesiones.length > 0 ? resolverLeccion(leccionId, superadas, propias, layout) : catalogo.primera.id,
-        )}
-      />
-    {:else if vista === 'colocacion' && colocacion && colocacion.fase !== 'tramo'}
-      {@const destino = catalogo.ultimaDisponible(superadas, catalogo.cursoDe(colocacion.inicio)?.id)}
-      <PruebaColocacion
-        fase={colocacion.fase}
-        primera={catalogo.leccion(colocacion.inicio)?.title ?? ''}
-        seguirEn={destino.title}
-        abiertas={colocacion.abiertas}
-        completo={inicioDeColocacion(superadas, catalogo.cursoDe(colocacion.inicio)?.id) === null}
-        onEmpezar={empezarColocacion}
-        onSeguir={seguirTrasColocacion}
-      />
-    {:else if vista === 'propio' && enEdicionPropio}
-      <EditorTextoPropio
-        bind:texto={textoPropio}
-        error={errorTextoPropio}
-        onEmpezar={empezarTextoPropio}
-        onGuardarComoLeccion={() => abrirLecciones({ texto: textoPropio })}
-      />
-    {:else}
-      {#if vista === 'continua'}
-        <div class="barra-practica">
-          <label for="selector-nivel-practica">Vocabulario desbloqueado hasta:</label>
-          <SelectConfirmado
-            id="selector-nivel-practica"
-            valor={nivelPractica}
-            pista="Pulsa Intro para usarlo · Esc para volver"
-            onElegir={elegirNivelPractica}
-          >
-            {#each catalogo.lecciones.filter((l) => catalogo.estaDesbloqueada(l.id, superadas)) as l (l.id)}
-              <option value={l.id}>{catalogo.indiceEnCurso(l.id) + 1}. {l.title}</option>
-            {/each}
-          </SelectConfirmado>
-          <button onclick={() => nuevaContinua()}>Nuevo texto</button>
+    <svelte:boundary onerror={alFallarEscena}>
+      {#if !progresoCargado}
+        <p class="note" role="status">Cargando progreso…</p>
+      {:else if vista === 'perfil'}
+        <!-- También aquí el tamaño: es la primera pantalla de un equipo compartido. -->
+        <div class="centrado primera">
+          <TamanoTexto id="tamano-perfil" escala={prefs.escala}
+                       onCambiar={(escala) => (prefs = { ...prefs, escala })} />
+          <QuienPractica {perfiles} onElegir={(id) => void entrarConPerfil(id)} onCrear={crearYEntrar} />
         </div>
-      {:else if vista === 'propio'}
-        <div class="barra-practica">
-          <span class="chip neutro">Practicando tu propio texto ({textoPropioActivo.length} caracteres)</span>
-          <button onclick={cambiarTexto}>Cambiar texto</button>
-        </div>
-      {/if}
-      {#key ejercicio.clave}
-        <Drill
-          bind:this={drill}
+      {:else if vista === 'inicio'}
+        <Inicio
+          bind:this={inicio}
+          {toca}
+          cursoId={catalogo.cursoDe(leccionId)?.id}
+          {superadas}
+          haySesiones={sesiones.length > 0}
           {layout}
-          activo={!panel && !result}
-          {pausado}
-          onReanudar={alternarPausa}
-          onPausar={pausarDesdeCampo}
-          ignorarRepeticion={prefs.ignorarRepeticion}
-          target={ejercicio.texto}
-          titulo={ejercicio.titulo}
-          explicacion={ejercicio.explicacion}
-          cobertura={ejercicio.cobertura}
-          idioma={ejercicio.idioma}
-          espacioJusto={prefs.escala >= 1.4}
-          movimiento={prefs.movimiento}
-          animaciones={prefs.movimiento === 'reducido' ? 'reducidas' : 'normales'}
-          {dominios}
-          onDone={terminada}
-          onTecla={anotarTecla}
-          onStats={(s) => (ultimasStats = s)}
+          alias={perfiles.length > 1 ? aliasActivo : ''}
+          propia={propiaReciente}
+          ceroEnPaso={recuerdos.cero !== 'hecha' && recuerdos.paso > 0 ? recuerdos.paso + 1 : null}
+          onLeccion={(id) => void elegirLeccion(id)}
+          onModo={abrirModo}
+          onCero={abrirCero}
+          onColocacion={abrirColocacion}
+          onCambiarPersona={() => (vista = 'perfil')}
+          onTraerCopia={() => (panel = 'progreso')}
         />
-      {/key}
-    {/if}
+      {:else if vista === 'tono'}
+        <!-- El tamaño va ya aquí: quien necesita la letra grande no puede tener que
+             leer en pequeño para encontrar dónde se agranda. -->
+        <div class="centrado primera">
+          <TamanoTexto id="tamano-inicio" escala={prefs.escala}
+                       onCambiar={(escala) => (prefs = { ...prefs, escala })} />
+          <SelectorTono onElegir={elegirTono} />
+        </div>
+      {:else if vista === 'cero'}
+        <LeccionCero
+          {layout}
+          textoTerminar={sesiones.length > 0 ? 'Volver a tu lección' : undefined}
+          pasoInicial={recuerdos.cero === 'hecha' ? 0 : recuerdos.paso}
+          onPaso={(paso) => { if (recuerdos.cero !== 'hecha') recuerdos = recordar(perfilActivo, { paso }); }}
+          onTerminar={terminarCero}
+        />
+      {:else if vista === 'colocacion' && colocacion && colocacion.fase !== 'tramo'}
+        {@const destino = catalogo.ultimaDisponible(superadas, catalogo.cursoDe(colocacion.inicio)?.id)}
+        <PruebaColocacion
+          fase={colocacion.fase}
+          primera={catalogo.leccion(colocacion.inicio)?.title ?? ''}
+          seguirEn={destino.title}
+          abiertas={colocacion.abiertas}
+          completo={inicioDeColocacion(superadas, catalogo.cursoDe(colocacion.inicio)?.id) === null}
+          onEmpezar={empezarColocacion}
+          onSeguir={seguirTrasColocacion}
+        />
+      {:else if vista === 'propio' && enEdicionPropio}
+        <EditorTextoPropio
+          bind:texto={textoPropio}
+          error={errorTextoPropio}
+          onEmpezar={empezarTextoPropio}
+          onGuardarComoLeccion={() => abrirLecciones({ texto: textoPropio })}
+        />
+      {:else}
+        {#if vista === 'continua'}
+          <div class="barra-practica">
+            <label for="selector-nivel-practica">Con lo aprendido hasta:</label>
+            <SelectConfirmado
+              id="selector-nivel-practica"
+              valor={nivelPractica}
+              pista="Pulsa Intro para usarlo · Esc para volver"
+              onElegir={elegirNivelPractica}
+            >
+              {#each catalogo.lecciones.filter((l) => catalogo.estaDesbloqueada(l.id, superadas)) as l (l.id)}
+                <option value={l.id}>{catalogo.indiceEnCurso(l.id) + 1}. {l.title}</option>
+              {/each}
+            </SelectConfirmado>
+            <button onclick={() => nuevaContinua()}>Nuevo texto</button>
+          </div>
+        {:else if vista === 'propio'}
+          <div class="barra-practica">
+            <span class="chip neutro">Practicando tu propio texto ({textoPropioActivo.length} caracteres)</span>
+            <button onclick={cambiarTexto}>Cambiar texto</button>
+          </div>
+        {/if}
+        {#key ejercicio.clave}
+          <Drill
+            bind:this={drill}
+            {layout}
+            activo={!panel && !intento.resultado}
+            pausado={intento.pausado}
+            {tarjetaPausa}
+            onPausar={() => pausar()}
+            ignorarRepeticion={prefs.ignorarRepeticion}
+            target={ejercicio.texto}
+            {titulo}
+            explicacion={ejercicio.explicacion}
+            cobertura={ejercicio.cobertura}
+            idioma={ejercicio.idioma}
+            espacioJusto={prefs.escala >= 1.4}
+            movimiento={prefs.movimiento}
+            animaciones={prefs.movimiento === 'reducido' ? 'reducidas' : 'normales'}
+            {dominios}
+            onDone={terminada}
+            onTecla={anotarTecla}
+            onStats={(s) => (intento.stats = s)}
+          />
+        {/key}
+      {/if}
+
+      {#snippet failed(_error, reset)}
+        <EscenaRota onInicio={async () => { await irAInicio(); reset(); }} onGuardarCopia={copiaDeEmergencia} />
+      {/snippet}
+    </svelte:boundary>
   </main>
 
-  {#if result}
+  {#if intento.resultado}
     <ResultadoLeccion
-      stats={result.stats}
-      record={result.record}
-      celebra={result.record && prefs.tono === 'juego'}
+      stats={intento.resultado.stats}
+      record={intento.resultado.record}
+      celebra={intento.resultado.record && prefs.tono === 'juego'}
       franja={prefs.tono === 'juego'}
       {voz}
       {avance}
       nota={notaResultado}
-      {errorGuardado}
+      errorGuardado={intento.errorGuardado}
       repaso={repasoResultado}
       costaron={costaronResultado}
       refuerzoTeclas={refuerzoResultado}
-      logro={result.logro}
-      onRepetir={again}
+      logro={intento.resultado.logro}
+      onRepetir={repetir}
+      onInicio={() => void irAInicio()}
     />
   {/if}
 
   <RecordatorioPausa
     minutos={prefs.recordatorioPausa}
-    practicando={progresoCargado && practicando && !pausado && !panel && !result}
+    practicando={progresoCargado && practicando && !intento.pausado && !panel && !intento.resultado}
   />
 
   {#if panel}
-    <!-- El <dialog> ocupa la ventana y pinta el velo; la caja va centrada
-         encima. Así el velo no depende de que ::backdrop herede los tokens. -->
-    <dialog
-      id="panel-dialogo"
-      class="panel"
-      bind:this={dialogoPanel}
-      use:abrirDialogo
-      aria-label={panel === 'ajustes' ? 'Ajustes' : panel === 'lecciones' ? 'Tus lecciones' : 'Progreso'}
-      oncancel={(e) => { e.preventDefault(); cerrarPanel(); }}
-      onclose={alCerrarseDialogo}
+    <!-- Con más de un perfil, el título dice de quién es lo que se enseña. -->
+    <PanelSuperpuesto
+      bind:this={dialogo}
+      ancho={panel === 'progreso' ? 'normal' : panel}
+      etiqueta={panel === 'ajustes' ? 'Ajustes' : panel === 'lecciones' ? 'Tus lecciones' : 'Progreso'}
+      titulo={(panel === 'ajustes' ? 'Ajustes' : panel === 'lecciones' ? 'Tus lecciones' : voz.progreso)
+        + (panel !== 'ajustes' && perfiles.length > 1 && aliasActivo ? ` · ${aliasActivo}` : '')}
+      bloqueado={importando}
+      {sePuedeCerrar}
+      onCerrar={() => void cerrarPanel()}
     >
-      <div class="panel-caja" class:caja-ajustes={panel === 'ajustes'} class:caja-lecciones={panel === 'lecciones'}>
-      <div class="panel-cab">
-        <!-- Con más de un perfil, el título dice de quién es lo que se enseña. -->
-        <h2 tabindex="-1">{panel === 'ajustes' ? 'Ajustes' : panel === 'lecciones' ? 'Tus lecciones' : voz.progreso}{#if panel !== 'ajustes' && perfiles.length > 1 && aliasActivo}{' · '}{aliasActivo}{/if}</h2>
-        <button onclick={cerrarPanel} disabled={importando}>Cerrar</button>
-      </div>
-
-      <div class="panel-cuerpo">
-        {#if panel === 'lecciones'}
-          <LeccionesPropias
-            bind:this={panelLecciones}
-            {almacen}
-            lecciones={propias}
-            {layout}
-            {porLeccion}
-            borradorInicial={borradorPanel}
-            onCambio={alCambiarPropias}
-            onBorrada={alBorrarPropia}
-            onPracticar={elegirLeccion}
-            onCerrar={cerrarPanelYa}
+      {#if panel === 'lecciones'}
+        <LeccionesPropias
+          bind:this={panelLecciones}
+          {almacen}
+          lecciones={propias}
+          {layout}
+          {porLeccion}
+          borradorInicial={borradorPanel}
+          onCambio={alCambiarPropias}
+          onBorrada={alBorrarPropia}
+          onPracticar={elegirLeccion}
+          onCerrar={cerrarPanel}
+        />
+      {:else if panel === 'ajustes'}
+        <PanelAjustes
+          {prefs}
+          onCambiar={cambiarAjustes}
+          layoutId={layout.id}
+          {aprendidas}
+          {gestorDelSistema}
+          {actualizador}
+          {estadoAct}
+          onProbarSonido={(cual, volumen) => sonido[cual](volumen)}
+        />
+      {:else}
+        <Progreso
+          {sesiones}
+          lecciones={catalogo.lecciones}
+          leccionesPropias={propias}
+          {tipoAlmacen}
+          {errorAlmacen}
+          {almacen}
+          teclas={intento.teclas}
+          cursoActual={catalogo.cursoDe(leccionId)?.id}
+          {layout}
+          onBorrar={borrarProgreso}
+          onExportar={exportarProgreso}
+          onImportar={importarProgreso}
+          onPracticarRefuerzo={practicarRefuerzo}
+          onGestionarLecciones={() => abrirLecciones()}
+          onIrAPracticar={cerrarPanel}
+          alias={perfiles.length > 1 ? aliasActivo : ''}
+          leccionActual={vista === 'leccion' && !refuerzo ? leccionId : null}
+          celebra={prefs.tono === 'juego'}
+        />
+        <!-- Con SQLite caído los perfiles de verdad no se pueden leer: no se gestionan. -->
+        {#if !errorAlmacen && perfiles.length > 0}
+          <Perfiles
+            {perfiles}
+            activo={perfilActivo}
+            onCambiar={(id) => void cambiarDePerfil(id)}
+            onCrear={crearPerfil}
+            onRenombrar={renombrarPerfil}
+            onBorrar={borrarPerfil}
           />
-        {:else if panel === 'ajustes'}
-          <PanelAjustes
-            {prefs}
-            onCambiar={cambiarAjustes}
-            layoutId={layout.id}
-            {aprendidas}
-            {gestorDelSistema}
-            {actualizador}
-            {estadoAct}
-            onProbarSonido={(cual, volumen) => sonido[cual](volumen)}
-          />
-        {:else}
-          <Progreso
-            {sesiones}
-            lecciones={catalogo.lecciones}
-            leccionesPropias={propias}
-            {tipoAlmacen}
-            {errorAlmacen}
-            {almacen}
-            {teclas}
-            cursoActual={catalogo.cursoDe(leccionId)?.id}
-            {layout}
-            onBorrar={borrarProgreso}
-            onExportar={exportarProgreso}
-            onImportar={importarProgreso}
-            onPracticarRefuerzo={practicarRefuerzo}
-            onGestionarLecciones={() => abrirLecciones()}
-            onIrAPracticar={cerrarPanelYa}
-            alias={perfiles.length > 1 ? aliasActivo : ''}
-            leccionActual={vista === 'leccion' && !refuerzo ? leccionId : null}
-            celebra={prefs.tono === 'juego'}
-          />
-          <!-- Con SQLite caído los perfiles de verdad no se pueden leer: no se gestionan. -->
-          {#if !errorAlmacen && perfiles.length > 0}
-            <Perfiles
-              {perfiles}
-              activo={perfilActivo}
-              onCambiar={(id) => void cambiarDePerfil(id)}
-              onCrear={crearPerfil}
-              onRenombrar={renombrarPerfil}
-              onBorrar={borrarPerfil}
-            />
-          {/if}
-          <Informe alias={aliasActivo || 'este equipo'} {sesiones} {teclas} />
         {/if}
-      </div>
-      </div>
-    </dialog>
+        <Informe alias={aliasActivo || 'este equipo'} {sesiones} teclas={intento.teclas} />
+      {/if}
+    </PanelSuperpuesto>
   {/if}
 </div>
 
@@ -1161,137 +1104,6 @@
     position: relative;
   }
 
-  .barra {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    flex-wrap: wrap;
-    padding: var(--space-2) var(--space-4);
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
-  }
-  .logo {
-    margin: 0;
-    font-size: var(--text-cifra);
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-  }
-  /* Solo el color separa «Type», pero no comunica nada: es la marca. */
-  .logo-type { color: var(--accent-ink); }
-
-  /* Las métricas van en bloque, sobre fondo hundido. La barra no puede ganar
-     altura con ello: aprietan el interlineado y caben en --target-min. */
-  .metricas {
-    display: flex;
-    gap: var(--space-4);
-    margin: 0;
-    padding: calc(var(--space-1) / 2) var(--space-3);
-    background: var(--surface-sunken);
-    border-radius: var(--radius);
-  }
-  /* Ancho reservado: que las cifras crezcan no puede mover el resto de la barra. */
-  .metricas div { display: flex; flex-direction: column; min-width: 5ch; }
-  .metricas dt { font-size: var(--text-xs); color: var(--fg-muted); line-height: 1.1; }
-  .metricas dd {
-    margin: 0; font-size: var(--text-cifra); font-weight: 700; line-height: 1;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .metricas small { font-size: var(--text-xs); font-weight: 500; color: var(--fg-muted); }
-
-  .controles-intento { display: flex; gap: var(--space-1); }
-  .btn-intento {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding-inline: var(--space-3);
-    white-space: nowrap;
-  }
-  /* Iconos dibujados con CSS y no con caracteres: así no entran en el nombre
-     accesible ni en el textContent del botón. */
-  .ico { display: inline-block; flex: none; width: 1em; height: 1em; }
-  .ico-reiniciar::before {
-    content: '↺';
-    content: '↺' / '';
-    display: block;
-    font-size: 1.25em;
-    line-height: 0.8;
-    font-weight: 700;
-  }
-  .ico-pausa {
-    width: 0.8em;
-    border-left: 0.28em solid currentColor;
-    border-right: 0.28em solid currentColor;
-  }
-  .ico-seguir {
-    width: 0.8em;
-    background: currentColor;
-    clip-path: polygon(10% 0, 100% 50%, 10% 100%);
-  }
-
-  .acciones { display: flex; gap: var(--space-2); margin-left: auto; align-items: center; }
-
-  /* El aviso de versión nueva vive con los demás botones de la barra y solo
-     aparece cuando hay algo que hacer. Ocupa sitio en una barra que ya va
-     justa, así que el texto es corto y el detalle va en el <small>. */
-  .actualizacion { display: flex; align-items: center; }
-  /* El principal (base.css), a la medida de la barra: sin el alto de más ni el
-     canto, que aquí se lo quitarían al teclado. */
-  .actualizacion button {
-    white-space: nowrap;
-    min-height: var(--target-min);
-    padding-inline: var(--space-3);
-    box-shadow: none;
-  }
-  /* El color no es lo que lo distingue: el texto ya dice qué hace. */
-  .actualizacion small { font-size: var(--text-xs); opacity: 0.9; }
-  .act-texto {
-    font-size: var(--text-sm);
-    color: var(--fg-muted);
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Sin la marca, la barra cabe en una fila a 1024 y deja sitio al aviso: la
-     ventana ya dice cómo se llama la aplicación. Sigue en el árbol. */
-  @media (max-width: 1100px) {
-    .logo, .actualizacion small {
-      position: absolute; width: 1px; height: 1px;
-      overflow: hidden; clip-path: inset(50%);
-    }
-  }
-
-  /* Letra grande: dos filas de barra como mucho. Fuera lo que se repite (la marca,
-     las etiquetas de unas métricas que ya llevan su unidad, el relleno de los
-     botones), porque cada píxel de aquí se lo quita al teclado. */
-  .compacta .logo, .compacta .metricas dt {
-    position: absolute; width: 1px; height: 1px;
-    overflow: hidden; clip-path: inset(50%);
-  }
-  .compacta .barra { padding: calc(var(--space-1) / 2) var(--space-2); gap: calc(var(--space-1) / 2) var(--space-2); }
-  .compacta .barra button { padding: 0 var(--space-3); }
-  /* Dos filas siempre, no «las que quepan»: si dependiera del ancho de las métricas,
-     pasar de 100% a 99% cambiaría la barra de altura a mitad de lección. */
-  .compacta .barra > :global(.selector) { flex-basis: 45%; }
-  .compacta .barra :global(select) { padding-block: 0; }
-  .compacta .barra-practica { flex-wrap: nowrap; margin-bottom: calc(var(--space-1) / 2); }
-  .compacta .barra-practica > :global(.confirmado) { flex: 1 1 0; }
-  .compacta .barra-practica :global(select) { padding-block: 0; }
-  .compacta .barra-practica label, .compacta .barra-practica > span {
-    position: absolute; width: 1px; height: 1px;
-    overflow: hidden; clip-path: inset(50%);
-  }
-  .compacta .barra-practica button { padding: 0 var(--space-3); white-space: nowrap; }
-  .compacta .metricas { gap: var(--space-3); padding-block: 0; }
-  .compacta .metricas dd { font-size: var(--text-base); line-height: 1.3; }
-  .compacta .btn-intento { gap: var(--space-1); }
-  .compacta .actualizacion small {
-    position: absolute; width: 1px; height: 1px;
-    overflow: hidden; clip-path: inset(50%);
-  }
-  .compacta .escena { padding: var(--space-1) var(--space-2); }
-
   .escena {
     min-height: 0;
     display: grid;
@@ -1306,81 +1118,17 @@
        Desplazarse es malo; recortar contenido y que nadie lo encuentre es peor. */
     overflow-y: auto;
   }
+  .compacta .escena { padding: var(--space-1) var(--space-2); }
   .escena:has(> .barra-practica) { grid-template-rows: auto minmax(0, 1fr); }
   /* `safe`: si no cabe, centrar dejaría la parte de arriba donde no se puede llegar. */
   .centrado { align-self: safe center; justify-self: center; max-width: 72ch; }
   .primera { display: grid; gap: var(--space-6); }
   .compacta .primera { gap: var(--space-3); }
 
-  /* --- Panel superpuesto -------------------------------------------------
-   * El <dialog> ocupa la ventana y pinta el velo (--scrim), y la caja va
-   * centrada encima, igual que el diálogo de resultado. El velo va en el propio
-   * diálogo y no en ::backdrop porque este no hereda los tokens en todos los
-   * WebKit que soportamos. */
-  dialog {
-    color: var(--fg);
-    max-width: none;
-    max-height: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  dialog::backdrop { background: transparent; }
-  .panel {
-    position: fixed; inset: 0;
-    width: 100%; height: 100%;
-    display: grid; place-items: center;
-    background: var(--scrim);
-    padding: var(--space-4);
-  }
-
-  /* El ancho va en función de `--ui-scale`, como la letra: fijo, al 200% cabían
-     dos palabras por línea y el panel de progreso medía casi 8000px de alto. */
-  .panel-caja {
-    width: min(calc(60rem * var(--ui-scale)), 100%);
-    max-height: 100%;
-    min-height: 0;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    overflow: hidden;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-panel);
-  }
-  /* Ajustes va en dos columnas al 100% (una con la letra grande). */
-  .panel-caja.caja-ajustes { width: min(calc(65rem * var(--ui-scale)), 100%); }
-  .panel-caja.caja-lecciones { width: min(calc(44rem * var(--ui-scale)), 100%); }
-  .panel-cab {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-4) var(--space-6);
-    border-bottom: 1px solid var(--border);
-  }
-  .panel-cab h2 { margin: 0; font-size: calc(1.5rem * var(--ui-scale)); line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
-  /* El panel sí se desplaza por dentro: es lo que evita que lo haga la página. */
-  .panel-cuerpo {
-    min-height: 0;
-    overflow-y: auto;
-    padding: var(--space-4) var(--space-6) var(--space-6);
-    display: grid;
-    gap: var(--space-6);
-    align-content: start;
-  }
-  .compacta .panel { padding: var(--space-2); }
-  .compacta .panel-cab { padding: var(--space-2) var(--space-4); }
-  .compacta .panel-cuerpo { padding: var(--space-3) var(--space-4) var(--space-4); }
-  @media (forced-colors: active) {
-    .panel-caja { border-color: CanvasText; }
-  }
-
   .note { margin: 0; font-size: var(--text-sm); color: var(--fg-muted); }
 
-  /* Pantallas bajas: la barra se aprieta para dejarle sitio al teclado. */
   @media (max-height: 620px) {
-    .barra { padding: var(--space-1) var(--space-3); }
     .escena { padding: var(--space-2) var(--space-3); }
-    .metricas { gap: var(--space-3); }
   }
 
   .barra-practica {
@@ -1392,4 +1140,12 @@
     color: var(--fg-muted);
     flex-wrap: wrap;
   }
+  .compacta .barra-practica { flex-wrap: nowrap; margin-bottom: calc(var(--space-1) / 2); }
+  .compacta .barra-practica > :global(.confirmado) { flex: 1 1 0; }
+  .compacta .barra-practica :global(select) { padding-block: 0; }
+  .compacta .barra-practica label, .compacta .barra-practica > span {
+    position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip-path: inset(50%);
+  }
+  .compacta .barra-practica button { padding: 0 var(--space-3); white-space: nowrap; }
 </style>

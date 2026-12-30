@@ -80,7 +80,7 @@ export const PASOS: Paso[] = [
       // Horizonte realista, sin cifras: una cifra sería una meta que se puede incumplir.
       'Aprender a escribir sin mirar lleva unas semanas, un rato cada día. Más vale poco y a menudo que mucho de golpe.',
       'Habrá un tramo en el que parezca que no avanzas. Le pasa a todo el mundo y forma parte del aprendizaje: si sigues practicando, se pasa.',
-      'Ya puedes ponerte a practicar. Esta pantalla sigue en el selector de lección, en «Antes de empezar», por si quieres repasarla.',
+      'Ya puedes ponerte a practicar. Esta pantalla sigue en Inicio, en «Antes de empezar», por si quieres repasarla.',
     ],
     guia: REPOSO,
   },

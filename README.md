@@ -15,7 +15,7 @@ Construido sobre **Tauri v2**, **Svelte 5** y **Rust**, LibreType combina la lig
 - **Retirada progresiva de ayudas visuales**: El teclado en pantalla actúa como apoyo inicial. A medida que el alumno demuestra dominio sobre una tecla (precisión ≥ 90 % y al menos 8 intentos), su letra se desvanece y se sustituye por un punto discreto para romper el hábito de buscar la tecla en la pantalla.
 - **Tono y preferencias respetuosas**: Evita la *design disqualification* (la sensación de exclusión al enfrentarse a interfaces infantiles o condescendientes). Permite alternar entre tono sobrio y tono lúdico por preferencia explícita (sin preguntar jamás la edad).
 - **Accesibilidad desde los cimientos**: Diseñada siguiendo las pautas WCAG 2.2 y el estándar europeo EN 301 549 (RD 1112/2018), aunque sin auditoría externa. Escalado de interfaz (100 % a 200 %), tipografía para dislexia, modos de alto contraste, reducción de movimiento y ningún estado transmitido únicamente por color.
-- **Tus propias lecciones**: Crea, edita, duplica, practica y borra lecciones con el texto que quieras desde *Tus lecciones*, en el selector de lección. Se pueden exportar e importar como fichero JSON para pasárselas a otra persona, sin red. Cada carácter se comprueba contra la distribución elegida y, si alguno no se puede teclear, se indica cuál y dónde. No desbloquean el temario ni hacen que el teclado retire letras (ver `AGENTS.md`).
+- **Tus propias lecciones**: Crea, edita, duplica, practica y borra lecciones con el texto que quieras desde *Tus lecciones*, en Inicio. Se pueden exportar e importar como fichero JSON para pasárselas a otra persona, sin red. Cada carácter se comprueba contra la distribución elegida y, si alguno no se puede teclear, se indica cuál y dónde. No desbloquean el temario ni hacen que el teclado retire letras (ver `AGENTS.md`).
 - **Privacidad y persistencia local**: Sin cuentas de usuario, sin telemetría ni servidores remotos; lo único que se consulta por internet es si hay versión nueva, y se puede desactivar. El progreso y las sesiones se guardan localmente en SQLite (`tauri-plugin-sql`), con respaldo automático en `localStorage` en entorno de desarrollo web.
 
 ---
@@ -38,7 +38,7 @@ Para garantizar un funcionamiento consistente y robusto en cualquier sistema ope
 
 ## Arquitectura: lecciones y cursos
 
-El temario son datos (`src/lib/lecciones/cursos/`) y se consulta siempre a través de `src/lib/lecciones/catalogo.ts`. Para añadir un curso basta con crear su fichero de datos y añadirlo a `cursos/index.ts`: el selector, el progreso y las comprobaciones de coherencia (`garantias.ts`) lo recogen sin tocar nada más.
+El temario son datos (`src/lib/lecciones/cursos/`) y se consulta siempre a través de `src/lib/lecciones/catalogo.ts`. Para añadir un curso basta con crear su fichero de datos y añadirlo a `cursos/index.ts`: el camino de Inicio, el progreso y las comprobaciones de coherencia (`garantias.ts`) lo recogen sin tocar nada más.
 
 Las lecciones personalizadas se guardan en SQLite (migración 3) o, en el navegador, en `localStorage`. Al exportar en la aplicación de escritorio, el fichero se guarda en tu carpeta de Descargas y se muestra la ruta completa. El formato es JSON versionado:
 

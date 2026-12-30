@@ -79,13 +79,13 @@ dificultad de su lección.
 |---|---|---|
 | 2.1 | **Tamaño de texto desde la primera pantalla**, Ctrl+/Ctrl− y valores fijos | **Hecho** |
 | 2.2 | **Tema de alto contraste** propio y `prefers-contrast: more` | **Hecho.** Medido en `accesibilidad.test.ts` leyendo las paletas de `tokens.css` |
-| 2.3 | **Temario visual** en un panel de tarjetas | **Descartado.** #75 resolvió el mismo problema con `SelectConfirmado` y `SelectorLeccion`, que agrupa por curso |
+| 2.3 | **Temario visual** en un panel de tarjetas | **Hecho.** Se descartó con #75 y se reabrió: el desplegable resolvía elegir, no orientarse. Ahora es la pantalla de Inicio, con lo que toca y el camino por etapas |
 | 2.4 | **Progreso comparado con uno mismo**, resumen y gráfica | **Hecho.** Gráfica SVG con nombre y descripción; la tabla sigue como alternativa |
 | 2.5 | **Fase de fluidez** | **Hecho.** Un tipo más de `Seleccion`; la meta es el ritmo propio |
 | 2.6 | `Esc` pausa desde el campo; un solo «Empezar de nuevo»; aviso de lo que quita Texto propio | **Hecho.** `Esc`. Lo demás ya no aplica: #75 rehízo la barra y el editor de texto propio |
 | 2.7 | **Temblor y ergonomía** | **Hecho.** Filtro de rebote opcional, recordatorio de pausa y longitud de los textos. **Falta probar.** Falta la prueba a mano de «Tildes» con teclado físico y el filtro puesto |
 | 2.8 | **Ver varias palabras por delante** también al 200% | **Falta probar.** La línea del cursor va siempre arriba y caben dos líneas a 1280×800 al 200%. En ventanas más bajas al 200% sigue viéndose una entera y asoma la siguiente: darle dos obliga a quitarle alto al teclado, y eso hay que decidirlo mirándolo |
-| 2.9 | **Prueba de colocación opcional** | **Hecho.** Desde el selector, nunca por edad |
+| 2.9 | **Prueba de colocación opcional** | **Hecho.** Desde Inicio, nunca por edad |
 | 2.10 | **Prueba manual registrada** con Orca, VoiceOver y NVDA | **Falta probar.** El guion está en `docs/prueba-lectores-pantalla.md`. **No se ha ejecutado** con ningún lector |
 
 **Falta para darla por cerrada:** las cuatro vistas al 100% y al 200% miradas

@@ -26,6 +26,19 @@ export interface Lesson {
 }
 
 /**
+ * Un tramo del curso con nombre, para que el camino no sea una lista de dieciséis.
+ * Solo sirve para orientarse: no cambia el orden ni lo que se desbloquea.
+ */
+export interface Etapa {
+  titulo: string;
+  /**
+   * Identificador de su primera lección. Llega hasta donde empiece la etapa siguiente,
+   * así que una lección nueva al final del curso cae sola en la última.
+   */
+  desde: string;
+}
+
+/**
  * Un recorrido completo. Cada curso se desbloquea por su cuenta y acumula sus
  * propias teclas: lo aprendido en otro curso no le cuenta al alfabeto de este.
  */
@@ -53,4 +66,6 @@ export interface Curso {
    * dos garantías se aplican a todo el curso.
    */
   finAlfabeto?: string;
+  /** Las etapas, en orden. Sin ellas, el camino enseña el curso seguido. */
+  etapas?: readonly Etapa[];
 }

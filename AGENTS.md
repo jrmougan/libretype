@@ -149,8 +149,7 @@ Cómo se sostiene:
 - `.app` ocupa `100dvh` con `overflow: clip`, **no `hidden`**: una caja con
   `hidden` se sigue desplazando por programa, y enfocar un campo de captura fuera
   de vista movía la aplicación entera (al 200% la lección cero quedaba en blanco).
-  La barra de arriba lleva el selector de lección, las métricas en vivo y los
-  botones; sustituyó a diez botones que ocupaban dos filas.
+  La barra de arriba lleva Inicio, el título, dos cifras discretas y Pausar.
 - **El teclado absorbe la diferencia**: es lo último de la rejilla y se lleva el
   espacio que sobra. El SVG escala solo, así que encoger no lo rompe.
 - **Ajustes y progreso son paneles superpuestos**, no bloques en el flujo:
@@ -177,11 +176,11 @@ sacrificio explícito** y conviene respetarlo:
    nadie lo encuentre es peor.
 
 A partir del 140% (`espacioJusto`) hay **modo compacto** en la barra, la lección y
-la lección cero: cada fila cuesta el doble, así que se aparta de la vista lo que
-se repite (la marca, las etiquetas de métricas con unidad, el título que ya está
-en el selector) sin sacarlo del árbol de accesibilidad, y la barra son siempre dos
-filas: si dependiera de lo que cabe, pasar de 100% a 99% de precisión la cambiaría
-de altura a mitad de lección. Medido con Chromium y WebKit: la práctica cabe sin
+la lección cero: cada fila cuesta el doble, así que se aparta de la vista lo que se
+repite (las etiquetas de métricas con unidad, la marca si hay aviso) sin sacarlo del
+árbol de accesibilidad, y la barra es siempre una sola fila: si dependiera de lo que
+cabe, pasar de 100% a 99% de precisión la cambiaría de altura a mitad de lección. Lo
+que cede es el título, que parte en dos líneas y se recorta. Medido con Chromium y WebKit: la práctica cabe sin
 desplazarse a 1280x800 y 1024x640, también al 200%. Con la barra extra de práctica
 continua o texto propio, a 1024x640 al 200% sobran unos 50px y actúa el paso 4.
 
@@ -200,6 +199,41 @@ del texto sigue siendo una línea: subirlo a dos le quita alto al teclado, y eso
 se decide sin medir las cuatro vistas.
 
 Al tocar esta zona, comprobar las cuatro vistas al 100% y al 200%.
+
+## Inicio, el camino y la barra
+
+`components/Inicio.svelte` es a donde se llega al abrir y a donde se vuelve de todo.
+Sustituye a un `<select>` de 22 opciones que servía para elegir, no para orientarse:
+con dos lecciones superadas se reabría la segunda y nadie decía qué tocaba. **Esta
+pantalla sí se desplaza**; la práctica no.
+
+- **Un solo botón principal**, con lo que toca (`catalogo.queToca()`: la última lección
+  si está abierta y sin superar; si no, la más avanzada disponible), y recibe el foco.
+- `Camino.svelte` pinta las lecciones por etapas. Las cerradas **no van desactivadas**:
+  se enfocan, se leen y al pulsarlas dicen qué falta. El estado va en icono y en texto.
+- El avance se dice en lecciones. Ni rachas, ni puntos, ni velocidad, ni el umbral.
+- El alias, con varios perfiles, se dice aquí y no en la barra.
+- Los nombres de los modos salen de `lecciones/modos.ts`: el botón de Inicio y el título
+  de la práctica tienen que ser el mismo.
+- «Progreso» no está en la barra hasta que hay sesiones, y por eso Inicio lleva entonces
+  un enlace para traer una copia: sin él, un equipo nuevo no podría restaurarla.
+
+**La barra de práctica** (`BarraSuperior.svelte`) solo lleva Inicio, el título (único, y
+el `h1`), velocidad y precisión —una raya hasta 20 caracteres— y Pausar. Empezar de
+nuevo, Ajustes y salir están en `TarjetaPausa.svelte`, sobre el texto y sin mover nada.
+**Un intento con más de 20 caracteres no se tira sin preguntar**, y el foco va siempre a
+lo que no pierde nada. El aviso de actualización no sale durante la práctica: reiniciar
+se saltaría esa pregunta. Sigue al volver a Inicio.
+
+`intento.svelte.ts` es el único sitio que descarta o guarda un intento. Cada forma de
+salir llevaba su copia y alguna olvidaba quitar la pausa.
+
+Lo que se recuerda de una persona y no es progreso (la lección cero y su último texto
+propio) está en `recuerdos.ts`, por perfil y en localStorage. Se va con el perfil;
+«Borrar progreso» se lleva el texto, pero no devuelve a nadie a la lección cero.
+
+La escena va en un `<svelte:boundary>`: si no se puede pintar, sale `EscenaRota.svelte`
+en lugar de una ventana en blanco.
 
 ## Tono y preferencias
 
@@ -303,9 +337,10 @@ Tres cosas deliberadas que no hay que "optimizar":
   se la evalúa.
 - **El texto es largo a propósito.** Al contrario que el tópico del onboarding,
   las personas mayores sí leen las instrucciones, y son buena parte del público.
-- **Se llega sola la primera vez** (cuando no hay ninguna sesión guardada) pero
-  sigue accesible desde la navegación, porque la investigación dice que hay que
-  poder volver a las instrucciones, no solo verlas una vez.
+- **Se llega sola la primera vez**, y solo hasta terminarla o irse a Inicio, que cuenta
+  como saltársela. Dejada a medias, se vuelve al mismo paso. Sigue accesible desde el
+  camino, porque la investigación dice que hay que poder volver a las instrucciones, no
+  solo verlas una vez.
 
 Cada paso interactivo tiene salida (*Saltar esta comprobación*) por si una tecla
 no responde: nunca se puede quedar nadie encallado.
@@ -381,8 +416,9 @@ y cierre. `mayusculas` no lleva puntuación porque todavía no se ha enseñado.
 **Añadir una lección:** añade el objeto a su curso. Los identificadores no se
 reordenan ni se renombran sin entrada en `equivalencias.ts`.
 
-**Añadir un curso:** crea `cursos/mi-curso.ts` (con su `idioma`, que es lo que dice
-la cifra de cobertura), ponlo en `cursos/index.ts`, y ya está: el selector le da un grupo, el progreso le da filas y `catalogo.test.ts` lo
+**Añadir un curso:** (con `etapas` si es largo: título y lección en la que empieza;
+sin ellas, el camino lo muestra seguido) crea `cursos/mi-curso.ts` (con su `idioma`, que es lo que dice
+la cifra de cobertura), ponlo en `cursos/index.ts`, y ya está: el camino lo pinta, el progreso le da filas y `catalogo.test.ts` lo
 somete a `comprobarCurso()` sin escribir ningún test. Cada curso se desbloquea por
 su cuenta y acumula su propio alfabeto, y el refuerzo solo pide palabras del curso
 que se está siguiendo. Los identificadores de lección son únicos
@@ -400,7 +436,7 @@ Todas entran por `lecciones/ejercicio.ts` como un tipo más de `Seleccion`, para
   costa de la precisión. No fija marca global: sus textos no se comparan con nada.
 - **Prueba de colocación** (`lecciones/colocacion.ts`): para quien ya escribe algo.
   Tramos cortos, uno por lección, que se guardan como **sesiones normales de esa
-  lección**; es el catálogo de siempre quien la abre. Se ofrece desde el selector,
+  lección**; es el catálogo de siempre quien la abre. Se ofrece desde Inicio,
   nunca por edad, y no enseña cifras.
 
 ### Lecciones personalizadas
@@ -496,8 +532,8 @@ Reglas que están ahí por algo:
   actualizaciones» y está esperando respuesta. Sin red no puede aparecer un
   aviso que nadie pidió.
 - **El aviso de la barra no añade altura.** Está medido a 1280 y 1024 de ancho, al
-  100% y al 200%: por debajo de 1100px la marca y el detalle del `<small>` salen
-  de la vista y le dejan el hueco, y al 200% el `<small>` tampoco se ve, aunque
+  100% y al 200%: por debajo de 1100px el detalle del `<small>` sale de la vista, y al
+  200% también la marca, y le dejan el hueco; al 200% el `<small>` tampoco se ve, aunque
   sigue para el lector de pantalla. Si se le añade texto hay que volver a medirlo, porque el orden de
   sacrificio de la ventana no se negocia.
 - **La comprobación es la única petición de red de la aplicación**, y por eso
@@ -720,7 +756,8 @@ con la aplicación montada, que cada pieza de las fases 0 a 3 del `ROADMAP.md` e
 conectada. Tecleando en una lección ya practicada hay que escribir el texto que se
 enseña, no `leccion.text`: a partir del segundo intento es uno nuevo. Para terminar una
 lección con fallos, `conFallos()` de `src/pruebas/teclear.ts`: como el cursor espera,
-`'x'.repeat(n)` no acaba nunca.
+`'x'.repeat(n)` no acaba nunca. Para moverse por la aplicación montada,
+`src/pruebas/navegar.ts`, que pulsa los botones de verdad.
 
 `progreso.test.ts` cubre la agregación y los dos almacenes; el caso que más
 importa es que un intento rápido y lleno de fallos no fije récord.

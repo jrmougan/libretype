@@ -6,7 +6,7 @@
  * lección, y cada tramo escrito con la precisión del objetivo abre su lección.
  * Se para en el primero que cueste.
  *
- * Se ofrece a quien la elija desde el selector, **nunca por edad**: no hay
+ * Se ofrece a quien la elija desde Inicio, **nunca por edad**: no hay
  * pregunta sobre quién eres, solo una opción para quien crea que ya sabe.
  *
  * **No cambia el esquema ni inventa un mecanismo de desbloqueo.** Cada tramo se

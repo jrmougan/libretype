@@ -1,6 +1,8 @@
-import appSvelte from "../App.svelte?raw";
+import caminoSvelte from "./components/Camino.svelte?raw";
+import barraSvelte from "./components/BarraSuperior.svelte?raw";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import panelSvelte from "./components/PanelSuperpuesto.svelte?raw";
 import drillSvelte from "./components/Drill.svelte?raw";
 import resultadoSvelte from "./components/ResultadoLeccion.svelte?raw";
 import leccionCeroSvelte from "./components/LeccionCero.svelte?raw";
@@ -149,13 +151,13 @@ describe("Accesibilidad visual (WCAG 2.2)", () => {
   });
 
   describe("Issue #11: Accesibilidad de paneles y modales", () => {
-    it("App.svelte: los botones de Progreso y Ajustes apuntan a aria-controls='panel-dialogo'", () => {
-      expect(appSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*Progreso\s*<\/button>/);
-      expect(appSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*Ajustes\s*<\/button>/);
+    it("BarraSuperior: los botones de Progreso y Ajustes apuntan a aria-controls='panel-dialogo'", () => {
+      expect(barraSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*<Icono nombre="progreso" \/>Progreso\s*<\/button>/);
+      expect(barraSvelte).toMatch(/<button[\s\S]*?aria-controls="panel-dialogo"[\s\S]*?>\s*<Icono nombre="ajustes" \/>Ajustes\s*<\/button>/);
     });
 
-    it("App.svelte: el panel lateral tiene id='panel-dialogo'", () => {
-      expect(appSvelte).toContain('id="panel-dialogo"');
+    it("PanelSuperpuesto: el panel tiene id='panel-dialogo'", () => {
+      expect(panelSvelte).toContain('id="panel-dialogo"');
     });
 
     it("ResultadoLeccion: el diálogo de resultado anuncia estado con aria-live y aria-describedby", () => {
@@ -210,8 +212,8 @@ describe("lo que escribe el alumno no ensancha el panel «Tus lecciones»", () =
 describe("un título sin espacios no ensancha la lección", () => {
   // La validación admite un nombre de fichero como título. Sin esto, `.drill` crecía
   // hasta sacar el teclado por la derecha: medido, jsdom no maqueta, ver AGENTS.md.
-  it.each([".cab h2", ".focus"])("%s puede partir cualquier palabra", (selector) => {
-    const estilo = drillSvelte.slice(drillSvelte.indexOf("<style"));
+  it.each([[".titulo", barraSvelte], [".focus", drillSvelte]])("%s puede partir cualquier palabra", (selector, fuente) => {
+    const estilo = fuente.slice(fuente.indexOf("<style"));
     const regla = estilo.match(new RegExp(`(?:^|\\n)\\s*${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`))?.[1];
     expect(regla).toContain("overflow-wrap: anywhere");
   });
@@ -339,6 +341,16 @@ describe("Paleta: texto sobre sus fondos (WCAG 1.4.3, 4,5:1)", () => {
       for (const fondo of ["--accent-soft", "--ok-bg", "--pending-bg", "--error-bg"]) par("--fg", fondo);
     });
 
+    it(`${tema}: el estado de una lección del camino, también con el ratón encima`, () => {
+      // «Superada» en --ok y «Disponible» en --accent-ink. Con el ratón el fondo es el
+      // hundido, donde --ok no llega: ahí «Superada» pasa a --fg.
+      par("--ok", "--surface");
+      par("--accent-ink", "--surface");
+      par("--accent-ink", "--surface-sunken");
+      par("--fg", "--surface-sunken");
+      expect(caminoSvelte).toMatch(/\.superada:hover \.estado \{ color: var\(--fg\); \}/);
+    });
+
     it(`${tema}: el contorno de controles llega a 3:1 (WCAG 1.4.11)`, () => {
       for (const fondo of ["--bg", "--surface", "--surface-sunken"]) {
         expect(contrast(t("--border-strong"), t(fondo))).toBeGreaterThanOrEqual(3);
@@ -449,6 +461,11 @@ describe("Alto contraste propio", () => {
         for (const fondo of ["--accent-soft", "--ok-bg", "--pending-bg", "--error-bg"]) {
           expect(contrast(t["--fg"], t[fondo]), `--fg sobre ${fondo}`).toBeGreaterThanOrEqual(7);
         }
+      });
+
+      it("el estado de una lección del camino también se lee con el ratón encima", () => {
+        expect(contrast(t["--fg"], t["--surface-sunken"])).toBeGreaterThanOrEqual(7);
+        expect(contrast(t["--accent-ink"], t["--surface-sunken"])).toBeGreaterThanOrEqual(7);
       });
 
       it("la letra atenuada de una tecla casi dominada sigue a 4,5:1 o más", () => {

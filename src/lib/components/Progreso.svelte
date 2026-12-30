@@ -36,7 +36,8 @@
     teclas?: ReadonlyMap<string, EstadoTecla>;
     /** El curso que se está siguiendo: el refuerzo solo pide lo que se ha visto en él. */
     cursoActual?: string;
-    onBorrar: () => void;
+    /** Rechaza si no se ha podido: lo borrado a medias hay que contarlo aquí. */
+    onBorrar: () => void | Promise<void>;
     onExportar?: () => Promise<string> | string;
     onImportar?: (json: string, modo: ModoImportacion) => Promise<ResultadoRestauracion | void> | ResultadoRestauracion | void;
     onPracticarRefuerzo?: (ejercicio: EjercicioRefuerzo) => void;
@@ -164,10 +165,20 @@
     void enfocar('.borrar .pedir');
   }
 
-  function borrarDeVerdad(): void {
-    onBorrar();
+  async function borrarDeVerdad(): Promise<void> {
     confirmando = false;
-    void enfocar('.importar');
+    mensajeEstado = null;
+    try {
+      await onBorrar();
+      void enfocar('.importar');
+    } catch (err) {
+      console.warn('[libretype] no se pudo borrar el progreso:', err);
+      mensajeEstado = {
+        tipo: "error",
+        texto: "No se ha podido borrar todo el progreso. Lo que ves aquí es lo que sigue guardado; puedes volver a intentarlo.",
+      };
+      void enfocar('.borrar .pedir');
+    }
   }
 
   const fecha = (iso: string) =>

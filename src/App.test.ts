@@ -55,6 +55,11 @@ describe('captura y paneles', () => {
       terminadaEn: new Date(ahora - (i === 0 && antigua ? 20 : 4 - i) * 86400000).toISOString(),
     }));
     localStorage.setItem('libretype.sesiones', JSON.stringify(sesiones));
+    // Con todo ya dominado: si hubiera un logro que contar, iría él y no el repaso.
+    const dominada = { intentos: 20, aciertos: 20, msTotal: 20 * 250 };
+    localStorage.setItem('libretype.teclas', JSON.stringify(
+      ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'KeyE', 'KeyO', 'Space'].map((c) => [c, dominada]),
+    ));
     guardar({ ...POR_DEFECTO, tono: 'sobrio', ultimaLeccion: LESSONS[1].id });
     app = mount(App, { target: document.body });
     await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
@@ -67,7 +72,7 @@ describe('captura y paneles', () => {
     await tick();
     const repasar = boton('Repasar lo aprendido');
     expect(Boolean(repasar)).toBe(antigua);
-    expect(boton('Siguiente lección')).toBeDefined();
+    expect(boton(`Siguiente: ${LESSONS[2].title}`)).toBeDefined();
     if (antigua) {
       repasar.click();
       await tick();
@@ -120,7 +125,7 @@ describe('captura y paneles', () => {
     expect(document.querySelector('dialog')).toBeNull();
   });
 
-  it.each(['Repetir', 'Siguiente lección'])('abre el resultado como diálogo y permite %s', async (accion) => {
+  it.each(['Repetir', `Siguiente: ${LESSONS[1].title}`])('abre el resultado como diálogo y permite %s', async (accion) => {
     completar();
     const dialogo = document.querySelector('dialog')!;
     expect(dialogo.open).toBe(true);
@@ -161,7 +166,7 @@ describe('captura y paneles', () => {
       this.open = false;
     });
 
-    boton('Siguiente lección').click();
+    boton(`Siguiente: ${LESSONS[1].title}`).click();
     await tick();
 
     // En WKWebView, retirar primero el campo hace que la restauración nativa
@@ -270,7 +275,7 @@ describe('experiencia de producto (#21, #23, #24)', () => {
     expect(dialogo).not.toBeNull();
     const btnPrimario = dialogo?.querySelector('button.primario');
     expect(btnPrimario?.textContent).toContain('Repetir');
-    expect(boton('Siguiente lección')).toBeUndefined();
+    expect(dialogo?.textContent).not.toContain('Siguiente');
     boton('Inicio', dialogo!).click();
     await tick();
     expect(estado(LESSONS[1].id)).toBe('Se abre al superar la anterior');
@@ -283,7 +288,7 @@ describe('experiencia de producto (#21, #23, #24)', () => {
     const dialogo = document.querySelector('dialog#dialogo-resultado');
     expect(dialogo).not.toBeNull();
     const btnPrimario = dialogo?.querySelector('button.primario');
-    expect(btnPrimario?.textContent).toContain('Siguiente');
+    expect(btnPrimario?.textContent).toBe(`Siguiente: ${LESSONS[1].title}`);
   });
 
   it('permite empezar de nuevo el intento en marcha desde la pausa (#24)', async () => {

@@ -136,13 +136,15 @@ export function resumirGlobal(sesiones: readonly Sesion[]): ResumenGlobal {
   };
 }
 
-/** ¿Este resultado mejora la marca anterior de esa lección? */
+/**
+ * ¿Este resultado mejora la marca anterior de esa lección? Sin una marca anterior no
+ * hay nada que mejorar: el primer intento limpio la fija, pero no es un récord.
+ */
 export function esRecord(previo: ResumenLeccion | undefined, s: Sesion): boolean {
   if (s.pctAcierto < PCT_MINIMO_PARA_RECORD) return false;
-  // Un texto de una letra se acaba con 0 ppm: eso no es una marca, ni siquiera la primera.
-  if (s.ppm <= 0 || !tieneMarcaPropia(s.leccion)) return false;
-  if (!previo) return true;
-  return s.ppm > previo.mejorPpm;
+  if (!tieneMarcaPropia(s.leccion)) return false;
+  // `mejorPpm` se queda en 0 mientras ningún intento haya llegado al acierto mínimo.
+  return previo !== undefined && previo.mejorPpm > 0 && s.ppm > previo.mejorPpm;
 }
 
 function diasEntre(fechaA: string, fechaB: string): number {

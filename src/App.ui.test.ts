@@ -7,8 +7,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import App from './App.svelte';
-import ResultadoLeccion from './lib/components/ResultadoLeccion.svelte';
-import type { Stats } from './lib/keyboard/engine';
 import { VOCES } from './lib/voz';
 import appSvelte from './App.svelte?raw';
 import panelSvelte from './lib/components/PanelSuperpuesto.svelte?raw';
@@ -48,9 +46,12 @@ async function practicar(prefs: Partial<Preferencias> = {}, leccion: string = ca
 
 const campo = (): HTMLTextAreaElement => document.querySelector('textarea.capture')!;
 
-async function teclear(texto: string): Promise<void> {
+/** `en` es el momento del evento, que es de donde sale la velocidad. */
+async function teclear(texto: string, en?: number): Promise<void> {
   campo().value = texto;
-  campo().dispatchEvent(new InputEvent('input', { bubbles: true }));
+  const e = new InputEvent('input', { bubbles: true });
+  if (en !== undefined) Object.defineProperty(e, 'timeStamp', { value: en });
+  campo().dispatchEvent(e);
   flushSync();
   await tick();
 }
@@ -183,7 +184,9 @@ describe('después de terminar', () => {
     await practicar({}, 'propia:mia');
     await teclear(TEXTO);
     expect(botones()).toEqual(['Tus lecciones', 'Repetir', 'Inicio']);
-    expect(document.activeElement?.textContent?.trim()).toBe('Tus lecciones');
+    // El foco empieza en el título y pasa al principal cuando ya responde.
+    expect(document.activeElement?.id).toBe('resultado-titulo');
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Tus lecciones'));
 
     boton('Tus lecciones').click();
     await tick();
@@ -195,40 +198,36 @@ describe('después de terminar', () => {
     expect(campo().value).toBe('');
   });
 
-  it('con el temario terminado ofrece ver el progreso: nunca un callejón', async () => {
+  it('repetir la última lección ofrece coger soltura: nunca un callejón', async () => {
     const ultima = catalogo.lecciones[catalogo.lecciones.length - 1];
     const sesiones = catalogo.lecciones.map((l) => ({ ...SESION, leccion: l.id, pctAcierto: 95 }));
     await practicar({}, ultima.id, sesiones);
     // Ya practicada: el texto puede ser uno nuevo, así que se teclea el que se enseña.
     await teclear(document.getElementById(campo().getAttribute('aria-describedby')!)!.textContent!.replace(/^Texto: /, ''));
-    expect(botones()).toEqual(['Ver tu progreso', 'Repetir', 'Inicio']);
+    expect(botones()).toEqual(['Coger soltura', 'Repetir', 'Inicio']);
   });
 
   it('por debajo del objetivo lo primero es repetir, sin regañar', async () => {
     await practicar({}, 'propia:mia');
     await teclear(conFallos(TEXTO));
-    // Con todo fallado se ofrece además practicar las teclas que costaron, detrás.
-    expect(botones()).toEqual(['Repetir', 'Tus lecciones', 'Inicio', 'Practicar estas teclas']);
+    // Con todo fallado se ofrece además practicar lo que costó, por su nombre: solo la A,
+    // que es para lo que hay palabras con lo aprendido hasta aquí.
+    expect(botones()).toEqual(['Repetir', 'Tus lecciones', 'Practicar la A', 'Inicio']);
     expect(document.querySelector('#dialogo-resultado .primario')?.textContent?.trim()).toBe('Repetir');
   });
 });
 
 describe('el diálogo de resultado (dirección visual 1a)', () => {
   it('el tono tranquilo no lleva franja, y el récord va en su chip con la palabra', async () => {
-    const dialogo = mount(ResultadoLeccion, {
-      target: document.body,
-      props: {
-        stats: { wpm: 20, accuracy: 100, correct: 10, typed: 10, elapsedMs: 6000 } satisfies Stats,
-        record: true, celebra: false, voz: VOCES.sobrio, avance: null, onRepetir: () => {},
-      },
-    });
-    flushSync();
+    await practicar({}, 'propia:mia', [{ ...SESION, leccion: 'propia:mia', pctAcierto: 95, ppm: 1 }]);
+    // Con dos momentos separados hay velocidad que comparar con la marca de 1 ppm.
+    await teclear(TEXTO.slice(0, 1), 1000);
+    await teclear(TEXTO, 2000);
     expect(document.querySelector('#dialogo-resultado .franja')).toBeNull();
     const chip = document.querySelector('#dialogo-resultado .chip-record');
     expect(chip?.textContent).toContain('★');
     expect(chip?.textContent).toContain('Récord');
     expect(document.getElementById('resultado-titulo')?.textContent).toBe(VOCES.sobrio.record);
-    await unmount(dialogo);
   });
 
   it('con el tono de celebración lleva la franja de los dedos, que es decorativa', async () => {
@@ -237,20 +236,17 @@ describe('el diálogo de resultado (dirección visual 1a)', () => {
     expect(document.querySelector('#dialogo-resultado .franja')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('la tarjeta de precisión solo se pinta de acierto cuando lo es', async () => {
+  it('precisión y velocidad van en una frase pequeña, igual haya ido como haya ido', async () => {
     await practicar({}, 'propia:mia');
     await teclear(TEXTO);
-    expect(document.querySelectorAll('#resultado-desc .cifra')).toHaveLength(2);
-    expect(document.querySelector('#resultado-desc .cifra-ok')?.textContent).toContain('100%');
-    // Leído de corrido sigue siendo una frase, no dos cifras sueltas.
-    expect(document.querySelector('#resultado-desc')?.textContent?.replace(/\s+/g, ' '))
-      .toMatch(/\d+ palabras por minuto, 100% de precisión\./);
+    const cifras = () => document.querySelector('#resultado-desc .cifras')!;
+    expect(cifras().textContent?.replace(/\s+/g, ' ').trim()).toMatch(/^100% de precisión, \d+ palabras? por minuto\.$/);
+    const clase = cifras().className;
     boton('Repetir').click();
     await tick();
     await teclear(conFallos(TEXTO));
-    expect(document.querySelector('#resultado-desc .cifra-ok')).toBeNull();
-    expect(document.querySelector('#resultado-desc')?.textContent).toContain('de precisión');
-    // Sin récord no hay chip.
+    expect(cifras().textContent).toContain('0% de precisión');
+    expect(cifras().className).toBe(clase);
     expect(document.querySelector('#dialogo-resultado .chip-record')).toBeNull();
   });
 });

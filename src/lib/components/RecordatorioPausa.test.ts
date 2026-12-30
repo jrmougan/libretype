@@ -1,71 +1,61 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { Descanso } from '../descanso.svelte';
 import RecordatorioPausa from './RecordatorioPausa.svelte';
 
-let componente: ReturnType<typeof RecordatorioPausa> | undefined;
+describe('cuándo toca descansar', () => {
+  let dejar: () => void = () => {};
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { dejar(); vi.useRealTimers(); });
 
-beforeEach(() => { vi.useFakeTimers(); });
+  function contar(minutos: number, practicando = true): Descanso {
+    const d = new Descanso();
+    dejar = d.contar(() => practicando, () => minutos, 1000);
+    return d;
+  }
 
-afterEach(async () => {
-  if (componente) await unmount(componente);
-  componente = undefined;
-  document.body.replaceChildren();
-  vi.useRealTimers();
-});
-
-function montar(props: { minutos: number; practicando: boolean }): void {
-  componente = mount(RecordatorioPausa, { target: document.body, props: { ...props, pasoMs: 1000 } });
-  flushSync();
-}
-
-const aviso = (): HTMLElement | null => document.querySelector('.recordatorio');
-function pasar(ms: number): void {
-  vi.advanceTimersByTime(ms);
-  flushSync();
-}
-
-describe('RecordatorioPausa.svelte', () => {
-  it('avisa al llegar a los minutos elegidos, sin diálogo ni robar el foco', () => {
-    const campo = document.createElement('textarea');
-    document.body.append(campo);
-    campo.focus();
-    montar({ minutos: 15, practicando: true });
-    pasar(15 * 60000 - 1000);
-    expect(aviso()).toBeNull();
-    pasar(1000);
-    expect(aviso()?.getAttribute('role')).toBe('status');
-    expect(aviso()?.textContent).toContain('pausa');
-    expect(document.activeElement).toBe(campo);
-    expect(document.querySelector('dialog')).toBeNull();
-  });
-
-  it('no dice cuánto tiempo lleva: es una sugerencia, no un control de uso', () => {
-    montar({ minutos: 15, practicando: true });
-    pasar(15 * 60000);
-    expect(aviso()?.textContent).not.toMatch(/\d/);
+  it('toca al llegar a los minutos elegidos', () => {
+    const d = contar(15);
+    vi.advanceTimersByTime(15 * 60000 - 1000);
+    expect(d.toca(15)).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(d.toca(15)).toBe(true);
   });
 
   it('no cuenta el tiempo sin practicar', () => {
-    montar({ minutos: 15, practicando: false });
-    pasar(60 * 60000);
-    expect(aviso()).toBeNull();
+    const d = contar(15, false);
+    vi.advanceTimersByTime(60 * 60000);
+    expect(d.toca(15)).toBe(false);
   });
 
-  it('con 0 minutos no avisa nunca', () => {
-    montar({ minutos: 0, practicando: true });
-    pasar(120 * 60000);
-    expect(aviso()).toBeNull();
+  it('con 0 minutos no toca nunca', () => {
+    const d = contar(0);
+    vi.advanceTimersByTime(120 * 60000);
+    expect(d.toca(0)).toBe(false);
   });
 
-  it('«Vale» lo cierra y la cuenta empieza de nuevo', () => {
-    montar({ minutos: 15, practicando: true });
-    pasar(15 * 60000);
-    aviso()!.querySelector('button')!.click();
+  it('una vez dicho, la cuenta empieza de nuevo', () => {
+    const d = contar(15);
+    vi.advanceTimersByTime(20 * 60000);
+    d.empezar();
+    expect(d.toca(15)).toBe(false);
+    vi.advanceTimersByTime(15 * 60000 - 1000);
+    expect(d.toca(15)).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(d.toca(15)).toBe(true);
+  });
+});
+
+describe('RecordatorioPausa.svelte', () => {
+  it('es una frase: ni botón, ni diálogo, ni cuánto tiempo se lleva', async () => {
+    const c = mount(RecordatorioPausa, { target: document.body, props: { id: 'x' } });
     flushSync();
-    expect(aviso()).toBeNull();
-    pasar(15 * 60000 - 1000);
-    expect(aviso()).toBeNull();
-    pasar(1000);
-    expect(aviso()).not.toBeNull();
+    const aviso = document.querySelector('.recordatorio')!;
+    expect(aviso.textContent).toContain('descansar');
+    expect(aviso.textContent).not.toMatch(/\d/);
+    expect(aviso.querySelector('button, dialog')).toBeNull();
+    // Va dentro de la región viva del resultado o descrito por la tarjeta: no abre otra.
+    expect(aviso.hasAttribute('role')).toBe(false);
+    await unmount(c);
   });
 });

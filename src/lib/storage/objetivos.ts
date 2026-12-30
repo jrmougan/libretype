@@ -35,6 +35,11 @@ export const OBJETIVO_PENDIENTE =
   `Objetivo: ${PCT_OBJETIVO}% de precisión. ` +
   'Puedes repetir a tu ritmo para desbloquear la siguiente lección.';
 
+/** Lo mismo en la última lección del curso, donde ya no queda ninguna por desbloquear. */
+export const OBJETIVO_PENDIENTE_ULTIMA =
+  `Objetivo: ${PCT_OBJETIVO}% de precisión. ` +
+  'Puedes repetir a tu ritmo para completar el temario.';
+
 /** Nota del panel de progreso, justo encima de la tabla de lecciones. */
 export const OBJETIVO_PANEL =
   `Objetivo: terminar cada lección con al menos un ${PCT_OBJETIVO}% de precisión ` +
@@ -59,6 +64,22 @@ export function leccionesSuperadas(
     .map((s) => idCanonico(s.leccion))
     // Solo el catálogo: ni práctica libre, ni retiradas, ni lecciones personalizadas.
     .filter((id) => catalogo.tiene(id)));
+}
+
+/**
+ * Cuántos intentos seguidos de esta lección, contando el último, se han quedado por
+ * debajo del objetivo. Repetir lo mismo una tercera vez no ayuda a nadie: a partir del
+ * segundo, el resultado propone antes un refuerzo corto. Lo que se practique en medio
+ * no rompe la cuenta. `sesiones` va en orden de llegada.
+ */
+export function seguidosSinLlegar(sesiones: readonly Sesion[], leccion: string): number {
+  let seguidos = 0;
+  for (let i = sesiones.length - 1; i >= 0; i--) {
+    if (idCanonico(sesiones[i].leccion) !== leccion) continue;
+    if (alcanzaObjetivo(sesiones[i].pctAcierto)) break;
+    seguidos++;
+  }
+  return seguidos;
 }
 
 /** El recorte del respaldo local nunca debe volver a bloquear una lección. */

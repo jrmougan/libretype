@@ -213,7 +213,8 @@ describe('las teclas que más costaron en el intento', () => {
     await practicar();
     await teclear(textoMostrado());
     expect(dialogo()).not.toContain('costaron');
-    expect(boton('Practicar estas teclas')).toBeUndefined();
+    expect([...document.querySelectorAll('#dialogo-resultado button')].map((b) => b.textContent))
+      .toEqual([`Siguiente: ${catalogo.lecciones[1].title}`, 'Repetir', 'Inicio']);
   });
 
   it('nombra las teclas falladas, sin reprender, y ofrece practicarlas', async () => {
@@ -221,9 +222,10 @@ describe('las teclas que más costaron en el intento', () => {
     await teclearFallando('lf');
     expect(dialogo()).toContain('Las teclas que más costaron esta vez:');
     expect(dialogo()).toMatch(/la L y la F|la F y la L/);
-    expect(dialogo()).toContain('Es normal; se asientan practicando.');
+    expect(dialogo()).toContain('Es normal; se asienta practicando.');
 
-    boton('Practicar estas teclas').click();
+    [...document.querySelectorAll<HTMLButtonElement>('#dialogo-resultado button')]
+      .find((b) => /^Practicar (la L y la F|la F y la L)$/.test(b.textContent!))!.click();
     await tick();
     await tick();
     expect(document.querySelector('#dialogo-resultado')).toBeNull();
@@ -382,16 +384,16 @@ describe('teclas recién dominadas', () => {
     await practicar();
     expect(textoMostrado()).toContain('k');
     await teclear(textoMostrado());
-    expect(logro()).toBe('Ya escribes sin mirar la K.');
+    expect(logro()).toBe('La K ya te sale con soltura: en el teclado verás un punto en su lugar.');
   });
 
-  it('muchas de golpe se cuentan en vez de enumerarse', async () => {
+  it('el espacio no sale en el logro: conserva su rótulo, y no habrá ningún punto que ver', async () => {
     // El texto revisado de la primera lección, que no cambia: la a, la l, la s, la d
     // y el espacio salen de sobra para dominarse en un solo intento limpio.
     await practicar({}, [{ ...SESION, leccion: 'practica-continua' }]);
     expect(textoMostrado()).toBe(catalogo.primera.text);
     await teclear(textoMostrado());
-    expect(logro()).toMatch(/^Ya escribes sin mirar \d+ teclas nuevas\.$/);
+    expect(logro()).toBe('La L, la A, la S y la D ya te salen con soltura: en el teclado verás un punto en su lugar.');
   });
 
   it('sin ninguna tecla nueva dominada no se dice nada', async () => {

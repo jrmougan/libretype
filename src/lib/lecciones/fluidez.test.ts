@@ -133,7 +133,6 @@ describe('la fluidez como un ejercicio más', () => {
     expect(e.texto).toBe('de la que');
     expect(e.clave).toBe('fluidez:3');
     expect(e.explicacion).toBe(explicacionFluidez(18));
-    expect(e.cobertura).toBe('');
   });
 
   it('alimenta el dominio, pero no fija marcas: sus textos no se comparan con los demás', () => {

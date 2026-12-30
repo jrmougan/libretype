@@ -109,12 +109,12 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
 
     const resultadoTitulo = document.getElementById('resultado-titulo');
     expect(resultadoTitulo?.textContent).toBeTruthy();
-    // En tono 'juego' debe incluir felicitación y la estrella de récord. La
-    // estrella va en su chip, con la palabra: el récord no se dice solo con color.
-    expect(resultadoTitulo?.textContent).toContain('¡Nunca habías ido tan rápido en esta lección!');
-    const chipRecord = document.querySelector('#dialogo-resultado .chip-record');
-    expect(chipRecord?.textContent).toContain('★');
-    expect(chipRecord?.textContent).toContain('Récord');
+    // La primera vez se celebra haberla superado, con las teclas aprendidas dibujadas.
+    // No es un récord: no había ninguna marca que mejorar.
+    expect(resultadoTitulo?.textContent).toBe('¡Lección superada!');
+    expect(document.querySelector('#dialogo-resultado .chip-record')).toBeNull();
+    expect([...document.querySelectorAll('#dialogo-resultado .tecla')].map((t) => t.textContent))
+      .toEqual([...LESSONS[0].nuevas.toUpperCase()]);
     // La franja con los colores de los dedos es del tono con celebración.
     expect(document.querySelector('#dialogo-resultado .franja')?.getAttribute('aria-hidden')).toBe('true');
 

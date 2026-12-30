@@ -14,8 +14,7 @@
   import Progreso from './lib/components/Progreso.svelte';
   import PruebaColocacion from './lib/components/PruebaColocacion.svelte';
   import QuienPractica from './lib/components/QuienPractica.svelte';
-  import RecordatorioPausa from './lib/components/RecordatorioPausa.svelte';
-  import ResultadoLeccion, { type Accion } from './lib/components/ResultadoLeccion.svelte';
+  import ResultadoLeccion from './lib/components/ResultadoLeccion.svelte';
   import SelectConfirmado from './lib/components/SelectConfirmado.svelte';
   import SelectorTono from './lib/components/SelectorTono.svelte';
   import TarjetaPausa, { type Pregunta } from './lib/components/TarjetaPausa.svelte';
@@ -31,8 +30,8 @@
   import { nombreModo, type Modo } from './lib/lecciones/modos';
   import { LIMITES, type Borrador, type LeccionPropia } from './lib/lecciones/personalizadas';
   import { caracteresEscribibles, normalizarTextoLibre } from './lib/lecciones/texto';
-  import { generarRefuerzoDeTeclas, type EjercicioRefuerzo } from './lib/refuerzo';
-  import { enumerar, nombreTecla } from './lib/fallos';
+  import { charDeCodigo, generarRefuerzoDeTeclas, type EjercicioRefuerzo } from './lib/refuerzo';
+  import { Descanso } from './lib/descanso.svelte';
   import { Intento, sesionDe } from './lib/intento.svelte';
   import type { Stats } from './lib/keyboard/engine';
   import { contarDominadas, mapaDeDominio } from './lib/keyboard/dominio';
@@ -43,9 +42,10 @@
   import { guardarFichero } from './lib/ficheros';
   import { cargarRecuerdos, olvidarPerfil, olvidarPractica, recordar, SIN_RECUERDOS, type Recuerdos } from './lib/recuerdos';
   import { leerPolitica } from './lib/politica';
+  import { decidirResultado, type DatosResultado, type Destino } from './lib/resultado';
   import { leccionesOxidadas } from './lib/storage/repaso';
   import { esRecord, resumirLecciones, type Sesion } from './lib/storage/progreso';
-  import { leccionesSuperadas, OBJETIVO_PENDIENTE } from './lib/storage/objetivos';
+  import { leccionesSuperadas, seguidosSinLlegar } from './lib/storage/objetivos';
   import {
     aplicar, cargar, guardar as guardarPrefs, PALABRAS_POR_LONGITUD, palabrasPorTexto, POR_DEFECTO,
     type Preferencias, type Tono,
@@ -108,6 +108,8 @@
   let escenaRota = $state(false);
   /** Lo que se está preguntando en la tarjeta de pausa antes de tirar el intento. */
   let pregunta = $state<Pregunta>(null);
+  /** Lo que se hará si se contesta que sí a cambiar de texto. */
+  let alCambiarDeTexto: () => void = () => {};
 
   /** Los perfiles de este equipo y cuál está practicando. Ver `storage/almacen.ts`. */
   let perfiles = $state<Perfil[]>([]);
@@ -119,6 +121,8 @@
 
   /** La prueba de colocación en curso; solo cuenta mientras `vista` es 'colocacion'. */
   let colocacion = $state<Colocacion | null>(null);
+  /** Algún tramo de esa prueba no se guardó: que el siguiente sí no lo arregla. */
+  let errorColocacion = $state(false);
 
   /** Tandas de fluidez: el texto, la clave para rehacer la práctica y el ritmo con el que se compara. */
   let textoFluidez = $state('');
@@ -206,40 +210,83 @@
   /** Con la letra grande cada fila cuesta el doble: barra y lección se aprietan. */
   const compacta = $derived(prefs.escala >= 1.4);
 
-  /** Cómo se sigue al terminar: cada tipo de ejercicio tiene el suyo, y ninguno es un callejón. */
-  const avance = $derived.by<Accion | null>(() => {
-    if (vista === 'continua') return { texto: 'Nuevo texto', onclick: () => void nuevaContinua() };
-    if (vista === 'fluidez') return { texto: 'Otra tanda', onclick: () => void nuevaFluidez() };
-    if (vista === 'propio') return { texto: 'Cambiar texto', onclick: cambiarTexto };
-    if (refuerzo) return { texto: 'Volver a la lección', onclick: () => void elegirLeccion(leccionId) };
-    if (siguiente) return { texto: voz.siguiente, onclick: () => void elegirLeccion(siguiente.id) };
-    if (esIdPropio(leccionId)) return { texto: 'Tus lecciones', onclick: () => abrirDesdeResultado('lecciones') };
-    return { texto: 'Ver tu progreso', onclick: () => abrirDesdeResultado('progreso') };
-  });
-  const notaResultado = $derived.by(() => {
-    // La tanda se valora contra el ritmo de las anteriores, no contra una cifra.
-    if (vista === 'fluidez') return intento.resultado
-      ? valorarTanda(intento.resultado.stats.wpm, intento.resultado.stats.accuracy, ritmoFluidez) : null;
-    if (!enTemario) return null;
-    if (!superadas.has(leccionId)) return OBJETIVO_PENDIENTE;
-    return catalogo.siguiente(leccionId)
-      ? 'Lección superada. Puedes pasar a la siguiente lección.'
-      : 'Lección superada. Has completado el temario.';
-  });
-  const repasoResultado = $derived<Accion | null>(
-    enTemario && leccionesOxidadas(sesiones, undefined, leccionId).length > 0
-      ? { texto: nombreModo('continua'), onclick: () => void activarContinua() }
-      : null,
-  );
-
-  /** Las teclas del intento, dichas como en una frase, y un ejercicio hecho con ellas. */
-  const costaronResultado = $derived(enumerar(intento.resultado?.costaron.map((t) => t.nombre) ?? []));
-  const refuerzoResultado = $derived.by<Accion | null>(() => {
+  /** Un ejercicio corto con las teclas que más han costado en el intento que acaba. */
+  const refuerzoResultado = $derived.by<EjercicioRefuerzo | null>(() => {
     const costaron = intento.resultado?.costaron ?? [];
-    if (costaron.length === 0) return null;
-    const ej = generarRefuerzoDeTeclas(costaron, superadas, layout, catalogo.cursoDe(leccionId)?.id);
-    return ej ? { texto: voz.refuerzo, onclick: () => void practicarRefuerzo(ej) } : null;
+    return costaron.length > 0
+      ? generarRefuerzoDeTeclas(costaron, superadas, layout, catalogo.cursoDe(leccionId)?.id) : null;
   });
+  /** Qué se dice al terminar y qué se ofrece: lo decide `lib/resultado.ts`. */
+  const vistaResultado = $derived.by(() => {
+    const { resultado } = intento;
+    if (!resultado) return null;
+    const leccion = catalogo.leccion(leccionId);
+    const curso = catalogo.cursoDe(leccionId);
+    const modo: DatosResultado['modo'] = vista === 'continua' || vista === 'fluidez' || vista === 'propio' ? vista
+      : refuerzo ? 'refuerzo' : enTemario ? 'leccion' : 'propia';
+    return decidirResultado({
+      modo, resultado, layout,
+      texto: ejercicio.texto,
+      tono: prefs.tono,
+      temario: enTemario && leccion && curso ? {
+        leccion,
+        siguiente: siguiente ?? null,
+        esUltima: catalogo.siguiente(leccionId) === undefined,
+        finAlfabeto: curso.finAlfabeto === leccionId,
+        idioma: curso.idioma,
+        seguidosSinLlegar: seguidosSinLlegar(sesiones, leccionId),
+      } : undefined,
+      // Solo las que de verdad trae: el espacio, por ejemplo, puede quedarse fuera.
+      refuerzo: resultado.costaron.map((t) => t.code)
+        .filter((code) => refuerzoResultado?.teclasFlojas.includes(charDeCodigo(code, layout))),
+      repaso: enTemario && leccionesOxidadas(sesiones, undefined, leccionId).length > 0,
+      // La tanda se valora contra el ritmo de las anteriores, no contra una cifra.
+      valoracion: modo === 'fluidez'
+        ? valorarTanda(resultado.stats.wpm, resultado.stats.accuracy, ritmoFluidez) : undefined,
+      conPuntos: prefs.ayudaTeclado !== 'siempre',
+    });
+  });
+
+  function trasResultado(destino: Destino): void {
+    switch (destino) {
+      case 'siguiente': return void (siguiente && elegirLeccion(siguiente.id));
+      case 'repetir': return void repetir();
+      case 'refuerzo': return void (refuerzoResultado && practicarRefuerzo(refuerzoResultado));
+      case 'volver': return void elegirLeccion(leccionId);
+      case 'otro':
+        if (vista === 'propio') return cambiarTexto();
+        return void (vista === 'fluidez' ? nuevaFluidez() : nuevaContinua());
+      case 'lecciones':
+        // Al volver del panel no puede quedar una lección ya terminada y sin nada que hacer.
+        void empezarDeNuevo();
+        panel = 'lecciones';
+        return;
+      case 'inicio': return void irAInicio();
+      default: return abrirModo(destino);
+    }
+  }
+
+  /** Cuándo toca descansar. Se dice en el resultado o en la pausa, nunca al practicar. */
+  const descanso = new Descanso();
+  const tocaDescanso = $derived(descanso.toca(prefs.recordatorioPausa));
+  const descansoALaVista = $derived(
+    tocaDescanso && (intento.resultado !== null || (intento.pausado && pregunta === null)),
+  );
+  onMount(() => descanso.contar(
+    () => progresoCargado && practicando && !intento.pausado && !panel && !intento.resultado,
+    () => prefs.recordatorioPausa,
+  ));
+  // Una vez leída y cerrada, la cuenta empieza de nuevo.
+  $effect(() => {
+    if (!descansoALaVista) return;
+    return () => descanso.empezar();
+  });
+
+  /**
+   * La última tecla pulsada, mientras no se suelte. Solo la mira el resultado, para no
+   * hacer caso al espacio o al Intro de quien aún está terminando de teclear.
+   */
+  let teclaPulsada = $state.raw<string | null>(null);
 
   onMount(async () => {
     try {
@@ -402,14 +449,6 @@
     intento.anotar(code, acierto, ms, cuentaParaDominio(ejercicio.idSesion));
   }
 
-  /** Pocas se nombran; muchas de golpe se cuentan, que una lista de ocho no se lee. */
-  function logroDe(codigos: readonly string[]): string {
-    if (codigos.length === 0) return '';
-    return codigos.length <= 4
-      ? enumerar(codigos.map((code) => nombreTecla(code, layout)))
-      : `${codigos.length} teclas nuevas`;
-  }
-
   async function terminada(stats: Stats): Promise<void> {
     const sesion = sesionDe(ejercicio.idSesion, stats);
 
@@ -421,6 +460,7 @@
       const guardado = intento.guardar(almacen, sesion);
       intento.descartar();
       await guardado;
+      if (intento.errorGuardado) errorColocacion = true;
       await tick();
       if (colocacion?.fase === 'tramo') drill?.enfocar();
       else document.querySelector<HTMLElement>('.prueba .primario')?.focus();
@@ -430,9 +470,10 @@
     // Todo esto se calcula antes de guardar: después, la propia sesión ya sería la
     // marca, y las teclas recién dominadas ya no serían nuevas.
     const record = esRecord(porLeccion.get(sesion.leccion), sesion);
-    const { costaron, dominadas } = intento.balance(layout);
+    const superadaAntes = superadas.has(sesion.leccion);
+    const balance = intento.balance(layout);
     sesiones = [...sesiones, sesion];
-    intento.resultado = { stats, record, costaron, logro: logroDe(dominadas) };
+    intento.resultado = { ...balance, stats, record, superadaAntes };
     if (prefs.sonido) sonido.fin(prefs.volumen);
     await intento.guardar(almacen, sesion);
   }
@@ -660,6 +701,7 @@
     if (!progresoCargado || inicio === null) return;
     soltarIntento();
     refuerzo = null;
+    errorColocacion = false;
     colocacion = { fase: 'antes', inicio, actual: inicio, abiertas: 0 };
     vista = 'colocacion';
   }
@@ -692,6 +734,13 @@
   function elegirNivelPractica(id: string): void {
     nivelPractica = id;
     void nuevaContinua();
+  }
+
+  /** Cambiar de texto tira lo escrito, así que con mucho se pregunta, como al reiniciar. */
+  function pedirOtroTexto(cambiar: () => void): void {
+    alCambiarDeTexto = cambiar;
+    if (pregunta !== 'texto' && intento.stats.typed > MUCHO_ESCRITO) pausar('texto');
+    else cambiar();
   }
 
   async function activarPropio(): Promise<void> {
@@ -735,12 +784,6 @@
   function cambiarTexto(): void {
     descartarIntento();
     enEdicionPropio = true;
-  }
-
-  function abrirDesdeResultado(cual: 'lecciones' | 'progreso'): void {
-    // Al volver del panel no puede quedar una lección ya terminada y sin nada que hacer.
-    void empezarDeNuevo();
-    panel = cual;
   }
 
   /** El mismo intento desde el principio, con el mismo texto. Pregunta si hay mucho escrito. */
@@ -836,6 +879,12 @@
   }
 </script>
 
+<svelte:window
+  onkeydown={(e) => { if (!e.repeat) teclaPulsada = e.code || null; }}
+  onkeyup={(e) => { if (e.code === teclaPulsada) teclaPulsada = null; }}
+  onblur={() => (teclaPulsada = null)}
+/>
+
 <!--
   Todo cabe en la ventana sin scroll, y no es una preferencia estética: el
   alumno necesita ver a la vez el texto, la pista y el teclado. Si hay que
@@ -865,8 +914,10 @@
   {#snippet tarjetaPausa()}
     <TarjetaPausa
       {pregunta}
+      descanso={tocaDescanso}
       onSeguir={() => void seguir()}
       onReiniciar={reiniciar}
+      onCambiarTexto={() => alCambiarDeTexto()}
       onAjustes={() => (panel = 'ajustes')}
       onSalir={salir}
     />
@@ -925,6 +976,7 @@
           seguirEn={destino.title}
           abiertas={colocacion.abiertas}
           completo={inicioDeColocacion(superadas, catalogo.cursoDe(colocacion.inicio)?.id) === null}
+          errorGuardado={errorColocacion}
           onEmpezar={empezarColocacion}
           onSeguir={seguirTrasColocacion}
         />
@@ -943,18 +995,18 @@
               id="selector-nivel-practica"
               valor={nivelPractica}
               pista="Pulsa Intro para usarlo · Esc para volver"
-              onElegir={elegirNivelPractica}
+              onElegir={(id) => pedirOtroTexto(() => elegirNivelPractica(id))}
             >
               {#each catalogo.lecciones.filter((l) => catalogo.estaDesbloqueada(l.id, superadas)) as l (l.id)}
                 <option value={l.id}>{catalogo.indiceEnCurso(l.id) + 1}. {l.title}</option>
               {/each}
             </SelectConfirmado>
-            <button onclick={() => nuevaContinua()}>Nuevo texto</button>
+            <button onclick={() => pedirOtroTexto(() => void nuevaContinua())}>Nuevo texto</button>
           </div>
         {:else if vista === 'propio'}
           <div class="barra-practica">
             <span class="chip neutro">Practicando tu propio texto ({textoPropioActivo.length} caracteres)</span>
-            <button onclick={cambiarTexto}>Cambiar texto</button>
+            <button onclick={() => pedirOtroTexto(cambiarTexto)}>Cambiar texto</button>
           </div>
         {/if}
         {#key ejercicio.clave}
@@ -969,8 +1021,6 @@
             target={ejercicio.texto}
             {titulo}
             explicacion={ejercicio.explicacion}
-            cobertura={ejercicio.cobertura}
-            idioma={ejercicio.idioma}
             espacioJusto={prefs.escala >= 1.4}
             movimiento={prefs.movimiento}
             animaciones={prefs.movimiento === 'reducido' ? 'reducidas' : 'normales'}
@@ -988,29 +1038,17 @@
     </svelte:boundary>
   </main>
 
-  {#if intento.resultado}
+  {#if intento.resultado && vistaResultado}
     <ResultadoLeccion
+      vista={vistaResultado}
       stats={intento.resultado.stats}
-      record={intento.resultado.record}
-      celebra={intento.resultado.record && prefs.tono === 'juego'}
-      franja={prefs.tono === 'juego'}
-      {voz}
-      {avance}
-      nota={notaResultado}
+      celebra={prefs.tono === 'juego'}
       errorGuardado={intento.errorGuardado}
-      repaso={repasoResultado}
-      costaron={costaronResultado}
-      refuerzoTeclas={refuerzoResultado}
-      logro={intento.resultado.logro}
-      onRepetir={repetir}
-      onInicio={() => void irAInicio()}
+      descanso={tocaDescanso}
+      {teclaPulsada}
+      onAccion={trasResultado}
     />
   {/if}
-
-  <RecordatorioPausa
-    minutos={prefs.recordatorioPausa}
-    practicando={progresoCargado && practicando && !intento.pausado && !panel && !intento.resultado}
-  />
 
   {#if panel}
     <!-- Con más de un perfil, el título dice de quién es lo que se enseña. -->

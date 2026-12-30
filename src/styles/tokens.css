@@ -220,6 +220,10 @@
   --celebracion-deep: #7d5200;
   --celebracion-soft: #fbefd2;
   --on-celebracion: #1f1c17;
+  /* Las teclas ganadas saltan una a una al superar una lección. El salto y el reparto
+   * suman 1,12 s: la celebración no puede pasar de 1,2 s ni hacer esperar a nadie. */
+  --celebra-salto: 420ms;
+  --celebra-reparto: 700ms;
 
   /* Fondo de lo que queda detrás de un panel o diálogo. */
   --scrim: rgba(31, 28, 23, 0.45);
@@ -371,6 +375,8 @@
     --motion-fast: 0ms;
     --motion-base: 0ms;
     --motion-slow: 0ms;
+    --celebra-salto: 0ms;
+    --celebra-reparto: 0ms;
   }
   .ch.current {
     animation: none;
@@ -382,6 +388,8 @@
   --motion-fast: 0ms;
   --motion-base: 0ms;
   --motion-slow: 0ms;
+  --celebra-salto: 0ms;
+  --celebra-reparto: 0ms;
 }
 :root[data-motion="reducido"] .ch.current,
 :root[data-motion="reduced"] .ch.current {

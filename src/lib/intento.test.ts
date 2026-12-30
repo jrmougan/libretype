@@ -34,8 +34,27 @@ describe('el intento en curso', () => {
   it('lo que no sirve para el dominio cuenta como fallo del intento, pero no toca las teclas', () => {
     const i = new Intento();
     i.anotar('KeyA', false, 200, false);
+    i.anotar('KeyA', false, 200, false);
     expect(i.teclas.size).toBe(0);
     expect(i.balance(ES_ISO).costaron).toHaveLength(1);
+  });
+
+  it('una tecla que se acaba de dominar no sale entre las que costaron, aunque haya fallado', () => {
+    const i = new Intento();
+    for (let n = 0; n < 40; n++) i.anotar('KeyA', n !== 3 && n !== 7, 200, true);
+    i.anotar('KeyS', false, 200, true);
+    i.anotar('KeyS', false, 200, true);
+    const b = i.balance(ES_ISO);
+    expect(b.dominadas).toEqual(['KeyA']);
+    expect(b.costaron.map((t) => t.code)).toEqual(['KeyS']);
+  });
+
+  it('cuenta los espacios aparte, y un intento nuevo empieza de cero', () => {
+    const i = new Intento();
+    for (let n = 0; n < 4; n++) { i.anotar('KeyA', true, 200, true); i.anotar('Space', true, 200, true); }
+    expect(i.balance(ES_ISO)).toMatchObject({ mejor: 'la A', espacios: 4 });
+    i.descartar();
+    expect(i.balance(ES_ISO)).toMatchObject({ mejor: null, espacios: 0 });
   });
 
   it('tras guardar, descartar ya no pierde lo practicado', async () => {

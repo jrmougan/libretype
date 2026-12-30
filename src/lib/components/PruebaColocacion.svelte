@@ -17,12 +17,14 @@
     abiertas: number;
     /** No queda ninguna lección por abrir en el curso. */
     completo: boolean;
+    /** Algún tramo no se ha podido guardar. */
+    errorGuardado?: boolean;
     onEmpezar: () => void;
     /** Salir sin hacerla, o ir a la lección indicada al terminar. */
     onSeguir: () => void;
   }
 
-  let { fase, primera, seguirEn, abiertas, completo, onEmpezar, onSeguir }: Props = $props();
+  let { fase, primera, seguirEn, abiertas, completo, errorGuardado = false, onEmpezar, onSeguir }: Props = $props();
 </script>
 
 {#if fase === 'antes'}
@@ -59,6 +61,12 @@
         Sigue por «{seguirEn}», que es donde está lo nuevo para ti.
       </p>
     {/if}
+    {#if errorGuardado}
+      <p class="aviso">
+        No se ha podido guardar todo el resultado de la prueba. Lo que se ha abierto
+        puede volver a cerrarse cuando cierres la aplicación.
+      </p>
+    {/if}
     <div class="botones">
       <button class="primario" onclick={onSeguir}>Ir a «{seguirEn}»</button>
     </div>
@@ -85,5 +93,6 @@
   :global(.app.compacta) .prueba { padding: var(--space-4); gap: var(--space-2); }
   :global(.app.compacta) .prueba h2 { font-size: var(--text-xl); }
   :global(.app.compacta) .prueba p { font-size: var(--text-base); line-height: 1.4; }
+  .aviso { border-left: 4px solid var(--border-strong); padding-left: var(--space-3); }
   .botones { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-top: var(--space-2); }
 </style>

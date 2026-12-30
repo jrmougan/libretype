@@ -7,20 +7,31 @@
  * uno por la que las personas mayores abandonan una aplicación.
  *
  * Lo que cambia es el tono, no la información: los dos textos dicen lo mismo.
+ * Cuál toca en cada resultado lo decide `resultado.ts`.
  */
 import type { Tono } from './preferencias';
 
 export interface Voz {
+  /** Una lección de fuera del temario, que no se supera ni se deja de superar. */
   terminada: string;
+  /** Se ha superado por primera vez. */
+  superada: string;
   record: string;
-  /** Cuando ha ido muy bien de precisión (`PRECISION_ALTA` o más). */
-  animoAlto: string;
-  /** Ha llegado al objetivo, pero con algún fallo: «casi sin fallos» sería falso. */
-  animoMedio: string;
-  /** Cuando ha fallado bastante: nunca reprende, propone repetir. */
-  animoBajo: string;
+  /** Ya estaba superada y ha vuelto a salir. */
+  repetida: string;
+  /** Ya estaba superada y hoy no ha salido: ni elogio ni reproche. */
+  yaSuperada: string;
+  /** Sin nada mejor que decir de un intento: lo cierto es que se ha terminado. */
+  final: string;
+  /** Se han enseñado todas las letras. */
+  alfabeto: string;
+  /** Se ha superado la última lección. */
+  temario: string;
+  continua: string;
+  fluidez: string;
+  refuerzo: string;
+  texto: string;
   repetir: string;
-  siguiente: string;
   /** Encabeza el panel de progreso. */
   progreso: string;
   /**
@@ -34,41 +45,52 @@ export interface Voz {
    * El sujeto son las teclas, no la persona, por la misma razón que en `repaso`.
    */
   costaron: string;
+  /** Lo mismo cuando es una sola. */
+  costo: string;
   /** Cierra esa lista sin reprender: lo que costó se asienta practicando. */
   costaronAnimo: string;
-  /** El botón que lleva a practicar esas teclas desde el diálogo de resultado. */
-  refuerzo: string;
 }
 
 const JUEGO: Voz = {
-  // No dice «superada»: se llega aquí también por debajo del objetivo.
   terminada: '¡Has llegado al final!',
+  superada: '¡Lección superada!',
   record: '¡Nunca habías ido tan rápido en esta lección!',
-  animoAlto: '¡Casi sin fallos! Vas muy bien.',
-  animoMedio: '¡Bien hecho! Un poco más y te sale redondo.',
-  animoBajo: '¡No pasa nada! Esto se aprende practicando. ¿Otra vez?',
+  repetida: '¡Te ha vuelto a salir!',
+  yaSuperada: 'Esta lección ya la tienes superada',
+  final: '¡Has llegado al final!',
+  alfabeto: '¡Ya conoces todas las letras!',
+  temario: '¡Has completado el temario!',
+  continua: '¡Repaso hecho!',
+  fluidez: '¡Tanda hecha!',
+  refuerzo: '¡Teclas repasadas!',
+  texto: '¡Texto terminado!',
   repetir: 'Otra vez',
-  siguiente: '¡Siguiente!',
   progreso: 'Lo que llevas conseguido',
   repaso: '¡Hora de repasar! Algunas teclas piden otra vuelta.',
   costaron: 'Las que más se han resistido:',
-  costaronAnimo: '¡Con un poco de práctica saldrán solas!',
-  refuerzo: '¡A por esas teclas!',
+  costo: 'La que más se ha resistido:',
+  costaronAnimo: '¡Con un poco de práctica sale!',
 };
 
 const SOBRIO: Voz = {
   terminada: 'Lección terminada.',
-  record: 'Tu mejor marca en esta lección.',
-  animoAlto: 'Precisión alta.',
-  animoMedio: 'Buena precisión.',
-  animoBajo: 'Con un poco más de práctica, la precisión sube.',
+  superada: 'Lección superada',
+  record: 'Tu mejor marca en esta lección',
+  repetida: 'Te ha vuelto a salir bien',
+  yaSuperada: 'Esta lección ya la tienes superada',
+  final: 'Has llegado hasta el final',
+  alfabeto: 'Ya conoces todas las letras',
+  temario: 'Has completado el temario',
+  continua: 'Repaso terminado',
+  fluidez: 'Tanda terminada',
+  refuerzo: 'Refuerzo terminado',
+  texto: 'Texto terminado',
   repetir: 'Repetir',
-  siguiente: 'Siguiente lección',
   progreso: 'Tu progreso',
   repaso: 'Algunas teclas que ya conoces llevan tiempo sin salir.',
   costaron: 'Las teclas que más costaron esta vez:',
-  costaronAnimo: 'Es normal; se asientan practicando.',
-  refuerzo: 'Practicar estas teclas',
+  costo: 'La tecla que más costó esta vez:',
+  costaronAnimo: 'Es normal; se asienta practicando.',
 };
 
 export const VOCES: Record<Tono, Voz> = { juego: JUEGO, sobrio: SOBRIO };
@@ -77,9 +99,6 @@ export const VOCES: Record<Tono, Voz> = { juego: JUEGO, sobrio: SOBRIO };
 export function vozDe(tono: Tono | null): Voz {
   return VOCES[tono ?? 'sobrio'];
 }
-
-/** Umbral de precisión a partir del cual el ánimo es de enhorabuena. */
-export const PRECISION_ALTA = 95;
 
 /**
  * Qué son las «ppm», igual en los dos tonos porque es información, no ánimo.

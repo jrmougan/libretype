@@ -4,7 +4,7 @@ import { LESSONS } from '../lessons';
 import type { Sesion } from './progreso';
 import {
   conservarLogros, FILA_DISPONIBLE, leccionesSuperadas, OBJETIVO_PANEL,
-  OBJETIVO_PENDIENTE, objetivoLeccion, PCT_OBJETIVO, SIN_PRESION,
+  OBJETIVO_PENDIENTE, OBJETIVO_PENDIENTE_ULTIMA, objetivoLeccion, PCT_OBJETIVO, seguidosSinLlegar, SIN_PRESION,
 } from './objetivos';
 
 const nivelDisponible = (sesiones: Parameters<typeof leccionesSuperadas>[0]): number =>
@@ -49,6 +49,16 @@ describe('objetivos de las lecciones', () => {
     ]).size).toBe(0);
   });
 
+  it('cuenta los intentos seguidos sin llegar de esa lección, haya lo que haya en medio', () => {
+    expect(seguidosSinLlegar([], 'reposo')).toBe(0);
+    expect(seguidosSinLlegar([sesion('reposo', 60)], 'reposo')).toBe(1);
+    expect(seguidosSinLlegar([sesion('reposo', 60), sesion('refuerzo', 100), sesion('reposo', 70)], 'reposo')).toBe(2);
+    expect(seguidosSinLlegar([sesion('reposo', 60), sesion('reposo', 95), sesion('reposo', 70)], 'reposo')).toBe(1);
+    expect(seguidosSinLlegar([sesion('reposo', 60), sesion('reposo', 90)], 'reposo')).toBe(0);
+    // El histórico de versiones antiguas también es suyo.
+    expect(seguidosSinLlegar([sesion('home', 60), sesion('reposo', 70)], 'reposo')).toBe(2);
+  });
+
   it('termina en la última lección al superar todo el temario', () => {
     const sesiones = LESSONS.map((l) => sesion(l.id));
     expect(nivelDisponible(sesiones)).toBe(LESSONS.length - 1);
@@ -71,6 +81,7 @@ describe('cómo se comunica el objetivo (issue #54)', () => {
   const frasesConUmbral: [string, string][] = [
     ['la pista de la lección', objetivoLeccion('Aquí va lo que se practica.')],
     ['el diálogo tras un intento por debajo del umbral', OBJETIVO_PENDIENTE],
+    ['lo mismo en la última lección del curso', OBJETIVO_PENDIENTE_ULTIMA],
     ['la nota del panel de progreso', OBJETIVO_PANEL],
   ];
 

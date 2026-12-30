@@ -8,7 +8,7 @@
  * Aquí no se sabe nada de vistas ni de qué se practica: solo hay una manera de
  * tirar un intento, `descartar()`, y una de darlo por bueno, `guardar()`.
  */
-import { anotarFallo, teclasConMasFallos, type TeclaConFallos } from './fallos';
+import { anotarFallo, mejorTecla, teclasConMasFallos, type TeclaConFallos } from './fallos';
 import { registrar, type EstadoTecla } from './keyboard/dominio';
 import type { Stats } from './keyboard/engine';
 import type { Layout } from './keyboard/layouts';
@@ -18,11 +18,23 @@ import type { Sesion } from './storage/progreso';
 
 export const STATS_CERO: Stats = { wpm: 0, accuracy: 100, correct: 0, typed: 0, elapsedMs: 0 };
 
-export interface Resultado {
+/** Lo que se sabe de las teclas al acabar un intento. */
+export interface Balance {
+  /** Las que más han costado; nunca una de `dominadas`. */
+  costaron: TeclaConFallos[];
+  /** Las que acaban de dejar de necesitar la letra, por su `code`. */
+  dominadas: readonly string[];
+  /** La que mejor ha salido, ya nombrada. */
+  mejor: string | null;
+  /** Espacios acertados a la primera: no son letras, y al contarlas se descuentan. */
+  espacios: number;
+}
+
+export interface Resultado extends Balance {
   stats: Stats;
   record: boolean;
-  costaron: TeclaConFallos[];
-  logro: string;
+  /** La lección ya estaba superada antes de este intento. */
+  superadaAntes: boolean;
 }
 
 export function sesionDe(leccion: string, stats: Stats, ahora = new Date()): Sesion {
@@ -52,6 +64,7 @@ export class Intento {
   #base: ReadonlyMap<string, EstadoTecla> = new Map();
   /** Fallos de este intento; aparte del dominio, que es una media de semanas. */
   #fallos = new Map<string, number>();
+  #aciertos = new Map<string, number>();
 
   /** Sustituye el dominio por el que hay en disco: otro perfil, una copia restaurada. */
   cargarTeclas(teclas: ReadonlyMap<string, EstadoTecla>): void {
@@ -62,6 +75,7 @@ export class Intento {
   /** Un intento sobre una tecla. `cuenta` es si sirve para decidir que se domina. */
   anotar(code: string, acierto: boolean, ms: number, cuenta: boolean): void {
     this.#fallos = anotarFallo(this.#fallos, code, acierto);
+    if (acierto) this.#aciertos.set(code, (this.#aciertos.get(code) ?? 0) + 1);
     if (!cuenta) return;
     const m = new Map(this.teclas);
     m.set(code, registrar(m.get(code), acierto, ms));
@@ -75,17 +89,25 @@ export class Intento {
    */
   descartar(): void {
     this.teclas = this.#base;
-    this.#fallos = new Map();
+    this.#olvidarCuenta();
     this.resultado = null;
     this.pausado = false;
     this.stats = STATS_CERO;
   }
 
-  /** Las teclas que más han costado y las que acaban de dejar de necesitar la letra. */
-  balance(layout: Layout): { costaron: TeclaConFallos[]; dominadas: readonly string[] } {
+  #olvidarCuenta(): void {
+    this.#fallos = new Map();
+    this.#aciertos = new Map();
+  }
+
+  /** Cómo ha ido cada tecla. Hay que pedirlo antes de `guardar()`, que empieza otra cuenta. */
+  balance(layout: Layout): Balance {
+    const dominadas = recienDominadas(this.#base, this.teclas);
     return {
-      costaron: teclasConMasFallos(this.#fallos, 3, layout),
-      dominadas: recienDominadas(this.#base, this.teclas),
+      costaron: teclasConMasFallos(this.#fallos, 2, layout, dominadas),
+      dominadas,
+      mejor: mejorTecla(this.#aciertos, this.#fallos, layout),
+      espacios: this.#aciertos.get('Space') ?? 0,
     };
   }
 
@@ -100,7 +122,7 @@ export class Intento {
     // Se guarda lo de ahora: mientras se escribe en disco puede empezar otro intento.
     const teclas = this.teclas;
     this.#base = teclas;
-    this.#fallos = new Map();
+    this.#olvidarCuenta();
     try {
       await almacen?.guardar(sesion);
       await almacen?.guardarTeclas(teclas);

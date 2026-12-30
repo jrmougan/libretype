@@ -107,8 +107,7 @@ const modo = (id) => async (p) => { await p.click(`[data-modo="${id}"]`); await 
 const vistas = {
   'primera-pantalla': { prefs: { tono: null }, sesiones: [] },
   perfiles: { extra: { 'libretype.perfiles': PERFILES } },
-  'cero-1': { sesiones: [], cero: null },
-  'cero-3': { sesiones: [], cero: { cero: null, paso: 2 } },
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`cero-${n}`, { sesiones: [], cero: { cero: null, paso: n - 1 } }])),
   inicio: {},
   'inicio-nuevo': { sesiones: [] },
   presentacion: { haz: presentacion },
@@ -281,7 +280,7 @@ async function una(contexto, v, nombreVista, vista) {
     if (vista.haz) await vista.haz(p);
     await p.evaluate(() => document.fonts.ready);
     await p.evaluate(() => Promise.race([
-      Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations === 1).map((a) => a.finished)),
+      Promise.allSettled(document.getAnimations().filter((a) => a.effect.getTiming().iterations === 1).map((a) => a.finished)),
       new Promise((ok) => setTimeout(ok, 1500)),
     ]).then(() => new Promise((ok) => setTimeout(ok, 60))));
     await p.screenshot({ path: join(salida, `${v.nombre}--${nombreVista}.png`) });
@@ -305,6 +304,7 @@ async function una(contexto, v, nombreVista, vista) {
   if (r.menudos?.length && v.prefs.escala !== 2) mal.push(`letra menuda: ${r.menudos.join(', ')}`);
   if (r.pistas?.malas.length) mal.push(`pista recortada: ${r.pistas.malas.join(' | ')}`);
   if (r.pistas?.posicionesDelTeclado > 1) mal.push('el teclado cambia de sitio al teclear');
+  if (nombreVista.startsWith('practica') && r.espacioEntera === false && !NO_CABE.some((x) => x.test(clave))) mal.push('la fila del espacio no se ve entera');
   if (r.linea > 75) mal.push(`líneas de ${r.linea} caracteres`);
   if (r.axe?.length) mal.push(`axe: ${r.axe.join(' | ')}`);
   r.mal = mal;

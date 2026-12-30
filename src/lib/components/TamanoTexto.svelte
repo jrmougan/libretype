@@ -31,14 +31,14 @@
       <button
         type="button"
         aria-pressed={igual(escala, valor)}
-        aria-label="Texto al {pct(valor)}"
         onclick={() => onCambiar(valor)}
       >
         <!-- La muestra crece con el valor pero no con la escala actual: así se
              comparan entre sí aunque ya esté todo grande. -->
         <span class="muestra" aria-hidden="true" style="font-size: calc(1rem * {valor})">Aa</span>
-        <!-- La marca, como en los demás grupos de Ajustes: lo elegido no se dice solo con color. -->
-        <span class="cifra" aria-hidden="true">{igual(escala, valor) ? '✓ ' : ''}{pct(valor)}</span>
+        <!-- La marca, como en los demás grupos de Ajustes: lo elegido no se dice solo con
+             color. El nombre sale de lo que se ve: quien dicta «100%» acierta. -->
+        <span class="cifra">{#if igual(escala, valor)}<span aria-hidden="true">✓ </span>{/if}<span class="sr-only">{'Texto al '}</span>{pct(valor)}</span>
       </button>
     {/each}
   </div>

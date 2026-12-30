@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  contarDominadas, DOMINADA, dominioDe, INTENTOS_MINIMOS, mapaDeDominio,
+  DOMINADA, dominioDe, INTENTOS_MINIMOS, mapaDeDominio,
   MS_LENTO, MS_RAPIDO, olvidar, opacidadEtiqueta, registrar, VENTANA,
   type EstadoTecla,
 } from './dominio';
@@ -188,14 +188,5 @@ describe('mapa de dominio', () => {
     ]));
     expect(m.get('KeyA')).toBeGreaterThanOrEqual(DOMINADA);
     expect(m.get('KeyZ')).toBe(0);
-  });
-
-  it('cuenta las dominadas', () => {
-    const m = mapaDeDominio(new Map([
-      ['KeyA', est(30, 1, MS_RAPIDO)],
-      ['KeyS', est(30, 1, MS_RAPIDO)],
-      ['KeyZ', est(30, 1, MS_LENTO)],
-    ]));
-    expect(contarDominadas(m)).toBe(2);
   });
 });

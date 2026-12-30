@@ -15,7 +15,7 @@ import progresoSvelte from './lib/components/Progreso.svelte?raw';
 import { catalogo } from './lib/lecciones/catalogo';
 import { crearLeccion } from './lib/lecciones/personalizadas';
 import { guardar, POR_DEFECTO, type Preferencias } from './lib/preferencias';
-import { boton, botonPausar, elegir, elegirPropia } from './pruebas/navegar';
+import { abrirEsteEquipo, boton, botonPausar, elegir, elegirPropia } from './pruebas/navegar';
 import { conFallos } from './pruebas/teclear';
 
 const AHORA = '2026-11-04T10:00:00.000Z';
@@ -317,23 +317,27 @@ describe('progreso', () => {
     }
   });
 
-  it('el estado vacío tiene salida y confirmar deja el foco en lo seguro', async () => {
+  it('sin sesiones, «Trae tu copia de seguridad» lleva a las copias de Ajustes', async () => {
     // Sin sesiones no hay botón en la barra; se llega por el enlace de traer la copia.
     localStorage.setItem('libretype.recuerdos.1', JSON.stringify({ cero: 'hecha' }));
     await abrir({}, []);
     expect(boton('Progreso')).toBeUndefined();
     boton('Trae tu copia de seguridad').click();
     await tick();
-    expect(boton('Ir a practicar')).toBeDefined();
-    boton('Ir a practicar').click();
+    // A las copias de Ajustes, con el foco en el botón que las trae.
+    expect(document.querySelector('#seccion-equipo')?.hasAttribute('hidden')).toBe(false);
+    await vi.waitFor(() => expect(document.activeElement).toBe(boton('Importar copia de seguridad')));
+    boton('Cerrar').click();
     await tick();
-    expect(document.querySelector('#panel-dialogo')).toBeNull();
+    // Y la próxima vez Ajustes se abre como siempre.
+    boton('Ajustes').click();
+    await tick();
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Ver mejor');
   });
 
   it('pedir borrar el progreso lleva el foco a Cancelar y cancelar lo devuelve', async () => {
     await abrir();
-    boton('Progreso').click();
-    await tick();
+    await abrirEsteEquipo();
     boton('Borrar progreso').click();
     await tick();
     await tick();
@@ -354,14 +358,11 @@ describe('ajustes', () => {
     expect(document.querySelector('#panel-dialogo button[aria-pressed="true"]')).not.toBeNull();
   });
 
-  it('cambiar la distribución sigue aplicándose y guardándose', async () => {
+  it('con una sola distribución no hay nada que elegir, y la guardada no se toca', async () => {
     await abrir();
     boton('Ajustes').click();
     await tick();
-    const layout = document.querySelector<HTMLSelectElement>('select#layout')!;
-    layout.value = layout.options[0].value;
-    layout.dispatchEvent(new Event('change', { bubbles: true }));
-    await tick();
-    expect(JSON.parse(localStorage.getItem('libretype.preferencias')!).layout).toBe(layout.value);
+    expect(document.querySelector('#panel-dialogo select')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('libretype.preferencias')!).layout).toBe('es-iso');
   });
 });

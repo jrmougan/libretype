@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   charDeCodigo,
   generarEjercicioRefuerzo,
+  generarRefuerzoDeTeclas,
+  grupoDeTecla,
   obtenerTeclasOrdenadas,
   type EjercicioRefuerzo,
 } from './refuerzo';
@@ -33,6 +35,21 @@ describe('refuerzo de teclas flojas', () => {
     expect(ordenadas[1].char).toBe('b');
     expect(ordenadas[1].esFloja).toBe(true);
     expect(ordenadas[2].char).toBe('a');
+  });
+
+  it('una tecla con pocos intentos o lenta está en camino, no floja', () => {
+    expect(grupoDeTecla({ intentos: 3, aciertos: 3, msTotal: 900 })).toBe('camino');
+    expect(grupoDeTecla({ intentos: 7, aciertos: 0, msTotal: 900 })).toBe('camino');
+    expect(grupoDeTecla({ intentos: 30, aciertos: 30, msTotal: 60000 })).toBe('camino');
+    expect(grupoDeTecla({ intentos: 20, aciertos: 18, msTotal: 60000 })).toBe('camino'); // justo el 90%
+    expect(grupoDeTecla({ intentos: 20, aciertos: 17, msTotal: 5000 })).toBe('repasar');
+    expect(grupoDeTecla({ intentos: 20, aciertos: 20, msTotal: 5000 })).toBe('soltura');
+    expect(grupoDeTecla(undefined)).toBeNull();
+  });
+
+  it('tras un intento, una tecla fallada una sola vez entra junto a otra con diez', () => {
+    const ej = generarRefuerzoDeTeclas([{ code: 'KeyA', fallos: 10 }, { code: 'KeyS', fallos: 1 }]);
+    expect(ej?.teclasFlojas).toEqual(['a', 's']);
   });
 
   it('genera un ejercicio de refuerzo enfocado en las teclas flojas', () => {

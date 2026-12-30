@@ -99,23 +99,23 @@ palabras («botón», «button», «pulsador»).
 | # | Acción | Qué debe anunciarse |
 |---|---|---|
 | 5.1 | Abre «Ajustes» | Diálogo «Ajustes», foco dentro. `Tab` no sale del diálogo. |
-| 5.2 | Recorre cada grupo | Cada grupo de botones se anuncia con su etiqueta («Tamaño del texto», «Tema», «Contraste», «Cómo te habla», «Animaciones», «Tipografía», «Letras del teclado en pantalla», «Mientras practicas», «Longitud de los textos de práctica», «Recordarme descansar», «Si a veces una tecla se repite sin querer», «Sonido», «Actualizaciones») y cada botón como de alternar, con su estado pulsado/no pulsado. |
+| 5.2 | Recorre las pestañas y cada grupo | Lista de pestañas «Secciones de ajustes» con cuatro («Ver mejor», «Practicar», «Sonido y tono», «Este equipo»), su posición y cuál está seleccionada. Las flechas, Inicio y Fin cambian de sección; `Tab` entra en ella. Cada grupo de botones se anuncia con su etiqueta («Tamaño del texto», «Tipo de letra», «Tema», «Contraste», «Animaciones», «Letras del teclado en pantalla», «Longitud de los textos», «Velocidad y precisión mientras practicas», «Recordarme descansar», «Si a veces una tecla se repite sin querer», «Sonido», «Cómo te habla», «Actualizaciones») y cada botón como de alternar, con su estado pulsado/no pulsado. |
 | 5.3 | Deslizador «Ajuste fino» | Se anuncia como control deslizante con el valor en porcentaje («125%»), no como «1.25». Las flechas lo mueven de 5 en 5. |
 | 5.4 | Contraste «Alto» | Visualmente: negro sobre blanco (o al revés con tema oscuro), bordes marcados, foco más grueso. El lector anuncia el cambio de estado del botón. |
 | 5.5 | Sonido «Con sonido» | Suena una muestra. Aparece el deslizador «Volumen», con su valor en porcentaje. El sonido no tapa la voz del lector. |
-| 5.6 | Distribución del teclado | Cuadro combinado con etiqueta. Recorrerlo con flechas no cambia nada más que su propio valor. |
+| 5.6 | «Tu teclado» | Se lee como texto, no como un cuadro combinado: por ahora hay una sola distribución. |
+| 5.7 | «Este equipo»: exportar / importar / borrar | Botones con nombre. Exportar anuncia dónde se ha guardado. Un fichero que no es una copia se anuncia como alerta al elegirlo, sin preguntar nada. Con uno válido, un grupo con «Copia de Ana: 42 sesiones…» y los botones «Combinar», «Sustituir lo que hay» y «Cancelar», con el foco en «Cancelar». Tras borrar se anuncia «Progreso borrado. Tus lecciones siguen aquí.» y el foco queda en el título. `Esc` durante una confirmación cancela solo esa pregunta. |
+| 5.8 | «Quién practica en este equipo» | Lista de perfiles; el activo dice «practicando ahora». Cada botón dice de quién es («Practicar como Ana», «Borrar el perfil de Ana»). Borrar pide confirmación, con el foco en «Cancelar». |
+| 5.9 | «Para el docente» | Botones «Informe de … para imprimir» y «Abrir copias de varios alumnos». Al abrir un informe el foco va a su título. La tabla de la clase tiene título y cabeceras, y cada «Ver» dice de quién. |
 
 ## 6. Progreso
 
 | # | Acción | Qué debe anunciarse |
 |---|---|---|
 | 6.1 | Abre «Progreso» con alguna sesión hecha | Diálogo «Progreso» con el título del tono («Tu progreso»; con varios perfiles, seguido del nombre). Un solo encabezado de nivel 2, no dos. |
-| 6.2 | Lee desde el principio | La nota del objetivo y la frase de resumen. Después la lista de definiciones: «Teclas que ya escribes sin mirar: X de N», «Lecciones practicadas», «Sesiones», «Esta semana», «Días practicados», «Tiempo total», «Mejor marca». **No aparece ninguna racha.** |
+| 6.2 | Lee desde el principio | La frase de resumen; el mapa del teclado, como imagen con cuántas teclas hay en cada grupo; la lista de los tres grupos con el nombre de sus teclas, y las cifras «Teclas con soltura: X de N», «Esta semana» y «Tiempo practicando». Después, el botón «Practicar las que cuestan» o «Seguir practicando». **No aparece ninguna racha.** |
 | 6.3 | La gráfica | Se anuncia como imagen con el nombre «Palabras por minuto, media de cada día» y su descripción (días, primero, último y máximo). No se leen las barras una a una ni números sueltos del SVG. |
-| 6.4 | Las tablas | Regiones con nombre («Marca por lección», «Evolución por días») que se pueden enfocar y desplazar con el teclado; cabeceras de columna y de fila que el lector repite al moverse por las celdas. La nota del umbral se lee entera, con su «Sin velocidad mínima». |
-| 6.5 | Exportar / importar / borrar | Botones con nombre. Exportar anuncia dónde se ha guardado. Al importar con progreso, la confirmación se anuncia como alerta y ofrece «Sí, importar», «Combinar con lo que hay» y «Cancelar», con el foco en «Cancelar». |
-| 6.6 | «Quién practica en este equipo» | Lista de perfiles; el activo dice «practicando ahora». Cada botón dice de quién es («Practicar como Ana», «Borrar el perfil de Ana»). Borrar pide confirmación, con el foco en «Cancelar». |
-| 6.7 | «Para el docente» | Botones «Informe de … para imprimir» y «Abrir copias de varios alumnos». Al abrir un informe el foco va a su título. La tabla de la clase tiene título y cabeceras, y cada «Ver» dice de quién. |
+| 6.4 | Abre «Ver el detalle» y recorre las tablas | Se anuncia contraído y expandido. Regiones con nombre («Marca por lección» y la de los días) que se pueden enfocar y desplazar con el teclado; cabeceras de columna y de fila que el lector repite al moverse por las celdas. La nota del umbral se lee entera, con su «Sin velocidad mínima». |
 
 ## 7. Otros modos y pantallas
 

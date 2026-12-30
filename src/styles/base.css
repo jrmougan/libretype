@@ -192,6 +192,19 @@ button.peligro { border-color: var(--error); color: var(--error); }
   color: var(--accent-ink);
 }
 
+/* «Más información», «Ver el detalle»: lo plegado se abre desde un enlace que mide
+   lo que cualquier otro control. */
+summary {
+  width: fit-content;
+  padding: calc((var(--target-min) - 1.5em) / 2) var(--space-1);
+  line-height: 1.5;
+  font-weight: 700;
+  color: var(--accent-ink);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+
 /* --- Campos ----------------------------------------------------------------
  * Iguales en todas las pantallas. Sin esto cada componente traía su copia y una
  * de ellas se quedó con un borde de 1,4:1 que no se veía. */

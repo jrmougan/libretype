@@ -16,7 +16,7 @@ const copia = (alias: string | undefined, sesiones: Sesion[], teclas: Record<str
   JSON.stringify({ version: 1, creadaEn: '2026-11-04T10:00:00.000Z', sesiones, teclas, ...(alias ? { alias } : {}) });
 
 describe('informe de un alumno', () => {
-  it('resume constancia, lecciones superadas, teclas sin mirar y semanas', () => {
+  it('resume constancia, lecciones superadas, teclas con soltura y semanas', () => {
     const sesiones = [
       sesion('2026-09-07', { leccion: LECCIONES[0].id, pctAcierto: 80, ppm: 10 }), // lunes
       sesion('2026-09-08', { leccion: LECCIONES[0].id, pctAcierto: 96, ppm: 14 }),
@@ -34,7 +34,7 @@ describe('informe de un alumno', () => {
       { titulo: LECCIONES[1].title, superada: true },
       { titulo: LECCIONES[2].title, superada: false },
     ]);
-    expect(informe.teclasSinMirar).toEqual([' ', 'a']);
+    expect(informe.teclasConSoltura).toEqual([' ', 'a']);
     expect(informe.semanas).toEqual([
       { semana: '2026-09-07', diasPracticados: 2, sesiones: 3, msTotales: 180000, comparables: 3, pctMedio: 90, ppmMedia: 14 },
       { semana: '2026-09-14', diasPracticados: 1, sesiones: 1, msTotales: 60000, comparables: 1, pctMedio: 70, ppmMedia: 30 },
@@ -63,7 +63,7 @@ describe('informe de un alumno', () => {
       sesiones: 0, diasPracticados: 0, msTotales: 0, primeraPractica: null, ultimaPractica: null, superadas: 0,
     });
     expect(informe.semanas).toEqual([]);
-    expect(informe.teclasSinMirar).toEqual([]);
+    expect(informe.teclasConSoltura).toEqual([]);
   });
 
   it('no lleva ninguna cifra de clasificación: ni puesto ni mejor marca', () => {
@@ -91,7 +91,7 @@ describe('juntar varias copias', () => {
     ]);
     expect(alumnos).toHaveLength(1);
     expect(alumnos[0]).toMatchObject({ alias: 'Ana', sesiones: 3, diasPracticados: 3, archivos: ['aula.json', 'casa.json'] });
-    expect(alumnos[0].teclasSinMirar).toEqual(['a']);
+    expect(alumnos[0].teclasConSoltura).toEqual(['a']);
   });
 
   it('una copia que trae la misma sesión dos veces no la cuenta doble', () => {

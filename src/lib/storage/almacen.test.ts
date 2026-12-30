@@ -9,7 +9,7 @@ import {
   cargarDatos,
   type DbSql,
 } from "./almacen";
-import { crearLeccion, lapidaDe, LIMITES } from "../lecciones/personalizadas";
+import { crearLeccion, lapidaDe, LIMITES, serializarExportacion } from "../lecciones/personalizadas";
 import type { Sesion } from "./progreso";
 import type { EstadoTecla } from "../keyboard/dominio";
 
@@ -260,6 +260,22 @@ describe("parsearCopiaSeguridad", () => {
     expect(() => parsearCopiaSeguridad(JSON.stringify({ sesiones: "no-array" }))).toThrow(
       "Esta copia de seguridad no trae la lista de prácticas",
     );
+  });
+
+  it("un fichero de lecciones dice qué es y dónde se importa, y no toca nada", async () => {
+    const almacen = new AlmacenMemoria();
+    await almacen.guardar(sesionDemo());
+    const antes = await almacen.leerTodas();
+    const deLecciones = serializarExportacion(
+      [crearLeccion({ titulo: "Mía", descripcion: "", texto: "hola a todos" }, "2026-10-01T10:00:00.000Z")],
+      "2026-10-01T10:00:00.000Z",
+    );
+    const deOtraVersion = JSON.stringify({ ...JSON.parse(deLecciones), version: 99 });
+    for (const fichero of [deLecciones, deOtraVersion]) {
+      expect(() => resumirCopia(fichero)).toThrow(/trae lecciones.*«Tus lecciones»/);
+      await expect(almacen.importar(fichero)).rejects.toThrow("«Tus lecciones»");
+    }
+    expect(await almacen.leerTodas()).toEqual(antes);
   });
 
   it("valida campos requeridos en sesiones", () => {

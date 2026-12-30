@@ -27,6 +27,7 @@
    *   equipo» esté contando (una copia a medias) no se pierde por mirar otra pestaña.
    */
   import { tick, untrack, type Snippet } from 'svelte';
+  import Marca from './Marca.svelte';
   import TamanoTexto from './TamanoTexto.svelte';
   import { LAYOUTS, type Layout } from '../keyboard/layouts';
   import { MINUTOS_PAUSA, type Preferencias } from '../preferencias';
@@ -51,12 +52,26 @@
     equipo?: Snippet;
     layouts?: readonly Layout[];
     agente?: string;
+    /** En la aplicación de escritorio un enlace no abre el navegador: ahí va la dirección. */
+    escritorio?: boolean;
   }
 
   let {
     prefs, onCambiar, layoutId, aprendidas, gestorDelSistema, actualizador, estadoAct, onProbarSonido,
     seccionInicial = 'ver', equipo, layouts = LAYOUTS, agente = navigator.userAgent,
+    escritorio = '__TAURI_INTERNALS__' in window,
   }: Props = $props();
+
+  const DECLARACION = 'github.com/jrmougan/libretype/blob/master/docs/accesibilidad.md';
+  let copiada = $state('');
+  async function copiarDireccion(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(`https://${DECLARACION}`);
+      copiada = 'Dirección copiada.';
+    } catch {
+      copiada = 'No se ha podido copiar. Puedes seleccionarla y copiarla a mano.';
+    }
+  }
 
   const SECCIONES: readonly { id: SeccionAjustes; nombre: string }[] = [
     { id: 'ver', nombre: 'Ver mejor' },
@@ -104,7 +119,7 @@
   </details>
 {/snippet}
 
-<div class="ajustes" class:arriba>
+<div class={['ajustes', { arriba }]}>
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <div class="pestanas" role="tablist" aria-label="Secciones de ajustes"
        aria-orientation={arriba ? 'horizontal' : 'vertical'} bind:this={lista} onkeydown={alPulsar}>
@@ -282,24 +297,18 @@
   <div class="seccion" role="tabpanel" id="seccion-equipo" aria-labelledby="pestana-equipo" hidden={seccion !== 'equipo'}>
     {@render equipo?.()}
 
-    <div class="juntos">
-      <div class="field">
-        {#if layouts.length > 1}
-          <label for="layout">Tu teclado</label>
-          <select id="layout" value={layoutId} onchange={(e) => onCambiar({ layout: e.currentTarget.value })}>
-            {#each layouts as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-          </select>
-          <p class="note">Elige el que coincida con el que tienes delante: LibreType no puede averiguarlo.</p>
-        {:else}
-          <!-- Con una sola no hay nada que elegir: un desplegable de una opción confunde. -->
-          <h3>Tu teclado</h3>
-          <p class="fijo">{layouts[0].name}. Por ahora es el único que LibreType enseña.</p>
-        {/if}
-      </div>
-      <div class="field">
-        <h3>Acerca de</h3>
-        <p class="fijo">LibreType {version}. Software libre y gratuito, con licencia MIT.</p>
-      </div>
+    <div class="field">
+      {#if layouts.length > 1}
+        <label for="layout">Tu teclado</label>
+        <select id="layout" value={layoutId} onchange={(e) => onCambiar({ layout: e.currentTarget.value })}>
+          {#each layouts as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+        </select>
+        <p class="note">Elige el que coincida con el que tienes delante: LibreType no puede averiguarlo.</p>
+      {:else}
+        <!-- Con una sola no hay nada que elegir: un desplegable de una opción confunde. -->
+        <h3>Tu teclado</h3>
+        <p class="fijo">{layouts[0].name}. Por ahora es el único que LibreType enseña.</p>
+      {/if}
     </div>
 
     {#if gestorDelSistema}
@@ -357,6 +366,22 @@
         <p class="note">Es lo único que LibreType consulta por internet. Nunca se instala sola.</p>
       </div>
     {/if}
+
+    <div class="field">
+      <h3>Acerca de</h3>
+      <div class="acerca">
+        <Marca tamano={3} />
+        <p class="fijo"><strong>LibreType {version}</strong><br />Software libre y gratuito, con licencia MIT.</p>
+      </div>
+      {#if escritorio}
+        <p class="note">Qué se cumple y qué no, en la declaración de accesibilidad: <span class="direccion">{DECLARACION}</span></p>
+        <button type="button" class="copiar" onclick={() => void copiarDireccion()}>Copiar la dirección</button>
+        <p class="note" role="status">{copiada}</p>
+      {:else}
+        <p class="note">Qué se cumple y qué no:
+          <a class="direccion" href="https://{DECLARACION}" target="_blank" rel="noreferrer">declaración de accesibilidad</a></p>
+      {/if}
+    </div>
   </div>
 </div>
 
@@ -369,7 +394,8 @@
   }
   .ajustes.arriba { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 
-  /* --- Pestañas: la elegida lleva papel hundido, barra y negrita, nunca solo color. */
+  /* --- Pestañas: la elegida lleva fondo, una barra y negrita, nunca solo color. Sin
+     contorno alrededor: así se distingue de la que tiene el foco. */
   .pestanas { position: sticky; top: 0; display: grid; gap: var(--space-1); }
   .arriba .pestanas {
     position: static;
@@ -381,15 +407,15 @@
   .pestanas button {
     text-align: left;
     background: transparent;
-    border: var(--borde-grueso) solid transparent;
-    color: var(--fg-muted);
+    border: 0;
+    border-left: calc(2 * var(--borde-grueso)) solid transparent;
+    color: var(--fg);
   }
-  .arriba .pestanas button { padding-inline: var(--space-3); }
-  .pestanas button:hover { color: var(--fg); background: var(--surface-sunken); }
+  .arriba .pestanas button { padding-inline: var(--space-3); border-left: 0; border-bottom: calc(2 * var(--borde-grueso)) solid transparent; }
+  .pestanas button:hover { background: var(--surface-sunken); }
   .pestanas button[aria-selected='true'] {
     background: var(--accent-soft);
     border-color: var(--accent);
-    color: var(--fg);
     font-weight: 700;
   }
 
@@ -400,14 +426,6 @@
     padding-block: var(--space-4);
     border-bottom: 1px solid var(--border);
   }
-  /* Dos datos cortos, uno al lado del otro si caben. */
-  .juntos {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(18rem * var(--ui-scale), 100%), 1fr));
-    column-gap: var(--space-6);
-    border-bottom: 1px solid var(--border);
-  }
-  .juntos .field { border-bottom: 0; }
   .seccion > :global(:last-child) { border-bottom: 0; }
   .seccion > .field:first-child { padding-top: 0; }
   .muestra-viva {
@@ -424,7 +442,11 @@
   /* El grupo segmentado y el enlace-botón son globales (styles/base.css): la
      opción elegida lleva papel, contorno, negrita y «✓», nunca solo color. */
   .field .group { justify-self: start; max-width: 100%; }
-  .note { margin: 0; font-size: var(--text-sm); color: var(--fg-muted); }
+  .note { margin: 0; max-width: 68ch; font-size: var(--text-sm); color: var(--fg-muted); }
+  .acerca { display: flex; align-items: center; gap: var(--space-4); }
+  .copiar { justify-self: start; }
+  .direccion { overflow-wrap: anywhere; color: var(--accent-ink); font-weight: 700; user-select: text; }
+  a.direccion { display: inline-flex; align-items: center; min-height: var(--target-min); }
   .note p, .fijo { margin: 0; }
   /* La altura de pulsación de la línea ya trae su aire: el hueco de la rejilla sobra. */
   details { margin-block: calc(-1 * var(--space-2)); }

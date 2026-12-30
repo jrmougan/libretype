@@ -173,23 +173,22 @@
   preserveAspectRatio="xMidYMid meet"
 >
   {#each ordenadas as k (k.code)}
-    {@const st = state(k)}
-    {@const isMod = modificador === k.code}
-    {@const enGuia = guia.has(k.code)}
-    {@const reposo = variante === 'reposo'}
-    {@const control = !!k.label}
-    {@const opac = control || reposo ? 1 : opacidadEtiqueta(dominios.get(k.code) ?? 0)}
-    {@const dedo = fingerVar(k.finger)}
-    {@const tinta = st === 'next'
+    {const st = $derived(state(k))}
+    {const isMod = $derived(modificador === k.code)}
+    {const enGuia = $derived(guia.has(k.code))}
+    {const reposo = $derived(variante === 'reposo')}
+    {const control = $derived(!!k.label)}
+    {const opac = $derived(control || reposo ? 1 : opacidadEtiqueta(dominios.get(k.code) ?? 0))}
+    {const dedo = $derived(fingerVar(k.finger))}
+    {const tinta = $derived(st === 'next'
       ? 'var(--on-finger)'
-      : st === 'pressed' && !lastWrong ? 'var(--accent-fg)' : null}
-    <g data-code={k.code} class="key {st}" class:mod={isMod} class:control class:guia={enGuia}
-       class:wrong={st === 'pressed' && lastWrong}>
+      : st === 'pressed' && !lastWrong ? 'var(--accent-fg)' : null)}
+    <g data-code={k.code} class={['key', st, { mod: isMod, control, guia: enGuia, wrong: st === 'pressed' && lastWrong }]}>
       <!-- Sombra inferior: el canto de la tecla. La siguiente la lleva del
            color de su dedo, oscurecido con el velo de --scrim. -->
       {#if st !== 'pressed'}
         <rect class="sombra" x={k.x} y={k.y + (st === 'next' ? 4 : 2)} width={k.w} height={H} rx={R}
-              fill={st === 'next' ? dedo : 'var(--border-strong)'} />
+              fill={st === 'next' ? dedo : `color-mix(in srgb, ${dedo} var(--canto-dedo), var(--border-strong))`} />
         {#if st === 'next'}
           <rect class="sombra" x={k.x} y={k.y + 4} width={k.w} height={H} rx={R} fill="var(--scrim)" />
         {/if}
@@ -202,7 +201,8 @@
           ? (lastWrong ? 'var(--error-bg)' : 'var(--accent)')
           : st === 'next' ? dedo
           : reposo && enGuia ? `color-mix(in srgb, ${dedo} 18%, var(--surface))`
-          : control && !isMod && !enGuia ? 'var(--surface-sunken)' : 'var(--surface)'}
+          : control && !isMod && !enGuia ? 'var(--surface-sunken)'
+          : reposo ? 'var(--surface)' : `color-mix(in srgb, ${dedo} var(--tinte-dedo), var(--surface))`}
         stroke={st === 'next' || (reposo && enGuia)
           ? dedo
           : isMod || enGuia ? 'var(--accent)'
@@ -232,7 +232,7 @@
 
       {#if control}
         <!-- «Bloq Mayús» no cabe en una línea a un tamaño que se lea. -->
-        {@const lineas = k.label!.split(' ')}
+        {const lineas = $derived(k.label!.split(' '))}
         <text class="lbl small" fill={tinta ?? 'var(--fg-muted)'}>
           {#each lineas as linea, n (n)}<tspan
             x={k.x + k.w / 2} y={k.y + H / 2 + 4 + (n * 2 - lineas.length + 1) * 11}>{linea}</tspan>{/each}
@@ -300,7 +300,9 @@
      los px de un transform son unidades del viewBox; MARGEN_ARRIBA y
      MARGEN_ABAJO cuentan con estos 2. */
   .key.next { transform: translateY(-2px); }
-  .key.pressed { transform: translateY(2px); }
+  .key.pressed { transform: translateY(var(--relieve-tecla)); }
+  /* El canto asoma lo que diga el tono (tokens.css), sin salirse del hueco entre filas. */
+  .key:not(.next) .sombra { transform: translateY(calc(var(--relieve-tecla) - 2px)); }
 
   .lbl {
     font-family: var(--font-key);
@@ -329,6 +331,8 @@
        en reposo: lleva el borde grueso y discontinuo. */
   @media (forced-colors: active) {
     .keyboard {
+      --tinte-dedo: 0%;
+      --canto-dedo: 0%;
       --accent: Highlight;
       --accent-fg: HighlightText;
       --on-finger: HighlightText;

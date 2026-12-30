@@ -46,12 +46,20 @@ function blend(fgHex: string, bgHex: string, alpha: number): string {
   return "#" + toHex(r) + toHex(g) + toHex(b);
 }
 
-/** Valor de un token en el primer bloque que lo define a partir de `desde`. */
+/**
+ * Valor de un token en el bloque de esa paleta y solo en él: buscar «el primero a partir
+ * de ahí» medía en silencio el de otra. Al tono de juego le falta únicamente la muestra
+ * del selector, que hereda de la paleta normal.
+ */
 function token(nombre: string, desde: string): string {
-  const bloque = tokensCss.slice(tokensCss.indexOf(desde));
+  const inicio = tokensCss.indexOf(desde);
+  if (inicio < 0) throw new Error(`no encuentro la paleta ${desde}`);
+  const llave = desde.startsWith("@media") ? tokensCss.indexOf("{", tokensCss.indexOf("{", inicio) + 1) : inicio;
+  const bloque = tokensCss.slice(llave, tokensCss.indexOf("\n}", llave));
   const m = bloque.match(new RegExp(`${nombre}:\\s*(#[0-9a-fA-F]{6});`));
-  if (!m) throw new Error(`no encuentro ${nombre} tras ${desde}`);
-  return m[1];
+  if (m) return m[1];
+  if (HEREDA[desde] && nombre.startsWith("--muestra-")) return token(nombre, HEREDA[desde]);
+  throw new Error(`no encuentro ${nombre} en ${desde}`);
 }
 
 /** Dónde empieza cada paleta normal en tokens.css. */
@@ -59,7 +67,15 @@ const TEMAS = {
   claro: ":root {",
   "oscuro del sistema": "@media (prefers-color-scheme: dark)",
   "oscuro elegido": ':root[data-theme="dark"] {',
+  "juego claro": ':root[data-tono="juego"] {',
+  "juego oscuro del sistema": '@media (prefers-color-scheme: dark) {\n  :root[data-tono="juego"]',
+  "juego oscuro elegido": ':root[data-tono="juego"][data-theme="dark"] {',
 } as const;
+const HEREDA: Record<string, string> = {
+  [TEMAS["juego claro"]]: TEMAS.claro,
+  [TEMAS["juego oscuro del sistema"]]: TEMAS["oscuro del sistema"],
+  [TEMAS["juego oscuro elegido"]]: TEMAS["oscuro elegido"],
+};
 
 const DEDOS = [
   "--finger-l-pinky", "--finger-l-ring", "--finger-l-middle", "--finger-l-index",
@@ -254,6 +270,19 @@ describe("Tipografía para dislexia", () => {
     expect(keyboardSvelte).toMatch(/\.lbl\s*\{[^}]*font-family:\s*var\(--font-key\)/);
     const bloque = tokensCss.slice(tokensCss.indexOf(':root[data-font="dyslexic"]'));
     expect(bloque.slice(0, bloque.indexOf("}"))).not.toContain("--font-key");
+  });
+
+  it("compensa su ancho con un factor propio, sin size-adjust ni más aire entre letras", () => {
+    const css = tokensCss.replace(/\/\*[\s\S]*?\*\//g, "");
+    const bloque = css.slice(css.indexOf(':root[data-font="dyslexic"]'));
+    expect(bloque.slice(0, bloque.indexOf("}"))).toMatch(/--factor-fuente:\s*0\.\d+;/);
+    expect(css).not.toContain("size-adjust");
+    expect(css).not.toContain("letter-spacing");
+    // Un tamaño de texto que no pase por el factor se queda grande con esa letra.
+    for (const [, nombre, valor] of css.matchAll(/(--text-[\w-]+):\s*([^;]+);/g)) {
+      if (/^--text-(key-|rotulo)/.test(nombre)) continue;
+      expect(valor, nombre).toMatch(/--escala-texto|--factor-fuente/);
+    }
   });
 });
 
@@ -478,12 +507,74 @@ describe("Alto contraste propio", () => {
   }
 
   it("va después de la paleta normal y del tema elegido, para que no lo pisen", () => {
-    // Con la misma especificidad gana el último. El tono ya no redefine colores,
-    // así que lo que queda por delante es la paleta oscura elegida.
+    // Con la misma especificidad gana el último, y el tono de juego sí trae paleta.
     const alto = tokensCss.indexOf(':root[data-contrast="alto"] {');
     expect(alto).toBeGreaterThan(tokensCss.indexOf(':root[data-theme="dark"] {'));
     expect(alto).toBeGreaterThan(tokensCss.indexOf("@media (prefers-color-scheme: dark)"));
-    expect(tokensCss).not.toContain('[data-tono="juego"]');
+    expect(alto).toBeGreaterThan(tokensCss.lastIndexOf(':root[data-tono="juego"]'));
+    // Tampoco puede pesar más: `:root` y como mucho dos atributos, como las de alto contraste.
+    for (const [, selector] of tokensCss.matchAll(/^\s*(:root\[data-tono="juego"\][^{]*)\{/gm)) {
+      expect(selector.match(/\[/g)!.length, selector).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("apaga el relieve y el tinte del tono de juego, por preferencia y por el sistema", () => {
+    const css = tokensCss.slice(tokensCss.lastIndexOf(':root[data-tono="juego"]'));
+    for (const t of ["--relieve-tarjeta: 0px", "--tinte-dedo: 0%", "--canto-dedo: 0%", "--fondo-cerrada: transparent"]) {
+      expect(css.split(t).length - 1, t).toBe(2);
+    }
+  });
+});
+
+describe("Tono de juego: se ve distinto, no cambia nada de sitio", () => {
+  const cuerpos = [...tokensCss.matchAll(/:root\[data-tono="juego"\][^{]*\{([^}]*)\}/g)]
+    .map((m) => m[1].replace(/\/\*[\s\S]*?\*\//g, ""));
+
+  it("solo trae colores, relieve y tinte: ni un tamaño, ni un margen, ni una fuente", () => {
+    expect(cuerpos).toHaveLength(3);
+    for (const cuerpo of cuerpos) {
+      for (const [, nombre, valor] of cuerpo.matchAll(/(--[\w-]+):\s*([^;]+);/g)) {
+        if (/^#[0-9a-f]{6}$/i.test(valor)) continue;
+        expect(["--relieve-tecla", "--relieve-tarjeta", "--tinte-dedo", "--canto-dedo", "--fondo-cerrada"]).toContain(nombre);
+      }
+    }
+  });
+
+  it("las dos copias de la paleta oscura dicen lo mismo", () => {
+    const limpio = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+    expect(limpio(cuerpos[1])).toBe(limpio(cuerpos[2]));
+  });
+
+  for (const tema of ["juego claro", "juego oscuro del sistema", "juego oscuro elegido"] as const) {
+    const t = (n: string) => token(n, TEMAS[tema]);
+    const tinte = Number(tokensCss.match(/--tinte-dedo: ([1-9]\d*)%/)![1]) / 100;
+
+    it(`${tema}: todo lo que va sobre el papel teñido de cada dedo se sigue leyendo`, () => {
+      for (const dedo of DEDOS) {
+        const papel = blend(t(dedo), t("--surface"), tinte);
+        for (const texto of ["--fg", "--fg-muted", "--ok", "--accent-ink"]) {
+          expect(contrast(t(texto), papel), `${texto} sobre ${dedo}`).toBeGreaterThanOrEqual(4.5);
+        }
+        for (let d = 0.5; d < DOMINADA; d += 0.01) {
+          expect(contrast(blend(t("--fg"), papel, opacidadEtiqueta(d)), papel), `atenuada sobre ${dedo}`)
+            .toBeGreaterThanOrEqual(4.5);
+        }
+        for (const contorno of ["--border-strong", dedo]) {
+          expect(contrast(t(contorno), papel), `${contorno} sobre ${dedo}`).toBeGreaterThanOrEqual(3);
+        }
+      }
+    });
+  }
+});
+
+describe("El contorno del texto mientras se escribe", () => {
+  it("es más suave que el del foco, pero sigue a 3:1", () => {
+    for (const [tema, desde] of Object.entries(TEMAS)) {
+      for (const fondo of ["--bg", "--surface"]) {
+        expect(contrast(token("--foco-suave", desde), token(fondo, desde)), `${tema}, ${fondo}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+    expect(drillSvelte).toMatch(/\.escribiendo \.text:has\(\.capture:focus-visible\) \{ outline: 2px solid var\(--foco-suave\)/);
   });
 });
 describe("Alto contraste propio: «Normal» apaga también el ajuste suave del sistema", () => {

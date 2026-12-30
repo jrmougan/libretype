@@ -225,7 +225,7 @@ describe('Keyboard.svelte (Issue #36)', () => {
       const a = Array.from(document.querySelectorAll('g.key')).find(
         (g) => g.querySelector('text.main')?.textContent === 'A',
       );
-      expect(a?.querySelector('rect.cap')?.getAttribute('fill')).toBe('var(--surface)');
+      expect(a?.querySelector('rect.cap')?.getAttribute('fill')).toBe('color-mix(in srgb, var(--finger-l-pinky) var(--tinte-dedo), var(--surface))');
       expect(a?.querySelector('rect.cap')?.getAttribute('stroke')).toBe('var(--border-strong)');
     });
 
@@ -235,10 +235,7 @@ describe('Keyboard.svelte (Issue #36)', () => {
         (g) => g.querySelector('text.main')?.textContent === 'A',
       );
       expect(grupoA).not.toBeUndefined();
-      const rectDedo = Array.from(grupoA!.querySelectorAll('rect')).find((r) =>
-        r.getAttribute('fill')?.includes('var(--finger-'),
-      );
-      expect(rectDedo).not.toBeUndefined();
+      const rectDedo = grupoA!.querySelector('rect.dedo');
       expect(rectDedo?.getAttribute('fill')).toBe('var(--finger-l-pinky)');
     });
   });

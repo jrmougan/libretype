@@ -65,10 +65,11 @@
       {/if}
       <ol class="lecciones">
         {#each etapa.lecciones as l (l.id)}
-          {@const estado = estadoDe(l)}
-          {@const teclas = teclasNuevas(l, layout)}
+          {const estado = $derived(estadoDe(l))}
+          {const teclas = $derived(teclasNuevas(l, layout))}
           <li>
-            <button type="button" class="tarjeta {estado}" data-leccion={l.id} onclick={() => pulsar(l)}>
+            <button type="button" class="tarjeta {estado}" data-leccion={l.id}
+                    style:--dedo="var(--{teclas[0] ? `finger-${teclas[0].dedo}` : 'border-strong'})" onclick={() => pulsar(l)}>
               <span class="titulo">
                 <span class="numero">{catalogo.indiceEnCurso(l.id) + 1}</span>
                 <span class="texto">{l.title}</span>
@@ -76,7 +77,7 @@
               <span class="sr-only">. Teclas nuevas: {teclas.map((t) => t.nombre).join(', ')}. </span>
               <span class="teclas" aria-hidden="true">
                 {#each teclas as t (t.etiqueta)}
-                  <span class="tecla" class:signo={!/[\p{L}\p{N}]/u.test(t.etiqueta)} style:--dedo="var(--finger-{t.dedo})">{t.etiqueta}</span>
+                  <span class={['tecla', { signo: !/[\p{L}\p{N}]/u.test(t.etiqueta) }]} style:--dedo="var(--finger-{t.dedo})">{t.etiqueta}</span>
                 {/each}
               </span>
               <span class="estado">
@@ -118,6 +119,10 @@
     text-align: left;
     border-radius: var(--radius-card);
     min-width: 0;
+    /* Con el tono de juego, del color del dedo que se estrena; con el tranquilo el tinte
+       es 0% y el canto, 0px. */
+    background: color-mix(in srgb, var(--dedo) var(--tinte-dedo), var(--surface));
+    box-shadow: 0 var(--relieve-tarjeta) 0 var(--dedo);
   }
   .titulo { display: flex; gap: var(--space-2); align-items: baseline; min-width: 0; line-height: 1.25; }
   .numero { color: var(--fg-muted); font-weight: 700; }
@@ -130,7 +135,7 @@
     padding: 0 var(--space-1);
     text-align: center;
     font-family: var(--font-key);
-    font-size: var(--text-xs);
+    font-size: var(--text-rotulo);
     font-weight: 700;
     line-height: 1.6;
     color: var(--fg);
@@ -140,7 +145,7 @@
   }
 
   /* Un acento o una coma, al tamaño de una letra, son una mota. */
-  .tecla.signo { font-size: var(--text-lg); line-height: calc(1.6 * var(--text-xs)); }
+  .tecla.signo { font-size: var(--text-lg); line-height: calc(1.6 * var(--text-rotulo)); }
 
   .estado {
     align-self: end;
@@ -156,11 +161,11 @@
   .superada:hover .estado { color: var(--fg); }
   .disponible .estado, .toca .estado { color: var(--accent-ink); font-weight: 700; }
   /* La que toca se ve de un vistazo: contorno grueso y papel de acento, y lo dice. */
-  .toca { background: var(--accent-soft); box-shadow: inset 0 0 0 var(--borde-grueso) var(--accent); border-color: var(--accent); }
+  .toca { background: var(--accent-soft); box-shadow: inset 0 0 0 var(--borde-grueso) var(--accent), 0 var(--relieve-tarjeta) 0 var(--accent-deep); border-color: var(--accent); }
   .toca .numero { color: var(--accent-ink); }
   .toca:hover:not(:disabled) { background: var(--accent-soft); }
   /* Sin caja de papel, pero con todo su texto a la vista: es lo que viene. */
-  .cerrada { background: transparent; border-style: dashed; }
+  .cerrada { background: var(--fondo-cerrada); border-style: dashed; box-shadow: none; }
   .cerrada .texto { font-weight: 500; }
   .cerrada .tecla { background: transparent; }
 

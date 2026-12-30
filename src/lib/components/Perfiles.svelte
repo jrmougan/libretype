@@ -223,7 +223,7 @@
   }
   .activo .alias small { color: var(--fg); }
   .alias { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
-  .alias small { font-weight: 400; color: var(--fg-muted); }
+  .alias small { font-size: var(--text-sm); font-weight: 400; color: var(--fg-muted); }
   .botones, .fila { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
   label { font-weight: 700; }
   input { flex: 1 1 12rem; min-width: 0; }

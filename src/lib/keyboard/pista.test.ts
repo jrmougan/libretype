@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { anuncioDe, mayusPara, pistaDe, type DatosPista } from './pista';
-import { buildIndex, ES_ISO } from './layouts';
+import { buildIndex, ES_ISO, FINGER_NAMES } from './layouts';
 
 const indice = buildIndex(ES_ISO);
 const datos = (ch: string, n = 0, resto: Partial<DatosPista> = {}): DatosPista => {
@@ -46,10 +46,22 @@ describe('la frase de la pista', () => {
     expect(corto('ü')).toBe('Diéresis: los dos meñiques');
     expect(corto('a', 1)).toBe('Aquí va la A: meñique izquierdo');
     expect(corto('a', 3)).toBe('Te espero: la A, meñique izquierdo');
-    expect(corto('E', 1)).toBe('Aquí va la E, con Mayús');
-    expect(corto('?', 3)).toBe('Te espero: «?», con Mayús');
+    expect(corto('E', 1)).toBe('Aquí, E con Mayús: corazón izquierdo');
+    expect(corto('?', 3)).toBe('Te espero: «?» con Mayús, meñique derecho');
+    expect(corto('d')).toBe('d · corazón izquierdo');
+    expect(corto('á')).toBe('Acento · meñique derecho');
+    expect(corto(' ')).toBe('Espacio · pulgar');
     expect(corto('á', 1)).toBe('Aquí, el acento: meñique derecho');
     expect(corto('á', 1, 1)).toBe('Ahora la A: meñique izquierdo');
+  });
+
+  it('con la letra grande tampoco falta nunca el dedo', () => {
+    for (const [ch, pasos] of indice) {
+      for (const seguidos of [0, 1, 3]) {
+        const mano = pasos[0].finger === 'thumb' ? 'pulgar' : FINGER_NAMES[pasos[0].finger].split(' ')[0];
+        expect(titulo(ch, 0, { corta: true, seguidos }).toLowerCase(), ch).toMatch(new RegExp(`${mano}|los dos meñiques`));
+      }
+    }
   });
 
   it('nunca reprende, en ningún carácter ni a ningún tamaño', () => {

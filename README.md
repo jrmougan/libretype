@@ -8,15 +8,25 @@ Construido sobre **Tauri v2**, **Svelte 5** y **Rust**, LibreType combina la lig
 
 ---
 
+## Cómo es por dentro
+
+1. **La primera vez** pregunta si la letra se lee bien y cómo prefieres que sea la aplicación: tranquila o con celebración. Después, «Antes de empezar» enseña a colocar la espalda, las manos y los dedos, con dibujos y sin medir nada.
+2. **Inicio** dice qué toca con un solo botón y enseña el camino entero: 16 lecciones por etapas, con las superadas, la siguiente y las que faltan. Quien ya escribe algo puede buscar su punto de partida.
+3. **Cada lección** presenta sus teclas nuevas, las calienta un momento y pasa al texto. Si te equivocas, el cursor te espera. Al terminar dice qué teclas han costado y qué viene después.
+4. **Otras formas de practicar**: repasar lo aprendido, ganar soltura con las palabras más frecuentes, pegar un texto propio o preparar tus lecciones.
+5. **Progreso** compara a cada persona consigo misma: qué teclas salen con soltura y cuáles conviene repasar.
+
+---
+
 ## Características principales
 
 - **Español primero**: El temario de aprendizaje no sigue el orden tradicional en inglés (reposo, superior, inferior), sino uno derivado de frecuencias reales sobre un corpus de 50.000 palabras en español (`investigacion/frecuencias.py`). El **13 %** de las palabras en español contienen tildes, diéresis o eñe, y la tecla `´` se pulsa con más frecuencia que la `p`. Por ello, las tildes se enseñan temprano (lección 5 de 16) utilizando palabras reales.
 - **Todo cabe en la ventana, sin scroll**: Para aprender mecanografía sin mirarse las manos, el alumno debe ver en un solo golpe de vista el texto objetivo, la pista del dedo y el teclado en pantalla. La ventana tiene un tamaño mínimo de 960×600 (se abre a 1280×800) y una jerarquía de adaptación que evita que el teclado se vuelva ilegible.
-- **Retirada progresiva de ayudas visuales**: El teclado en pantalla actúa como apoyo inicial. A medida que el alumno demuestra dominio sobre una tecla (precisión ≥ 90 % y al menos 8 intentos), su letra se desvanece y se sustituye por un punto discreto para romper el hábito de buscar la tecla en la pantalla.
-- **Tono y preferencias respetuosas**: Evita la *design disqualification* (la sensación de exclusión al enfrentarse a interfaces infantiles o condescendientes). Permite alternar entre tono sobrio y tono lúdico por preferencia explícita (sin preguntar jamás la edad).
-- **Accesibilidad desde los cimientos**: Diseñada siguiendo las pautas WCAG 2.2 y el estándar europeo EN 301 549 (RD 1112/2018), aunque sin auditoría externa. Escalado de interfaz (100 % a 200 %), tipografía para dislexia, modos de alto contraste, reducción de movimiento y ningún estado transmitido únicamente por color.
+- **Retirada progresiva de ayudas visuales**: El teclado en pantalla actúa como apoyo inicial. Cuando una tecla ya sale con soltura (precisión ≥ 90 % y al menos 8 intentos), su letra se desvanece y se sustituye por un punto discreto para romper el hábito de buscar la tecla en la pantalla.
+- **Tono y preferencias respetuosas**: Evita la *design disqualification* (la sensación de exclusión al enfrentarse a interfaces infantiles o condescendientes). Hay una versión tranquila y otra con celebración, de colores vivos y teclas con más relieve; se elige por gusto, sin preguntar jamás la edad, y las dos tienen lo mismo en el mismo sitio.
+- **Accesibilidad desde los cimientos**: Diseñada siguiendo las pautas WCAG 2.2 y el estándar europeo EN 301 549 (RD 1112/2018), aunque sin auditoría externa. Escalado de interfaz (100 % a 200 %), tipografía para dislexia, modos de alto contraste, reducción de movimiento y ningún estado transmitido únicamente por color. Qué se cumple y qué no, en la [declaración de accesibilidad](docs/accesibilidad.md).
 - **Tus propias lecciones**: Crea, edita, duplica, practica y borra lecciones con el texto que quieras desde *Tus lecciones*, en Inicio. Se pueden exportar e importar como fichero JSON para pasárselas a otra persona, sin red. Cada carácter se comprueba contra la distribución elegida y, si alguno no se puede teclear, se indica cuál y dónde. No desbloquean el temario ni hacen que el teclado retire letras (ver `AGENTS.md`).
-- **Privacidad y persistencia local**: Sin cuentas de usuario, sin telemetría ni servidores remotos; lo único que se consulta por internet es si hay versión nueva, y se puede desactivar. El progreso y las sesiones se guardan localmente en SQLite (`tauri-plugin-sql`), con respaldo automático en `localStorage` en entorno de desarrollo web.
+- **Privacidad y persistencia local**: Sin cuentas de usuario, sin telemetría ni servidores remotos; lo único que se consulta por internet es si hay versión nueva, y se puede desactivar. El progreso se guarda localmente en SQLite (`tauri-plugin-sql`), con respaldo automático en `localStorage` en entorno de desarrollo web.
 
 ---
 
@@ -158,6 +168,12 @@ cd src-tauri
 cargo check
 cargo build
 ```
+
+---
+
+## Medidas en el navegador
+
+jsdom no maqueta, así que los tests no ven si algo se recorta o hay que desplazarse. `herramientas/recorrido.mjs` abre todas las pantallas a cuatro tamaños de ventana, al 100 % y al 200 %, y con la tipografía para dislexia, y mide desbordes, tamaños, contraste y reglas de axe. Usa Playwright, que no es dependencia del proyecto: cómo instalarlo aparte y lanzarlo está al principio del fichero.
 
 ---
 

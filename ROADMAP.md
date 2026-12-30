@@ -2,11 +2,28 @@
 
 Escrito en octubre de 2026 sobre la v0.2.1, a partir de cinco revisiones en
 paralelo: pedagogía, accesibilidad, UX y producto, calidad técnica, y motivación
-y adopción. **Actualizado en noviembre de 2026**: las fases 0 a 3 están hechas
+y adopción. **Actualizado en diciembre de 2026**: las fases 0 a 3 están hechas
 en el código (issue #89, que reimplementó sobre `master` lo que quedaba de la PR
 #57, más lo que ya había traído #75). Lo que les falta no es código: son pruebas
 con personas, con lectores de pantalla y en máquinas reales, y está dicho en
 cada fase.
+
+**Lo último**, hecho después de cerrar esas fases:
+
+- **Inicio** en lugar del desplegable, con un solo botón para lo que toca y el camino
+  por etapas (2.3). La barra de práctica se queda en lo justo y la pausa va aparte.
+- **El cursor espera** ante un fallo, y las teclas de cada lección se presentan y se
+  calientan antes de pedirlas.
+- **«Antes de empezar» ilustrada**, con las manos dibujadas sobre el teclado.
+- **Un resultado sin contradicciones**, Progreso con un mapa de teclas y Ajustes en
+  cuatro secciones.
+- **«Busca tu punto de partida»** en cinco partes con texto escrito a mano (2.9), y un
+  glosario único para toda la interfaz.
+- **La práctica, centrada y a medida**: líneas de unos 60 caracteres también en pantallas
+  grandes, tono de celebración con paleta propia, y la tipografía para dislexia ajustada
+  para que la pista no pierda nunca el nombre del dedo.
+- **Medidas repetibles** en `herramientas/recorrido.mjs` y **declaración de
+  accesibilidad** (4.9).
 
 **El objetivo** es que una persona de cualquier edad, sin ayuda técnica,
 instale la app y pase de no saber dónde están las teclas a escribir con soltura
@@ -89,7 +106,7 @@ dificultad de su lección.
 | 2.10 | **Prueba manual registrada** con Orca, VoiceOver y NVDA | **Falta probar.** El guion está en `docs/prueba-lectores-pantalla.md`. **No se ha ejecutado** con ningún lector |
 
 **Falta para darla por cerrada:** las cuatro vistas al 100% y al 200% miradas
-en los tres motores, la prueba con lectores de pantalla, y la prueba con
+en los tres motores (en Chromium, medidas con `herramientas/recorrido.mjs`), la prueba con lectores de pantalla, y la prueba con
 usuarios reales (una persona de 75 años y un niño de 8 haciendo la lección cero
 y la lección 1 sin ayuda).
 
@@ -122,7 +139,7 @@ trimestre, y las pruebas en máquina real de 3.4 y 3.5.
 | 4.6 | **Release fiable**: lint y tests en `release.yml`, toolchain de `mise.toml` en `build.yml` y `release.yml`, checksums SHA256 y `attest-build-provenance` | Medio | S |
 | 4.7 | **Distribución**: Flathub (como `gestionado` en `detectarEntorno()`) y winget | Medio-alto | M |
 | 4.8 | Endurecer la CSP (`object-src`, `base-uri`). Perfil de release con `lto` y `strip`. Medir el tamaño de los binarios en CI. Seguir troceando `App.svelte` (#75 sacó cinco componentes, pero con perfiles y modos nuevos vuelve a pasar de 1300 líneas y sigue fuera de cobertura) y subir los umbrales de cobertura a lo real menos 2 puntos | Medio | M |
-| 4.9 | **Declaración de accesibilidad** EN 301 549 / RD 1112/2018, diciendo con honestidad qué se cumple y qué no (incluido que la práctica no está pensada para personas ciegas) | Alto (centros públicos) | S |
+| 4.9 | **Declaración de accesibilidad** EN 301 549 / RD 1112/2018, diciendo con honestidad qué se cumple y qué no. **Hecha** en `docs/accesibilidad.md`, enlazada desde el README y desde Ajustes. **Falta** la auditoría externa y probar con lectores reales (2.10) | Alto (centros públicos) | S |
 | 4.10 | **Adopción escolar**: ficha técnica de una página (sin red salvo actualizaciones, que se pueden apagar; sin cuentas; licencia libre) y propuesta a Vitalinux, empezando por una sola comunidad | Alto | S (gestión) |
 | 4.11 | **Recordar el tamaño y la posición de la ventana.** Hoy se abre siempre centrada a 1280×800, o más pequeña si la pantalla no da para tanto, con un mínimo de 960×600. Recordarlo pide `tauri-plugin-window-state`: una dependencia de Rust que hay que compilar y probar en los tres sistemas, incluido que no reabra fuera de la vista al quitar un monitor | Medio | S |
 

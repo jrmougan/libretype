@@ -1257,6 +1257,10 @@
        Desplazarse es malo; recortar contenido y que nadie lo encuentre es peor. */
     overflow-y: auto;
   }
+  /* Cambiar de pantalla es un fundido corto. Solo opacidad: nada se mueve de sitio
+     mientras se empieza a leer. Con movimiento reducido dura 0. */
+  .escena > :global(*), .practica > :global(*) { animation: aparecer var(--motion-base) var(--ease); }
+  @keyframes aparecer { from { opacity: 0; } }
   .compacta .escena { padding: var(--space-1) var(--space-2); }
   .escena:has(> .barra-practica) { grid-template-rows: auto minmax(0, 1fr); }
   /* `safe`: si no cabe, centrar dejaría la parte de arriba donde no se puede llegar. */
@@ -1276,6 +1280,9 @@
   }
 
   .barra-practica {
+    /* Los mismos bordes que la práctica de debajo. */
+    width: min(100%, var(--ancho-practica));
+    justify-self: center;
     display: flex;
     align-items: center;
     gap: var(--space-2) var(--space-3);

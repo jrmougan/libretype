@@ -48,7 +48,7 @@
   {#if medible}{valor}{:else}<span aria-hidden="true">–</span><span class="sr-only">todavía no</span>{/if}<small>{unidad}</small>
 {/snippet}
 
-<header class="barra modo-{modo}" class:con-aviso={aviso && modo !== 'practica'}>
+<header class={['barra', `modo-${modo}`, { 'con-aviso': aviso && modo !== 'practica' }]}>
   {#if modo === 'practica' || modo === 'aparte'}
     <button type="button" class="btn-barra contorno ir-inicio" onclick={onInicio}><Icono nombre="inicio" />Inicio</button>
   {/if}
@@ -176,7 +176,7 @@
 
   kbd {
     font-family: var(--font-key);
-    font-size: var(--text-xs);
+    font-size: var(--text-rotulo);
     font-weight: 500;
     line-height: 1.5;
     padding: 0 var(--space-1);
@@ -213,7 +213,8 @@
   }
   :global(.app.compacta) .barra { padding: calc(var(--space-1) / 2) var(--space-2); gap: calc(var(--space-1) / 2) var(--space-2); }
   :global(.app.compacta) .barra button { padding: 0 var(--space-3); gap: var(--space-1); }
-  :global(.app.compacta) .titulo { font-size: var(--text-base); line-height: 1.1; }
+  /* El relleno, para que el recorte no se lleve los rabitos de la «y» o la «ç». */
+  :global(.app.compacta) .titulo { font-size: var(--text-base); line-height: 1.1; padding-bottom: 0.15em; margin-bottom: -0.15em; }
   :global(.app.compacta) .metricas { gap: var(--space-2); }
   :global(.app.compacta) .metricas dd { font-size: var(--text-base); font-weight: 500; }
   :global(.app.compacta) .metricas div { min-width: 4.5ch; }

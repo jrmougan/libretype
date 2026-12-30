@@ -8,6 +8,7 @@
    * inerte el fondo. Al cerrarlo devuelve el foco a quien lo abrió.
    */
   import type { Snippet } from 'svelte';
+  import Icono from './Icono.svelte';
 
   interface Props {
     /** Nombre corto para el lector de pantalla; el título puede llevar el perfil. */
@@ -90,7 +91,7 @@
   <div class="panel-caja caja-{ancho}">
     <div class="panel-cab">
       <h2 tabindex="-1" bind:this={cabecera}>{titulo}</h2>
-      <button onclick={pedirCierre} disabled={bloqueado}>Cerrar</button>
+      <button onclick={pedirCierre} disabled={bloqueado}><Icono nombre="cerrar" />Cerrar</button>
     </div>
     <div class="panel-cuerpo" bind:this={cuerpo}>
       {@render children()}
@@ -151,7 +152,8 @@
     padding: var(--space-4) var(--space-6);
     border-bottom: 1px solid var(--border);
   }
-  .panel-cab h2 { margin: 0; font-size: calc(1.5rem * var(--ui-scale)); line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
+  .panel-cab h2 { margin: 0; font-size: var(--text-panel); line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
+  .panel-cab button { flex: none; display: inline-flex; align-items: center; gap: var(--space-2); }
   /* El panel sí se desplaza por dentro: es lo que evita que lo haga la página. */
   .panel-cuerpo {
     /* La referencia de lo que va en `absolute` dentro (los `.sr-only` de las tablas):

@@ -161,7 +161,7 @@ describe('PistaDedo.svelte', () => {
     montar({ paso: acento, despues: vocal, compacta: true });
     expect(document.querySelectorAll('.teja')).toHaveLength(2);
     expect(document.querySelector('.teja.despues')?.textContent).toBe('a');
-    expect(document.querySelector('.titulo')?.textContent).toMatch(/^Acento con el /);
+    expect(document.querySelector('.titulo')?.textContent).toBe('Acento · meñique derecho');
     expect(document.querySelector('.descripcion')?.textContent).toContain('hasta que pulses la a');
   });
 

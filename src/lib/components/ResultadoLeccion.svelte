@@ -253,7 +253,7 @@
   :global(.compacta) .resultado { width: min(calc(46rem * var(--ui-scale)), 100%); }
   :global(.compacta) .res-cuerpo { padding: var(--space-3) var(--space-4) var(--space-2); gap: var(--space-2); }
   :global(.compacta) #resultado-desc { gap: var(--space-2); }
-  :global(.compacta) h2 { font-size: calc(1.5rem * var(--ui-scale)); }
+  :global(.compacta) h2 { font-size: var(--text-panel); }
   :global(.compacta) .cierre h2 { font-size: var(--text-xl); }
   :global(.compacta) .detalle, :global(.compacta) .cierre .detalle { font-size: var(--text-base); line-height: 1.3; }
   :global(.compacta) .note, :global(.compacta) .secundario { font-size: var(--text-sm); line-height: 1.3; }

@@ -365,7 +365,7 @@
   }
 </script>
 
-<div class="drill" class:sin-animaciones={sinAnimaciones} class:compacta={espacioJusto}>
+<div class={['drill', { 'sin-animaciones': sinAnimaciones, compacta: espacioJusto, escribiendo: avance.confirmado !== '' }]}>
   <!-- El título va en la barra de arriba y no se repite aquí. -->
   <header class="cab">
     {#if accion}
@@ -434,7 +434,7 @@
       {#each palabras as p (p.inicio)}
         <span class="palabra">
           {#each p.caracteres as ch, j (j)}
-            {@const estado = states[p.inicio + j]}
+            {const estado = $derived(states[p.inicio + j])}
             <span class={['ch', estado, { wrong: estado === 'current' && enFallo, espacio: ch === ' ' }]}
             >{ch === ' ' ? '\u00a0' : ch}</span>
           {/each}
@@ -499,13 +499,19 @@
      de desbordar. */
   .drill {
     display: grid;
-    grid-template-areas: 'cabecera' 'explicacion' 'texto' 'pista' 'teclado';
+    /* La explicación comparte fila con su botón, que mide lo que dos líneas: así, al
+       plegarse con la primera letra, el teclado no salta. */
+    grid-template-areas: 'explicacion cabecera' 'texto texto' 'pista pista' 'teclado teclado';
+    grid-template-columns: minmax(0, 1fr) auto;
+    /* Una columna centrada: el texto, la pista y el teclado, con los mismos bordes. */
+    width: min(100%, var(--ancho-practica));
+    justify-self: center;
     /* Los mínimos también van en las filas: si solo los tienen los hijos,
        la rejilla puede encogerlas hasta que texto y teclado se solapen. */
     /* El suelo de la fila del texto es una línea entera: el interlineado, el
        relleno de la tarjeta (más los 4px de la barra de avance) y el borde. */
-    grid-template-rows: auto auto
-      minmax(calc(1.7 * var(--text-drill) + 2 * var(--space-3) + 4px + 2px), auto)
+    grid-template-rows: auto
+      minmax(calc(var(--interlineado) * var(--letra-practica) + 2 * var(--space-3) + 4px + 2px), auto)
       auto minmax(var(--suelo-teclado), 1fr);
     gap: var(--space-2);
     min-height: 0;
@@ -524,9 +530,8 @@
   .compacta {
     gap: calc(var(--space-1) / 2);
     grid-template-areas: 'explicacion explicacion' 'texto texto' 'pista cabecera' 'teclado teclado';
-    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto
-      minmax(calc(1.7 * var(--text-drill) + 2 * var(--space-1) + 4px + 2px), auto)
+      minmax(calc(var(--interlineado) * var(--letra-practica) + 2 * var(--space-1) + 4px + 2px), auto)
       auto minmax(var(--suelo-teclado), 1fr);
   }
   /* Con la letra grande la caja enseña una línea y poco más, y al llegar al final
@@ -536,7 +541,7 @@
      da para ello (medido: dos enteras a 1280x800 al 200%; en ventanas más bajas, la
      de debajo asoma). El suelo de la fila no cambia: esto no le quita nada al
      teclado ni mueve el orden de sacrificio. */
-  .compacta .text { padding: var(--space-1) var(--space-3) calc(var(--space-1) + 4px); line-height: 1.35; }
+  .compacta .text { padding: var(--space-1) var(--space-3) calc(var(--space-1) + 4px); line-height: var(--interlineado-justo); }
   /* Con interlineado propio: el «normal» de Atkinson Hyperlegible es más alto que
      el de la letra del sistema y, a doble tamaño, el botón pasaba de --target-min
      y se llevaba 2px del teclado (medido a 1024x640 al 200%). */
@@ -563,14 +568,14 @@
     padding: var(--space-2) var(--space-3);
   }
 
-  .focus { grid-area: explicacion; margin: 0; color: var(--fg-muted); max-width: 78ch; min-width: 0; font-size: var(--text-base); overflow-wrap: anywhere; }
+  .focus { grid-area: explicacion; align-self: center; margin: 0; color: var(--fg-muted); max-width: 78ch; min-width: 0; font-size: var(--text-base); overflow-wrap: anywhere; }
 
   .text {
     grid-area: texto;
     cursor: text;
     font-family: var(--font-drill);
-    font-size: var(--text-drill);
-    line-height: 1.7;
+    font-size: var(--letra-practica);
+    line-height: var(--interlineado);
     background: var(--surface);
     /* Es la caja que se pulsa para escribir: cuenta como contorno de control. */
     border: 1px solid var(--border-strong);
@@ -585,6 +590,9 @@
     max-height: 30vh;
     scroll-margin-top: var(--space-2);
   }
+  /* En pausa no se escribe: si se pudiera desplazar, sería una caja a la que el teclado
+     no llega. */
+  .text:has(.capture:disabled) { overflow-y: hidden; }
 
   /* Comparte celda con el texto y no ocupa sitio: que aparezca no mueve nada. */
   .aviso-foco {
@@ -606,6 +614,9 @@
     outline: 3px solid var(--accent);
     outline-offset: 2px;
   }
+  /* Ya escribiendo, el sitio lo dice el cursor: el contorno sigue (3:1, medido), más
+     fino y apagado, para no competir con la letra que toca. */
+  .escribiendo .text:has(.capture:focus-visible) { outline: 2px solid var(--foco-suave); }
 
   /* Barra de avance de 4px pegada al borde inferior de la tarjeta. Comparte
      celda con el texto y no ocupa sitio. */
@@ -633,6 +644,9 @@
      subrayado de puntos y sin rojo, que ya está resuelto; el cursor, en bloque; y el
      cursor en una posición fallada, con fondo de error, recuadro y subrayado doble. */
   .ch { padding: 1px 0; border-bottom: 3px solid transparent; }
+  /* OpenDyslexic declara una altura de letra enorme, y el fondo del cursor, que la sigue,
+     tapaba la línea de debajo. En caja propia mide lo que se le diga. */
+  :global(:root[data-font="dyslexic"]) .ch { display: inline-block; line-height: 1.35; }
   .ch.pending { color: var(--fg-muted); }
   .ch.correct { color: var(--fg); border-bottom-color: var(--ok); }
 

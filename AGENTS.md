@@ -155,6 +155,14 @@ Cómo se sostiene:
 - **Ajustes y progreso son paneles superpuestos**, no bloques en el flujo:
   abrirlos no puede mover el teclado de sitio.
 
+**La práctica es una columna centrada** (`--ancho-practica` en `tokens.css`): el texto, la
+pista y el teclado comparten bordes. A 1280 es todo el ancho; en ventanas grandes crece con
+el alto, que es lo que le falta al teclado para llenarla, y se para antes de los 65
+caracteres por línea. Lo que sobra se lo lleva la letra del ejercicio (`--letra-practica`).
+La explicación de la lección va al lado de su botón y no en una fila propia: al plegarse con
+la primera letra, el teclado no se mueve. Mientras se escribe, el contorno del foco pasa a
+`--foco-suave`, que sigue midiendo 3:1.
+
 Con la letra al 200% no cabe todo a tamaño completo, así que hay un **orden de
 sacrificio explícito** y conviene respetarlo:
 
@@ -164,8 +172,9 @@ sacrificio explícito** y conviene respetarlo:
    Con el mismo `espacioJusto`, la pista (`PistaDedo.svelte`) pliega la
    tarjeta de manos, encoge la teja y pasa a una sola línea de alto fijo: el
    título no se va nunca, y la descripción solo sigue si cabe a su lado. Las frases
-   de esa línea son más cortas y, por debajo de 1180px, abrevian «der.» e «izq.». Si la
-   fila pudiera crecer, el teclado saltaría con cada tilde o mayúscula.
+   de esa línea son más cortas («d · corazón izquierdo») y, por debajo de 1180px, abrevian
+   «der.» e «izq.». Si aun así no caben, bajan de cuerpo hasta los 16px (`--largo` son las
+   letras de la frase): **el nombre del dedo no se recorta nunca**. Si la fila pudiera crecer, el teclado saltaría con cada tilde o mayúscula.
 2. El texto se desplaza dentro de su caja (`max-height: 30vh`).
 3. El teclado se encoge, **pero nunca por debajo de `min(34vh, 230px)`**: un
    teclado ilegible es peor que uno al que haya que desplazarse. Ese suelo se
@@ -182,7 +191,7 @@ repite (las etiquetas de métricas con unidad, la marca si hay aviso) sin sacarl
 cabe, pasar de 100% a 99% de precisión la cambiaría de altura a mitad de lección. Lo
 que cede es el título, que parte en dos líneas y se recorta. Medido con Chromium y WebKit: la práctica cabe sin
 desplazarse a 1280x800 y 1024x640, también al 200%. Con la barra extra de práctica
-continua o texto propio, a 1024x640 al 200% sobran unos 50px y actúa el paso 4.
+continua, a 1024x640 al 200% sobran 17px y actúa el paso 4.
 
 Las pantallas de entrada (tono y «¿Quién practica?») también tienen modo compacto: la
 pregunta del tamaño va al lado de sus botones y los nombres en tres columnas. La primera
@@ -199,7 +208,11 @@ interlineado baja a 1,35 para que en el mismo alto quepa también la línea sigu
 del texto sigue siendo una línea: subirlo a dos le quita alto al teclado, y eso no
 se decide sin medir las cuatro vistas.
 
-Al tocar esta zona, comprobar las cuatro vistas al 100% y al 200%.
+Al tocar esta zona, pasar `herramientas/recorrido.mjs`: abre todas las pantallas a cuatro
+tamaños, al 100% y al 200% y con OpenDyslexic, y dice qué se desplaza, qué se recorta, qué
+botón es pequeño y qué ve axe. Con `--paleta` recorre los dos tonos en claro, oscuro y alto
+contraste. Playwright no es dependencia ni entra en CI; el fichero dice cómo instalarlo.
+Entero son unos dos minutos: con `--filtro` se pide solo lo que se ha tocado.
 
 ## Inicio, el camino y la barra
 
@@ -280,7 +293,10 @@ engancha a un niño.
 Reglas del tono, que no son negociables sin rehacer el razonamiento:
 
 - **Cambia cómo se ve y cómo habla, nunca cuánto se ve.** El tamaño lo necesitan
-  los dos y vive en `--ui-scale`, en sus propios ajustes.
+  los dos y vive en `--ui-scale`, en sus propios ajustes. El de juego tiene paleta propia
+  en `tokens.css` (`:root[data-tono="juego"]`), más canto en las teclas y las tarjetas del
+  camino teñidas del dedo que se estrena: solo colores, relieve y tinte, y las cajas miden
+  y están donde en el tranquilo. Hay test.
 - **Se pregunta por preferencia, jamás por edad.** «¿Eres niño o mayor?» sería
   cometer justo el error que la pantalla evita. El selector enseña una muestra
   real de cada opción en vez de describirla.
@@ -522,9 +538,10 @@ debajo, y desde ahí no se ofrece el calentamiento, que sí lo perdería.
   costaron», ni cifras en la barra, ni resultado. Son sílabas, no destreza.
 - Cada paso se hace con Intro y tiene su salida a la vista. Cabe sin desplazarse en las
   cuatro vistas; la más justa es «Puntuación» a 1024x640 al 200%, donde el teclado baja a
-  176px. Si se alarga una frase, hay que volver a medir. Con OpenDyslexic a 1024x640 no
-  cabe en algunas lecciones: el teclado tiene suelo, se desplaza la escena y los botones
-  se quedan a la vista.
+  176px. Si se alarga una frase, hay que volver a medir. Con OpenDyslexic, esa misma
+  lección y a ese tamaño es la única que no cabe: el teclado tiene suelo, se desplaza la
+  escena y los botones se quedan a la vista. Las frases van a 24px, o a 20 en una ventana
+  baja, y el teclado no pasa de 68rem: aquí ilustra la frase.
 
 ### Cómo está montado el temario
 
@@ -864,7 +881,7 @@ Reglas que aplican a cualquier UI nueva:
   `::backdrop`; tarjetas con `--radius-card`; cifras en tarjetas hundidas
   (`--surface-sunken`), y las pantallas de entrada como tarjeta centrada. Un par de
   color nuevo (texto sobre fondo) se añade a `accesibilidad.test.ts`, que lo mide en
-  las paletas normales y en las de alto contraste.
+  las paletas de los dos tonos y en las de alto contraste.
 - Si el botón pulsado desaparece (pedir confirmación, cancelar, borrar), hay que
   decir adónde va el foco; si no, se va al documento. Al pedir confirmación, a la
   salida segura.
@@ -877,6 +894,7 @@ Reglas que aplican a cualquier UI nueva:
   cualquier control o tecla va con `--border-strong`, que es el que llega a 3:1.
 - El alto contraste propio (`data-contrast="alto"`, o `prefers-contrast: more` con la
   preferencia en «Igual que el ordenador») va al final de `tokens.css` para ganarle al tono de juego.
+  Los bloques del tono van antes y no pueden llevar más de dos atributos en el selector.
   Sus paletas se miden en `accesibilidad.test.ts` leyéndolas del propio fichero.
 - `forced-colors` (el alto contraste de Windows) va al final de `tokens.css` y en
   `:root` solo pone Canvas y CanvasText: el navegador respeta los colores del sistema
@@ -884,19 +902,27 @@ Reglas que aplican a cualquier UI nueva:
   Highlight en el HTML deja el texto invisible. Highlight va dentro del SVG (teclado,
   gráfica) o con `forced-color-adjust: none`. Hay test.
 - OpenDyslexic va incluida (`src/assets/fonts/`, OFL). El teclado en pantalla se
-  queda en la monoespaciada (`--font-key`): su geometría está medida con ella.
+  queda en la monoespaciada (`--font-key`): su geometría está medida con ella. Ocupa casi
+  el doble que la otra, y lo compensa `--factor-fuente`, no `size-adjust`, que falta en
+  WebKit antiguos: **un tamaño de texto nuevo sale de un `--text-*`**, porque un
+  `calc(1rem * var(--ui-scale))` suelto se salta el factor.
 - vitest sustituye el CSS por una cadena vacía: un error de sintaxis en `tokens.css`
   solo lo ve `pnpm build`.
 - Ningún estado se comunica solo por color. El error lleva fondo, subrayado
   doble y color; la tecla objetivo lleva triángulo además del contorno.
-- Todo tamaño de texto se deriva de `--ui-scale` (100–200%).
-- Objetivo de pulsación mínimo `--target-min` (48px; WCAG 2.2 pide 44).
+- Todo tamaño de texto se deriva de `--ui-scale` (100–200%). Al 100% nada que haya que leer
+  baja de 16px (`--text-sm`); de 14 (`--text-xs`), solo los rótulos que acompañan a una
+  cifra o a una tecla.
+- Objetivo de pulsación mínimo `--target-min` (48px; WCAG 2.2 AA pide 24, y 44 en AAA).
 - Recorrer una lista con el teclado no puede cambiar de contexto (WCAG 3.2.2): un
   `<select>` cuya elección abandona el intento va en `SelectConfirmado`, donde las
   flechas con la lista cerrada solo marcan e Intro confirma.
 - El bucle de práctica es visual y motor, así que el lector de pantalla importa
   sobre todo en el *chrome* (menús, ajustes, progreso) y el feedback de audio es
   más portante aquí que en una app normal.
+- Lo que se cumple y lo que no está en `docs/accesibilidad.md`, enlazado desde Ajustes: si un
+  cambio lo altera, se corrige allí. En el escritorio un enlace no abre el navegador, así que
+  «Acerca de» enseña la dirección y la copia.
 - EN 301 549 (España: RD 1112/2018) aplica a software de escritorio, no solo a
   web. Si esto lo adopta un colegio público, obliga a operabilidad completa por
   teclado y a un árbol de accesibilidad real.

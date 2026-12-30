@@ -32,10 +32,14 @@ herramienta automática solo encuentra parte de los problemas.
 - **La práctica no está pensada para personas ciegas.** Consiste en leer un texto en la
   pantalla y copiarlo mirando una pista visual. El lector de pantalla recibe el texto y
   avisos de qué tecla toca, pero no hay un modo de práctica para quien no ve.
-- **Con la letra al 200% en ventanas pequeñas**, algunas pantallas hay que desplazarlas:
-  Inicio, la primera pantalla, la elección de persona, el texto propio y la prueba para
-  encontrar el punto de partida. No se pierde contenido. En las más bajas también
-  se desplaza la elección de persona con la letra al 100%.
+- **Algunas pantallas hay que desplazarlas**, sin que se pierda contenido:
+  - Inicio, en todas las ventanas y también al 100%: es una pantalla para leer, no para
+    teclear.
+  - Con la letra al 200% en ventanas pequeñas (1024x640 o menos), además la primera
+    pantalla, la elección de persona, el texto propio y, unos píxeles, «Repasar lo
+    aprendido». Con la tipografía para dislexia, también la entrada de la prueba para
+    encontrar el punto de partida.
+  - A 960x600 y con la letra al 100%, a la entrada de esa prueba le sobran unos píxeles.
 - **Con la letra al 200%, la pista de cada tecla se acorta** y, si no cabe, baja de
   tamaño antes que perder el nombre del dedo.
 - **Las letras del teclado dibujado no crecen al mismo ritmo que el resto**: el teclado

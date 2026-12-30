@@ -135,7 +135,10 @@ export function valorarTanda(ppm: number, precision: number, referencia: number 
   if (referencia === null) {
     return 'Este es tu ritmo de hoy. La próxima vez podrás compararte con él.';
   }
-  if (ppm >= referencia) {
+  if (ppm === referencia) {
+    return `Has igualado tu ritmo habitual (${referencia} palabras por minuto) y sin perder precisión.`;
+  }
+  if (ppm > referencia) {
     return `Por encima de tu ritmo habitual (${referencia} palabras por minuto) y sin perder precisión.`;
   }
   return `Tu ritmo habitual aquí es de ${referencia} palabras por minuto; hoy, ${ppm}. ` +

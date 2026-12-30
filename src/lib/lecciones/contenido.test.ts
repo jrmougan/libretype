@@ -70,6 +70,10 @@ describe('ortografía comprobable', () => {
     }
   });
 
+  it('un horario se dice con «a»: «de 17 a 20», no «de 17-20»', () => {
+    for (const l of lecciones) for (const t of [l.text, ...(l.frases ?? [])]) expect(t, l.id).not.toMatch(/\bde \d+-\d+/);
+  });
+
   it('las explicaciones tutean: nada de «pulse» ni «desee»', () => {
     const ustedeo = new Set(['pulse', 'escriba', 'introduzca', 'seleccione', 'desee', 'desea', 'pruebe', 'siéntese']);
     for (const texto of prosa) {

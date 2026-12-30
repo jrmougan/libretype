@@ -176,7 +176,7 @@
 
   kbd {
     font-family: var(--font-key);
-    font-size: var(--text-xs);
+    font-size: var(--text-rotulo);
     font-weight: 500;
     line-height: 1.5;
     padding: 0 var(--space-1);

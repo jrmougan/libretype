@@ -89,18 +89,23 @@
   .presentacion {
     display: grid;
     grid-template-rows: auto auto minmax(min(26vh, 200px), 1fr) auto;
-    gap: var(--space-3);
+    gap: var(--space-4);
     min-height: 0;
     justify-items: center;
+    width: min(100%, var(--ancho-practica));
+    justify-self: center;
   }
   h2 { margin: 0; font-size: var(--text-2xl); line-height: 1.2; text-align: center; }
-  .gestos { margin: 0; padding: 0; max-width: 78ch; font-size: var(--text-lg); line-height: 1.4; }
+  .gestos { margin: 0; padding: 0; max-width: 100%; font-size: var(--text-panel); line-height: 1.35; }
   ul.gestos { list-style: none; display: grid; gap: var(--space-1); }
   /* Sangría francesa: al partirse una frase se sigue viendo dónde empieza la siguiente. */
   li { padding-left: 1em; text-indent: -1em; }
   p.gestos { text-align: center; }
-  .teclado { width: 100%; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
+  /* Aquí el teclado ilustra la frase: a todo el ancho se comía la pantalla. */
+  .teclado { width: min(100%, 68rem * var(--ui-scale)); justify-self: center; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }
   .botones { position: sticky; bottom: 0; z-index: 1; background: var(--bg); box-shadow: 0 var(--space-3) 0 var(--bg); width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2) var(--space-4); }
+
+  .botones button { font-size: var(--text-lg); }
 
   /* Letra grande: las mismas frases, en la letra pequeña de esa escala, que ya mide
      más que la normal, y a todo el ancho. */
@@ -109,5 +114,5 @@
   :global(.app.compacta) .gestos { max-width: none; font-size: var(--text-sm); line-height: 1.2; }
   :global(.app.compacta) ul.gestos { gap: 0; }
   :global(.app.compacta) .botones { flex-wrap: nowrap; }
-  :global(.app.compacta) .botones button { padding-block: 0; line-height: 1.1; overflow: clip; }
+  :global(.app.compacta) .botones button { font-size: var(--text-base); padding-block: 0; line-height: 1.1; overflow: clip; }
 </style>

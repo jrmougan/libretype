@@ -73,8 +73,8 @@ function pulsaciones(paso: KeyStep): string {
 
 /**
  * Las frases para una sola línea al 200%, medidas a 1024 de ancho. Las tejas de al
- * lado ya enseñan las teclas, así que aquí van los dedos; tras un fallo con Mayús no
- * caben las dos cosas y manda qué tecla es. La región viva usa siempre las largas.
+ * lado ya enseñan las teclas, así que aquí van los dedos, que no faltan nunca. La región
+ * viva usa siempre las largas.
  */
 function tituloCorto(paso: KeyStep, seguidos: number, segunda: boolean): string {
   const dedo = FINGER_NAMES[paso.finger];
@@ -82,15 +82,18 @@ function tituloCorto(paso: KeyStep, seguidos: number, segunda: boolean): string 
   const acento = paso.dead ? (ACENTOS[paso.char] ?? ACENTOS['´']) : null;
   const espera = seguidos >= ESPERA_TRAS;
   if (mod) {
-    const nombre = esLetra(paso.char) ? `la ${tecla(paso)}` : tecla(paso);
-    if (seguidos > 0) return `${espera ? 'Te espero:' : 'Aquí va'} ${nombre}, con ${mod.rotulo}`;
+    if (seguidos > 0) {
+      return espera ? `Te espero: ${tecla(paso)} con ${mod.rotulo}, ${dedo}` : `Aquí, ${tecla(paso)} con ${mod.rotulo}: ${dedo}`;
+    }
     const dedos = mod.nombreDedo.split(' ')[0] === dedo.split(' ')[0]
       ? 'los dos meñiques' : `${mod.nombreDedo} y ${dedo}`;
     return acento ? `${acento.nombre}: ${dedos}` : dedos[0].toUpperCase() + dedos.slice(1);
   }
   if (acento) {
+    if (seguidos === 0) return `${acento.nombre} · ${dedo}`;
     return espera ? `Te espero: ${acento.nombre.toLowerCase()}, ${dedo}` : `Aquí, ${acento.con}: ${dedo}`;
   }
+  if (seguidos === 0) return `${tecla(paso).replace(/^.$/, paso.char)} · ${dedo}`;
   const nombre = nombreCaracter(paso.char);
   if (segunda) return `Ahora ${nombre}: ${dedo}`;
   return espera ? `Te espero: ${nombre}, ${dedo}` : `Aquí va ${nombre}: ${dedo}`;
@@ -118,7 +121,7 @@ export function pistaDe(d: DatosPista): Pista {
   const caracter = d.caracter ?? paso.char;
   // Con el acento ya puesto, lo que falta es la vocal, no la letra entera.
   const segunda = !acento && caracter !== paso.char;
-  if (corta && (mod || seguidos > 0)) return { titulo: tituloCorto(paso, seguidos, segunda), descripcion };
+  if (corta) return { titulo: tituloCorto(paso, seguidos, segunda), descripcion };
 
   if (seguidos > 0) {
     const entrada = seguidos >= ESPERA_TRAS ? 'Te espero aquí:' : 'Aquí va';

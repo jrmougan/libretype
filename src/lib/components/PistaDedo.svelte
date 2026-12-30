@@ -75,6 +75,10 @@
   const CORTO: Record<string, string> = { derecho: 'der.', izquierdo: 'izq.' };
   const partes = $derived(pista.titulo.split(/(derecho|izquierdo)/));
   const abreviable = $derived(compacta && (mod !== null || pista.titulo.length > 31));
+  /** Cuántas letras tiene que caber en la línea, enteras y con el lado abreviado. */
+  const largo = $derived(pista.titulo.length);
+  const largoCorto = $derived(abreviable
+    ? partes.reduce((n, p) => n + (CORTO[p] ?? p).length, 0) : largo);
   /** El dedo de la letra y, si hay que mantener otra tecla, el que la mantiene. */
   const dedos = $derived<Finger[]>(
     bloqMayus ? ['l-pinky'] : paso ? [paso.finger, ...(mod ? [mod.dedo] : [])] : [],
@@ -100,7 +104,7 @@
         {/if}
       </span>
       <span class="textos">
-        <strong class={['titulo', { abreviable }]}>{#each partes as parte, n (n)}{#if CORTO[parte]}<span class="lado" data-corto={CORTO[parte]}>{parte}</span>{:else}{parte}{/if}{/each}</strong>
+        <strong class={['titulo', { abreviable }]} style:--largo={largo} style:--largo-corto={largoCorto}>{#each partes as parte, n (n)}{#if CORTO[parte]}<span class="lado" data-corto={CORTO[parte]}>{parte}</span>{:else}{parte}{/if}{/each}</strong>
         {#if pista.descripcion}<span class="descripcion">{pista.descripcion}</span>{/if}
       </span>
     </div>
@@ -170,7 +174,7 @@
        del color y funciona igual en claro que en oscuro. */
     box-shadow: 0 3px 0 var(--scrim), 0 3px 0 var(--dedo);
   }
-  .teja.larga { font-size: var(--text-base); }
+  .teja.larga { font-size: calc(1rem * var(--ui-scale)); }
 
   /* La vocal que completa la tilde: todavía no toca, así que va en hueco. */
   .teja.despues {
@@ -183,7 +187,7 @@
   .flecha { font-size: var(--text-lg); color: var(--fg-muted); }
 
   .textos { display: flex; flex-direction: column; min-width: 0; }
-  .titulo { font-size: calc(1.125rem * var(--ui-scale)); line-height: 1.2; color: var(--fg); }
+  .titulo { font-size: var(--text-md); line-height: 1.2; color: var(--fg); }
   .descripcion { font-size: var(--text-sm); line-height: 1.25; color: var(--fg-muted); }
 
   .manos { flex-direction: column; justify-content: center; gap: calc(var(--space-1) / 2); }
@@ -239,7 +243,7 @@
     font-size: calc(1.125rem * var(--ui-scale));
     box-shadow: 0 2px 0 var(--scrim), 0 2px 0 var(--dedo);
   }
-  .compacta .teja.larga { font-size: var(--text-sm); padding: 0 var(--space-1); }
+  .compacta .teja.larga { font-size: calc(0.875rem * var(--ui-scale)); padding: 0 var(--space-1); }
   /* Las dos tejas seguidas ya se leen como «primero esta, luego esa»; la
      flecha le quitaba al título el ancho que le falta a 1024 de ventana. */
   .compacta .flecha { display: none; }
@@ -257,10 +261,15 @@
     gap: var(--target-min) var(--space-2);
     max-height: calc(1.2 * var(--text-base));
     overflow: hidden;
+    container-type: inline-size;
   }
+  /* Si la frase no cabe, baja de cuerpo antes que perder el nombre del dedo, hasta lo que
+     mide la letra normal al 100%. */
   .compacta .titulo {
+    --caben: var(--largo);
+    --cuerpo: max(1rem * var(--factor-fuente), min(var(--text-base), 100cqi / (var(--caben) * var(--avance-negrita))));
     max-width: 100%;
-    font-size: var(--text-base);
+    font-size: var(--cuerpo);
     line-height: 1.2;
     white-space: nowrap;
     overflow: hidden;
@@ -271,9 +280,15 @@
   /* Letra grande y ventana estrecha (medido a 1024x640 al 200%): se abrevia el lado de
      la mano y salen las tejas que menos dicen. */
   @media (max-width: 1180px) {
+    .compacta .titulo { --caben: var(--largo-corto); }
     .compacta .abreviable .lado { font-size: 0; }
-    .compacta .abreviable .lado::after { content: attr(data-corto); font-size: var(--text-base); }
+    .compacta .abreviable .lado::after { content: attr(data-corto); font-size: var(--cuerpo); }
     .compacta.con-modificador .despues, .compacta.bloqueada .tejas { display: none; }
+  }
+
+  /* A 960 al 200% no caben las dos tejas y el dedo: la de Mayús ya se ve en el teclado. */
+  @media (max-width: 1000px) {
+    .compacta.con-modificador .teja.larga { display: none; }
   }
 
   /* Con poco ancho, la tarjeta de manos también es lo primero que se va. */

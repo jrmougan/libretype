@@ -92,20 +92,47 @@
    */
   --ui-scale: 1;
 
-  --text-xs: calc(0.75rem * var(--ui-scale));
-  --text-sm: calc(0.875rem * var(--ui-scale));
-  --text-base: calc(1rem * var(--ui-scale));
+  /* Lo que hay que encoger la letra elegida para que ocupe lo que la de siempre. Solo
+   * lo cambia OpenDyslexic (más abajo). Es un token y no `size-adjust` en su
+   * @font-face porque los WebKit antiguos de Linux y macOS no lo conocen. */
+  --factor-fuente: 1;
+  --escala-texto: calc(var(--ui-scale) * var(--factor-fuente));
+
+  /* Al 100% nada que haya que leer baja de 16px, y los rótulos, de 14. Con la letra
+   * grande las dos vuelven a su proporción: a partir del 115% ya miden más, y el
+   * sitio se lo queda el contenido. */
+  --text-xs: calc(max(0.875rem, 0.75rem * var(--ui-scale)) * var(--factor-fuente));
+  --text-sm: calc(max(1rem, 0.875rem * var(--ui-scale)) * var(--factor-fuente));
+  /* Una letra de tecla o un atajo sueltos: van siempre en la monoespaciada, así que el
+   * factor de la otra fuente no les toca. */
+  --text-rotulo: max(0.875rem, 0.75rem * var(--ui-scale));
+  --text-base: calc(1rem * var(--escala-texto));
   /* 18px: cuerpo de los textos que se leen enteros (explicaciones, notas
      largas) y el ánimo del resultado. */
-  --text-md: calc(1.125rem * var(--ui-scale));
-  --text-lg: calc(1.25rem * var(--ui-scale));
+  --text-md: calc(1.125rem * var(--escala-texto));
+  --text-lg: calc(1.25rem * var(--escala-texto));
   /* 22px: las cifras de la barra y el logo. */
-  --text-cifra: calc(1.375rem * var(--ui-scale));
-  --text-xl: calc(1.75rem * var(--ui-scale));
-  --text-drill: calc(2rem * var(--ui-scale));
+  --text-cifra: calc(1.375rem * var(--escala-texto));
+  /* 24px: los títulos de los paneles y las frases que presentan una tecla. */
+  --text-panel: calc(1.5rem * var(--escala-texto));
+  --text-xl: calc(1.75rem * var(--escala-texto));
+  --text-drill: calc(2rem * var(--escala-texto));
   /* 34px y 40px: titulares de pantalla completa y cifras del resultado. */
-  --text-2xl: calc(2.125rem * var(--ui-scale));
-  --text-cifra-grande: calc(2.5rem * var(--ui-scale));
+  --text-2xl: calc(2.125rem * var(--escala-texto));
+  --text-cifra-grande: calc(2.5rem * var(--escala-texto));
+
+  /* La práctica es una columna: el texto, la pista y el teclado comparten bordes. En
+   * una ventana normal es todo el ancho; en una grande crece con el alto, que es lo que
+   * necesita el teclado para llenarla, y se para antes de que las líneas pasen de unos
+   * 65 caracteres. Lo que sobra de alto se lo lleva la letra del ejercicio. */
+  --ancho-practica: max(80rem * var(--ui-scale), min(145vh, 100rem * var(--ui-scale)));
+  --letra-practica: clamp(var(--text-drill), 3.62vh * var(--factor-fuente), 1.25 * var(--text-drill));
+  /* El interlineado del ejercicio, holgado y con la letra grande. */
+  --interlineado: 1.7;
+  --interlineado-justo: 1.35;
+  /* Lo que ocupa de media una letra en negrita, tirando a mucho: con esto la pista sabe
+   * cuánto tiene que bajar de cuerpo para que quepa el nombre del dedo. */
+  --avance-negrita: 0.55;
 
   /* El SVG del teclado escala con su caja: sus px son unidades del viewBox, no
    * píxeles reales. Con el texto al 200% la caja se comprime y las letras
@@ -177,6 +204,16 @@
   --shadow-boton: 0 3px 0 var(--accent-deep);
   --shadow-panel: 0 24px 60px rgba(0, 0, 0, 0.28);
 
+  /* --- Relieve y tinte ---
+   * Lo que el tono de juego sube (más abajo). El relieve de la tecla va en unidades del
+   * teclado; el tinte es cuánto color de su dedo lleva el papel de una tecla o de una
+   * tarjeta del camino. Ninguno cambia lo que mide nada. */
+  --relieve-tecla: 2px;
+  --relieve-tarjeta: 0px;
+  --tinte-dedo: 0%;
+  /* El canto de las teclas: 0% es el gris del contorno, 100% el color del dedo. */
+  --canto-dedo: 0%;
+
   /* --- Color: claro ---------------------------------------------------------
    * Papel cálido y acento terracota. Lo medido está en accesibilidad.test.ts:
    * texto a 4,5:1 o más sobre los tres fondos, contorno de controles a 3:1. */
@@ -202,6 +239,9 @@
   --accent-deep: #8a3518;
   --accent-ink: #a2421f;
   --accent-soft: #f7e2d6;
+  /* El contorno del texto mientras se escribe: el foco se sigue viendo (3:1), pero no
+   * compite con la letra que toca. */
+  --foco-suave: #b0785f;
 
   /* Estos nunca se usan solos: siempre acompañados de forma, icono o
    * subrayado. Un daltónico no debe depender del color para saber si acertó. */
@@ -253,9 +293,9 @@
   /* Muestras del selector de tono. Existen aparte porque hay que poder enseñar
      el aspecto del tono de juego mientras la aplicación va en sobrio, y al
      revés, sin que ninguna de las dos quede fuera del tema en curso. */
-  --muestra-juego-bg: #fbefd2;
-  --muestra-juego-chip: #b97a00;
-  --muestra-juego-texto: #1f1c17;
+  --muestra-juego-bg: #ffe7a3;
+  --muestra-juego-chip: #cf2f0c;
+  --muestra-juego-texto: #ffffff;
 
   /* --- Movimiento --- */
   --motion-fast: 90ms;
@@ -281,6 +321,7 @@
     --accent-deep: #a8532f;
     --accent-ink: #f2a585;
     --accent-soft: #3b241a;
+    --foco-suave: #a8694f;
     --ok: #86d3a0;
     --ok-bg: #1d3326;
     --error: #ff9183;
@@ -302,9 +343,9 @@
     --finger-r-ring: #f08b80;
     --finger-r-pinky: #e889b8;
     --finger-thumb: #9aa3b2;
-    --muestra-juego-bg: #3a2f17;
-    --muestra-juego-chip: #f0c062;
-    --muestra-juego-texto: #1a1815;
+    --muestra-juego-bg: #1c1440;
+    --muestra-juego-chip: #ff9152;
+    --muestra-juego-texto: #1c1440;
     --finger-pinky: var(--finger-l-pinky);
     --finger-ring: var(--finger-l-ring);
     --finger-middle: var(--finger-l-middle);
@@ -325,6 +366,7 @@
   --accent-deep: #a8532f;
   --accent-ink: #f2a585;
   --accent-soft: #3b241a;
+  --foco-suave: #a8694f;
   --ok: #86d3a0;
   --ok-bg: #1d3326;
   --error: #ff9183;
@@ -346,9 +388,9 @@
   --finger-r-ring: #f08b80;
   --finger-r-pinky: #e889b8;
   --finger-thumb: #9aa3b2;
-  --muestra-juego-bg: #3a2f17;
-  --muestra-juego-chip: #f0c062;
-  --muestra-juego-texto: #1a1815;
+  --muestra-juego-bg: #1c1440;
+  --muestra-juego-chip: #ff9152;
+  --muestra-juego-texto: #1c1440;
   --finger-pinky: var(--finger-l-pinky);
   --finger-ring: var(--finger-l-ring);
   --finger-middle: var(--finger-l-middle);
@@ -402,17 +444,142 @@
  * lo necesitan por igual el niño y la persona mayor, y vive en --ui-scale.
  *
  * Sin data-tono se usa el sobrio, que es el estado por defecto: es más fácil
- * perdonar que una app te hable seria de más que al revés. Los dos tonos
- * comparten paleta (la terracota es de la aplicación, no del tono); lo que
- * cambia con el de celebración son las piezas que usan --celebracion y la
- * franja de colores de dedo, que deciden los propios componentes.
+ * perdonar que una app te hable seria de más que al revés.
+ *
+ * El de juego tiene paleta propia —sol y coral; de noche, violeta—, teclas con más
+ * canto y las tarjetas del camino del color del dedo que se estrena. Aquí solo hay
+ * colores y sombras: ni un tamaño ni un margen, o las dos versiones dejarían de tener
+ * las cosas en el mismo sitio. Cada valor está medido en accesibilidad.test.ts.
+ *
+ * Va antes del alto contraste y sin pesar más que él: quien lo pide manda sobre el tono.
  */
+:root[data-tono="juego"] {
+  --bg: #ffe7a3;
+  --surface: #fffdf4;
+  --surface-sunken: #ffefc4;
+  --border: #ecc968;
+  --border-strong: #8a6a14;
+  --fg: #2a1a05;
+  --fg-muted: #62491a;
+  --accent: #cf2f0c;
+  --accent-fg: #ffffff;
+  --accent-deep: #8f1a00;
+  --accent-ink: #ad2405;
+  --accent-soft: #ffdccb;
+  --foco-suave: #c0602f;
+  --ok: #12693a;
+  --ok-bg: #d3f5dc;
+  --error: #a8160f;
+  --error-bg: #ffdcd6;
+  --pending: #7a4600;
+  --pending-bg: #ffe9b0;
+  --celebracion: #f5a800;
+  --celebracion-deep: #9c5f00;
+  --celebracion-soft: #ffe9b0;
+  --on-celebracion: #2a1a05;
+  --on-finger: #ffffff;
+  --finger-l-pinky: #7a3fe0;
+  --finger-l-ring: #1f63e0;
+  --finger-l-middle: #007a94;
+  --finger-l-index: #0c7d45;
+  --finger-r-index: #8f6500;
+  --finger-r-middle: #c24a00;
+  --finger-r-ring: #d42a24;
+  --finger-r-pinky: #c42a86;
+  --finger-thumb: #5a6478;
 
+  --relieve-tecla: 4px;
+  --relieve-tarjeta: 4px;
+  --tinte-dedo: 13%;
+  --canto-dedo: 100%;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-tono="juego"]:not([data-theme="light"]) {
+    --bg: #1c1440;
+    --surface: #2a2058;
+    --surface-sunken: #150e33;
+    --border: #4a3d85;
+    --border-strong: #8f7fd6;
+    --fg: #f6f1ff;
+    --fg-muted: #c3b7ea;
+    --accent: #ff9152;
+    --accent-fg: #1c1440;
+    --accent-deep: #b8501a;
+    --accent-ink: #ffb088;
+    --accent-soft: #4b2a4e;
+    --foco-suave: #c5774f;
+    --ok: #7be8a4;
+    --ok-bg: #17443f;
+    --error: #ff9d94;
+    --error-bg: #55204a;
+    --pending: #ffcf5c;
+    --pending-bg: #463559;
+    --celebracion: #ffc933;
+    --celebracion-deep: #b3850a;
+    --celebracion-soft: #463559;
+    --on-celebracion: #1c1440;
+    --on-finger: #1c1440;
+    --finger-l-pinky: #c0a2ff;
+    --finger-l-ring: #86b4ff;
+    --finger-l-middle: #4fd8ee;
+    --finger-l-index: #63e39a;
+    --finger-r-index: #ffd34d;
+    --finger-r-middle: #ffa85e;
+    --finger-r-ring: #ff948c;
+    --finger-r-pinky: #ff92cb;
+    --finger-thumb: #adb6cc;
+  }
+}
+:root[data-tono="juego"][data-theme="dark"] {
+  --bg: #1c1440;
+  --surface: #2a2058;
+  --surface-sunken: #150e33;
+  --border: #4a3d85;
+  --border-strong: #8f7fd6;
+  --fg: #f6f1ff;
+  --fg-muted: #c3b7ea;
+  --accent: #ff9152;
+  --accent-fg: #1c1440;
+  --accent-deep: #b8501a;
+  --accent-ink: #ffb088;
+  --accent-soft: #4b2a4e;
+  --foco-suave: #c5774f;
+  --ok: #7be8a4;
+  --ok-bg: #17443f;
+  --error: #ff9d94;
+  --error-bg: #55204a;
+  --pending: #ffcf5c;
+  --pending-bg: #463559;
+  --celebracion: #ffc933;
+  --celebracion-deep: #b3850a;
+  --celebracion-soft: #463559;
+  --on-celebracion: #1c1440;
+  --on-finger: #1c1440;
+  --finger-l-pinky: #c0a2ff;
+  --finger-l-ring: #86b4ff;
+  --finger-l-middle: #4fd8ee;
+  --finger-l-index: #63e39a;
+  --finger-r-index: #ffd34d;
+  --finger-r-middle: #ffa85e;
+  --finger-r-ring: #ff948c;
+  --finger-r-pinky: #ff92cb;
+  --finger-thumb: #adb6cc;
+}
+
+/* OpenDyslexic ocupa casi el doble que la letra de siempre y su espacio entre palabras es
+ * más ancho que una letra. Con este factor su minúscula se ve igual de alta (0,48 em
+ * frente a 0,5) y las frases caben; el aire entre letras ya lo trae ella, así que no se
+ * le añade más. */
 :root[data-font="dyslexic"] {
   --font-stack: "OpenDyslexic", var(--font-ui);
   --font-drill: "OpenDyslexic", var(--font-ui);
-  letter-spacing: 0.02em;
+  --factor-fuente: 0.85;
+  --interlineado: 1.8;
+  --interlineado-justo: 1.6;
+  --avance-negrita: 0.8;
 }
+/* En cada elemento y no solo en la raíz: heredado, valdría lo que mide allí. */
+:root[data-font="dyslexic"] * { word-spacing: -0.35em; }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -485,6 +652,7 @@ body {
   --accent-deep: #001a57;
   --accent-ink: #0033a0;
   --accent-soft: #e5ebf7;
+  --foco-suave: #0033a0;
   --ok: #005c1f;
   --ok-bg: #e3f5e9;
   --error: #a30000;
@@ -524,6 +692,7 @@ body {
     --accent-deep: #8f7800;
     --accent-ink: #ffd60a;
     --accent-soft: #2e2700;
+    --foco-suave: #ffd60a;
     --ok: #6dff9b;
     --ok-bg: #00290f;
     --error: #ff9b9b;
@@ -563,6 +732,7 @@ body {
   --accent-deep: #8f7800;
   --accent-ink: #ffd60a;
   --accent-soft: #2e2700;
+  --foco-suave: #ffd60a;
   --ok: #6dff9b;
   --ok-bg: #00290f;
   --error: #ff9b9b;
@@ -603,6 +773,7 @@ body {
     --accent-deep: #001a57;
     --accent-ink: #0033a0;
     --accent-soft: #e5ebf7;
+    --foco-suave: #0033a0;
     --ok: #005c1f;
     --ok-bg: #e3f5e9;
     --error: #a30000;
@@ -643,6 +814,7 @@ body {
     --accent-deep: #8f7800;
     --accent-ink: #ffd60a;
     --accent-soft: #2e2700;
+    --foco-suave: #ffd60a;
     --ok: #6dff9b;
     --ok-bg: #00290f;
     --error: #ff9b9b;
@@ -683,6 +855,7 @@ body {
     --accent-deep: #8f7800;
     --accent-ink: #ffd60a;
     --accent-soft: #2e2700;
+    --foco-suave: #ffd60a;
     --ok: #6dff9b;
     --ok-bg: #00290f;
     --error: #ff9b9b;
@@ -708,6 +881,13 @@ body {
     --finger-middle: var(--finger-l-middle);
     --finger-index: var(--finger-l-index);
   }
+}
+
+/* Y sin los tintes ni los cantos del tono de juego: con todo a blanco o a negro, un papel
+ * a medio teñir solo le quita contraste a la letra. */
+:root[data-contrast="alto"] { --relieve-tecla: 2px; --relieve-tarjeta: 0px; --tinte-dedo: 0%; --canto-dedo: 0%; }
+@media (prefers-contrast: more) {
+  :root:not([data-contrast]) { --relieve-tecla: 2px; --relieve-tarjeta: 0px; --tinte-dedo: 0%; --canto-dedo: 0%; }
 }
 
 /* Con alto contraste el foco se ve todavía más: un contorno de 3px puede

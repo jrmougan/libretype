@@ -189,7 +189,7 @@
            color de su dedo, oscurecido con el velo de --scrim. -->
       {#if st !== 'pressed'}
         <rect class="sombra" x={k.x} y={k.y + (st === 'next' ? 4 : 2)} width={k.w} height={H} rx={R}
-              fill={st === 'next' ? dedo : 'var(--border-strong)'} />
+              fill={st === 'next' ? dedo : `color-mix(in srgb, ${dedo} var(--canto-dedo), var(--border-strong))`} />
         {#if st === 'next'}
           <rect class="sombra" x={k.x} y={k.y + 4} width={k.w} height={H} rx={R} fill="var(--scrim)" />
         {/if}
@@ -202,7 +202,8 @@
           ? (lastWrong ? 'var(--error-bg)' : 'var(--accent)')
           : st === 'next' ? dedo
           : reposo && enGuia ? `color-mix(in srgb, ${dedo} 18%, var(--surface))`
-          : control && !isMod && !enGuia ? 'var(--surface-sunken)' : 'var(--surface)'}
+          : control && !isMod && !enGuia ? 'var(--surface-sunken)'
+          : reposo ? 'var(--surface)' : `color-mix(in srgb, ${dedo} var(--tinte-dedo), var(--surface))`}
         stroke={st === 'next' || (reposo && enGuia)
           ? dedo
           : isMod || enGuia ? 'var(--accent)'
@@ -300,7 +301,9 @@
      los px de un transform son unidades del viewBox; MARGEN_ARRIBA y
      MARGEN_ABAJO cuentan con estos 2. */
   .key.next { transform: translateY(-2px); }
-  .key.pressed { transform: translateY(2px); }
+  .key.pressed { transform: translateY(var(--relieve-tecla)); }
+  /* El canto asoma lo que diga el tono (tokens.css), sin salirse del hueco entre filas. */
+  .key:not(.next) .sombra { transform: translateY(calc(var(--relieve-tecla) - 2px)); }
 
   .lbl {
     font-family: var(--font-key);
@@ -329,6 +332,8 @@
        en reposo: lleva el borde grueso y discontinuo. */
   @media (forced-colors: active) {
     .keyboard {
+      --tinte-dedo: 0%;
+      --canto-dedo: 0%;
       --accent: Highlight;
       --accent-fg: HighlightText;
       --on-finger: HighlightText;

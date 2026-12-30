@@ -27,12 +27,10 @@
   import { LIMITES, type Borrador, type LeccionPropia } from './lib/lecciones/personalizadas';
   import { caracteresEscribibles, normalizarTextoLibre } from './lib/lecciones/texto';
   import { generarRefuerzoDeTeclas, type EjercicioRefuerzo } from './lib/refuerzo';
-  import { anotarFallo, enumerar, nombreTecla, teclasConMasFallos, type TeclaConFallos } from './lib/fallos';
-  import { recienDominadas } from './lib/storage/comparacion';
+  import { enumerar, nombreTecla } from './lib/fallos';
+  import { Intento, sesionDe } from './lib/intento.svelte';
   import type { Stats } from './lib/keyboard/engine';
-  import {
-    contarDominadas, mapaDeDominio, registrar, type EstadoTecla,
-  } from './lib/keyboard/dominio';
+  import { contarDominadas, mapaDeDominio } from './lib/keyboard/dominio';
   import {
     abrirAlmacen, buscarPerfil, cargarDatos, PERFIL_PRINCIPAL,
     type Almacen, type ModoImportacion, type Perfil, type ResultadoRestauracion,
@@ -80,17 +78,11 @@
   let textoIntento = $state<string | null>(null);
   let numIntento = $state(0);
   let progresoCargado = $state(false);
-  let errorGuardado = $state(false);
-  let pausado = $state(false);
+  /** Lo que se lleva de este intento, y la única forma de tirarlo o guardarlo. */
+  const intento = new Intento();
   let drill = $state<ReturnType<typeof Drill> | null>(null);
-  let result = $state<{ stats: Stats; record: boolean; costaron: TeclaConFallos[]; logro: string } | null>(null);
-  /** Fallos por tecla del intento en curso; aparte del dominio, que es una media de semanas. */
-  let fallosIntento = new Map<string, number>();
   let dialogoPanel = $state<HTMLDialogElement | null>(null);
   let panelLecciones = $state<ReturnType<typeof LeccionesPropias> | null>(null);
-  const STATS_CERO: Stats = { wpm: 0, accuracy: 100, correct: 0, typed: 0, elapsedMs: 0 };
-  /** Métricas en vivo, que ahora viven en la barra de arriba. */
-  let ultimasStats = $state<Stats>(STATS_CERO);
 
   let almacen = $state<Almacen | null>(null);
   let sesiones = $state<Sesion[]>([]);
@@ -131,15 +123,10 @@
   let errorTextoPropio = $state('');
   let propioKey = $state(0);
 
-  /** Intentos acumulados por tecla, que deciden cuánta ayuda visual retirar. */
-  let teclas = $state<Map<string, EstadoTecla>>(new Map());
-  /** Copia del estado persistido para preservar el dominio si se abandona la lección. */
-  let teclasBase = new Map<string, EstadoTecla>();
-
   const dominios = $derived(
-    prefs.ayudaTeclado === 'siempre' ? new Map<string, number>() : mapaDeDominio(teclas),
+    prefs.ayudaTeclado === 'siempre' ? new Map<string, number>() : mapaDeDominio(intento.teclas),
   );
-  const aprendidas = $derived(contarDominadas(mapaDeDominio(teclas)));
+  const aprendidas = $derived(contarDominadas(mapaDeDominio(intento.teclas)));
 
   /**
    * Actualizaciones. Fuera del escritorio no hay nada que hacer, así que el
@@ -206,7 +193,8 @@
   });
   const notaResultado = $derived.by(() => {
     // La tanda se valora contra el ritmo de las anteriores, no contra una cifra.
-    if (vista === 'fluidez') return result ? valorarTanda(result.stats.wpm, result.stats.accuracy, ritmoFluidez) : null;
+    if (vista === 'fluidez') return intento.resultado
+      ? valorarTanda(intento.resultado.stats.wpm, intento.resultado.stats.accuracy, ritmoFluidez) : null;
     if (!enTemario) return null;
     if (!superadas.has(leccionId)) return OBJETIVO_PENDIENTE;
     return catalogo.siguiente(leccionId)
@@ -220,10 +208,11 @@
   );
 
   /** Las teclas del intento, dichas como en una frase, y un ejercicio hecho con ellas. */
-  const costaronResultado = $derived(result ? enumerar(result.costaron.map((t) => t.nombre)) : '');
+  const costaronResultado = $derived(enumerar(intento.resultado?.costaron.map((t) => t.nombre) ?? []));
   const refuerzoResultado = $derived.by<Accion | null>(() => {
-    if (!result || result.costaron.length === 0) return null;
-    const ej = generarRefuerzoDeTeclas(result.costaron, superadas, layout, catalogo.cursoDe(leccionId)?.id);
+    const costaron = intento.resultado?.costaron ?? [];
+    if (costaron.length === 0) return null;
+    const ej = generarRefuerzoDeTeclas(costaron, superadas, layout, catalogo.cursoDe(leccionId)?.id);
     return ej ? { texto: voz.refuerzo, onclick: () => void practicarRefuerzo(ej) } : null;
   });
 
@@ -285,8 +274,7 @@
     perfilActivo = id;
     sesiones = datos.sesiones;
     propias = datos.propias;
-    teclas = datos.teclas;
-    teclasBase = new Map(teclas);
+    intento.cargarTeclas(datos.teclas);
     // `ultimaLeccion` es del último perfil que practicó aquí: a otro no le dice nada.
     const guardada = prefs.perfil === id ? prefs.ultimaLeccion : undefined;
     if (prefs.perfil !== id) prefs = { ...prefs, perfil: id };
@@ -351,8 +339,8 @@
 
   onMount(() => {
     function onWindowBlur(): void {
-      if (practicando && !result && !panel && ultimasStats.typed > 0) {
-        pausado = true;
+      if (practicando && !intento.resultado && !panel && intento.stats.typed > 0) {
+        intento.pausado = true;
       }
     }
     window.addEventListener('blur', onWindowBlur);
@@ -376,12 +364,7 @@
       if (acierto) sonido.acierto(prefs.volumen);
       else sonido.fallo(prefs.volumen);
     }
-    fallosIntento = anotarFallo(fallosIntento, code, acierto);
-    if (!cuentaParaDominio(ejercicio.idSesion)) return;
-    // Se muta un mapa nuevo para que Svelte lo vea cambiar.
-    const m = new Map(teclas);
-    m.set(code, registrar(m.get(code), acierto, ms));
-    teclas = m;
+    intento.anotar(code, acierto, ms, cuentaParaDominio(ejercicio.idSesion));
   }
 
   /** Pocas se nombran; muchas de golpe se cuentan, que una lista de ocho no se lee. */
@@ -393,63 +376,30 @@
   }
 
   async function terminada(stats: Stats): Promise<void> {
-    const idLeccion = ejercicio.idSesion;
-    const sesion: Sesion = {
-      leccion: idLeccion,
-      ppm: stats.wpm,
-      pctAcierto: stats.accuracy,
-      aciertos: stats.correct,
-      escritos: stats.typed,
-      ms: Math.round(stats.elapsedMs),
-      terminadaEn: new Date().toISOString(),
-    };
+    const sesion = sesionDe(ejercicio.idSesion, stats);
 
     // Un tramo de la prueba de colocación no abre el diálogo de resultado: se
     // guarda como una sesión normal y se pasa al siguiente, o la prueba se para.
     if (vista === 'colocacion' && colocacion) {
       sesiones = [...sesiones, sesion];
-      teclasBase = new Map(teclas);
-      fallosIntento = new Map();
-      ultimasStats = STATS_CERO;
       colocacion = trasTramo(colocacion, sesion);
-      try {
-        await almacen?.guardar(sesion);
-        await almacen?.guardarTeclas(teclas);
-      } catch (err) {
-        console.warn('[libretype] no se pudo guardar el tramo:', err);
-      }
+      const guardado = intento.guardar(almacen, sesion);
+      intento.descartar();
+      await guardado;
       await tick();
       if (colocacion?.fase === 'tramo') drill?.enfocar();
       else document.querySelector<HTMLElement>('.prueba .primario')?.focus();
       return;
     }
 
-    // Se calcula antes de guardar: después, la propia sesión ya sería la marca.
-    const record = esRecord(porLeccion.get(idLeccion), sesion);
-    errorGuardado = false;
+    // Todo esto se calcula antes de guardar: después, la propia sesión ya sería la
+    // marca, y las teclas recién dominadas ya no serían nuevas.
+    const record = esRecord(porLeccion.get(sesion.leccion), sesion);
+    const { costaron, dominadas } = intento.balance(layout);
     sesiones = [...sesiones, sesion];
-    result = {
-      stats, record,
-      costaron: teclasConMasFallos(fallosIntento, 3, layout),
-      // Contra lo guardado antes de este ejercicio: las que acaban de perder la letra.
-      logro: logroDe(recienDominadas(teclasBase, teclas)),
-    };
-    fallosIntento = new Map();
+    intento.resultado = { stats, record, costaron, logro: logroDe(dominadas) };
     if (prefs.sonido) sonido.fin(prefs.volumen);
-    // Este intento ya no se descarta aunque falle el guardado: al siguiente se reintenta.
-    teclasBase = new Map(teclas);
-
-    // Que falle el guardado no puede tumbar la práctica.
-    // El dominio por tecla se persiste al terminar la lección, no en cada
-    // pulsación: escribir en la base de datos sesenta veces por minuto no
-    // aporta nada y se nota.
-    try {
-      await almacen?.guardar(sesion);
-      await almacen?.guardarTeclas(teclas);
-    } catch (err) {
-      errorGuardado = true;
-      console.warn('[libretype] no se pudo guardar la sesión:', err);
-    }
+    await intento.guardar(almacen, sesion);
   }
 
   async function exportarProgreso(): Promise<string> {
@@ -492,8 +442,7 @@
     try {
       sesiones = await almacen.leerTodas();
       propias = await almacen.leerLecciones();
-      teclas = await almacen.leerTeclas();
-      teclasBase = new Map(teclas);
+      intento.cargarTeclas(await almacen.leerTeclas());
     } catch (err) {
       console.warn('[libretype] no se pudo releer el progreso:', err);
     }
@@ -503,8 +452,7 @@
     await almacen?.borrarTodo();
     sesiones = [];
     propias = await almacen?.leerLecciones() ?? [];
-    teclas = new Map();
-    teclasBase = new Map();
+    intento.cargarTeclas(new Map());
     await elegirLeccion(catalogo.primera.id);
   }
 
@@ -539,18 +487,10 @@
     numIntento++;
   }
 
-  /**
-   * Lo que había a medias deja de contar. Si se abandona la lección antes de
-   * terminarla, se preserva el estado persistido según AGENTS.md (el dominio solo
-   * se persiste al terminar).
-   */
+  /** Lo que había a medias deja de contar, y con ello se va el resultado que lo enseñaba. */
   function descartarIntento(): void {
     cerrarResultado();
-    if (!result) teclas = new Map(teclasBase);
-    result = null;
-    pausado = false;
-    ultimasStats = STATS_CERO;
-    fallosIntento = new Map();
+    intento.descartar();
   }
 
   /**
@@ -695,7 +635,7 @@
     textoPropioActivo = limpio;
     enEdicionPropio = false;
     propioKey++;
-    ultimasStats = STATS_CERO;
+    intento.descartar();
     await arrancarDrill();
   }
 
@@ -711,42 +651,28 @@
   }
 
   function abrirDesdeResultado(cual: 'lecciones' | 'progreso'): void {
-    cerrarResultado();
-    result = null;
     // Al volver del panel no puede quedar una lección ya terminada y sin nada que hacer.
-    void reiniciarLeccion();
+    void empezarDeNuevo();
     panel = cual;
   }
 
-  async function again(): Promise<void> {
-    cerrarResultado();
-    if (!result) {
-      teclas = new Map(teclasBase);
-    }
-    // Repetir tras terminar es otro intento: en el temario toca texto nuevo.
-    if (result && enTemario) prepararTextoIntento();
-    result = null;
-    pausado = false;
-    fallosIntento = new Map();
-    drill?.restart();
-    await tick();
-    drill?.enfocar();
+  /** El mismo intento desde el principio, con el mismo texto. */
+  async function empezarDeNuevo(): Promise<void> {
+    descartarIntento();
+    await arrancarDrill();
   }
 
-  async function reiniciarLeccion(): Promise<void> {
-    // Lo abandonado no cuenta, o se podría acumular dominio a base de reiniciar.
-    teclas = new Map(teclasBase);
-    pausado = false;
-    ultimasStats = STATS_CERO;
-    fallosIntento = new Map();
-    drill?.restart();
-    await tick();
-    drill?.enfocar();
+  /** Repetir tras terminar es otro intento: en el temario toca texto nuevo. */
+  async function repetir(): Promise<void> {
+    const otroTexto = intento.resultado !== null && enTemario;
+    descartarIntento();
+    if (otroTexto) prepararTextoIntento();
+    await arrancarDrill();
   }
 
   function alternarPausa(): void {
-    pausado = !pausado;
-    if (!pausado) {
+    intento.pausado = !intento.pausado;
+    if (!intento.pausado) {
       tick().then(() => drill?.enfocar());
     }
   }
@@ -756,8 +682,8 @@
    * documento: va a «Reanudar», para que Intro devuelva a la práctica.
    */
   async function pausarDesdeCampo(): Promise<void> {
-    if (pausado) return;
-    pausado = true;
+    if (intento.pausado) return;
+    intento.pausado = true;
     await tick();
     document.querySelector<HTMLElement>('.pausa-cartel button')?.focus();
   }
@@ -776,17 +702,14 @@
   function alCambiarPropias(lista: LeccionPropia[]): void {
     const antes = ejercicio.clave;
     propias = lista;
-    if (ejercicioDe(seleccion, lista).clave !== antes) {
-      if (!result) teclas = new Map(teclasBase);
-      ultimasStats = STATS_CERO;
-    }
+    if (ejercicioDe(seleccion, lista).clave !== antes) intento.descartar();
   }
 
   /** Si se borra la que estaba abierta, se vuelve a un sitio seguro sin cerrar el panel. */
   function alBorrarPropia(id: string): void {
     if (leccionId !== id) return;
     fijarLeccion(resolverLeccion(undefined, superadas, propias, layout));
-    if (vista === 'leccion' && !refuerzo) pausado = false;
+    if (vista === 'leccion' && !refuerzo) intento.descartar();
   }
 
   // El diálogo nativo lleva el foco al primer control, mantiene Tab dentro y
@@ -865,7 +788,7 @@
         <button
           type="button"
           class="btn-barra btn-intento"
-          onclick={reiniciarLeccion}
+          onclick={empezarDeNuevo}
           aria-label="Reiniciar esta lección"
         >
           <!-- El icono acompaña al texto, no lo sustituye: «↺» a secas no lo
@@ -875,11 +798,11 @@
         <button
           type="button"
           class="btn-barra btn-intento"
-          class:activo={pausado}
+          class:activo={intento.pausado}
           onclick={alternarPausa}
-          aria-label={pausado ? 'Reanudar lección' : 'Pausar lección'}
+          aria-label={intento.pausado ? 'Reanudar lección' : 'Pausar lección'}
         >
-          <span class="ico {pausado ? 'ico-seguir' : 'ico-pausa'}" aria-hidden="true"></span>{pausado ? 'Reanudar' : 'Pausar'}
+          <span class="ico {intento.pausado ? 'ico-seguir' : 'ico-pausa'}" aria-hidden="true"></span>{intento.pausado ? 'Reanudar' : 'Pausar'}
         </button>
       </div>
 
@@ -887,9 +810,9 @@
            el resultado se sigue enseñando al terminar. -->
       {#if !prefs.ocultarMetricas && vista !== 'colocacion'}
         <dl class="metricas">
-          <div title={QUE_ES_PPM}><dt>Velocidad</dt><dd>{ultimasStats.wpm}<small>ppm</small></dd></div>
-          <div><dt>Precisión</dt><dd>{ultimasStats.accuracy}<small>%</small></dd></div>
-          <div><dt>Avance</dt><dd>{ultimasStats.typed}<small>/{ejercicio.texto.length}</small></dd></div>
+          <div title={QUE_ES_PPM}><dt>Velocidad</dt><dd>{intento.stats.wpm}<small>ppm</small></dd></div>
+          <div><dt>Precisión</dt><dd>{intento.stats.accuracy}<small>%</small></dd></div>
+          <div><dt>Avance</dt><dd>{intento.stats.typed}<small>/{ejercicio.texto.length}</small></dd></div>
         </dl>
       {/if}
     {/if}
@@ -1014,8 +937,8 @@
         <Drill
           bind:this={drill}
           {layout}
-          activo={!panel && !result}
-          {pausado}
+          activo={!panel && !intento.resultado}
+          pausado={intento.pausado}
           onReanudar={alternarPausa}
           onPausar={pausarDesdeCampo}
           ignorarRepeticion={prefs.ignorarRepeticion}
@@ -1030,33 +953,33 @@
           {dominios}
           onDone={terminada}
           onTecla={anotarTecla}
-          onStats={(s) => (ultimasStats = s)}
+          onStats={(s) => (intento.stats = s)}
         />
       {/key}
     {/if}
   </main>
 
-  {#if result}
+  {#if intento.resultado}
     <ResultadoLeccion
-      stats={result.stats}
-      record={result.record}
-      celebra={result.record && prefs.tono === 'juego'}
+      stats={intento.resultado.stats}
+      record={intento.resultado.record}
+      celebra={intento.resultado.record && prefs.tono === 'juego'}
       franja={prefs.tono === 'juego'}
       {voz}
       {avance}
       nota={notaResultado}
-      {errorGuardado}
+      errorGuardado={intento.errorGuardado}
       repaso={repasoResultado}
       costaron={costaronResultado}
       refuerzoTeclas={refuerzoResultado}
-      logro={result.logro}
-      onRepetir={again}
+      logro={intento.resultado.logro}
+      onRepetir={repetir}
     />
   {/if}
 
   <RecordatorioPausa
     minutos={prefs.recordatorioPausa}
-    practicando={progresoCargado && practicando && !pausado && !panel && !result}
+    practicando={progresoCargado && practicando && !intento.pausado && !panel && !intento.resultado}
   />
 
   {#if panel}
@@ -1111,7 +1034,7 @@
             {tipoAlmacen}
             {errorAlmacen}
             {almacen}
-            {teclas}
+            teclas={intento.teclas}
             cursoActual={catalogo.cursoDe(leccionId)?.id}
             {layout}
             onBorrar={borrarProgreso}
@@ -1135,7 +1058,7 @@
               onBorrar={borrarPerfil}
             />
           {/if}
-          <Informe alias={aliasActivo || 'este equipo'} {sesiones} {teclas} />
+          <Informe alias={aliasActivo || 'este equipo'} {sesiones} teclas={intento.teclas} />
         {/if}
       </div>
       </div>

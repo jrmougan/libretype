@@ -3,7 +3,7 @@
    * Tu propio texto: se pega y se practica. El último se recuerda en este perfil
    * (`recuerdos.ts`); para tener varios están las lecciones propias.
    */
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
 
   interface Props {
     texto: string;
@@ -18,6 +18,13 @@
   // Se viene a escribir. Además, «Cambiar texto» desaparece al abrirse esto y, sin
   // llevar el foco a algún sitio, el teclado se quedaría en el documento.
   onMount(() => campo?.focus());
+
+  /** Si no se puede empezar, el foco vuelve a donde se arregla. */
+  async function empezar(): Promise<void> {
+    onEmpezar();
+    await tick();
+    if (error) campo?.focus();
+  }
 </script>
 
 <!-- Una tarjeta centrada, como las demás pantallas de entrada. -->
@@ -30,19 +37,19 @@
     id="texto-propio-input"
     class="input-texto-propio"
     rows="4"
-    aria-describedby="propio-desc"
+    aria-describedby={error ? 'propio-error propio-desc' : 'propio-desc'}
     aria-invalid={error ? true : undefined}
     bind:value={texto}
     placeholder="Escribe o pega aquí tu texto…"
   ></textarea>
   {#if error}
-    <p class="aviso-error" role="alert">{error}</p>
+    <p class="aviso-error" id="propio-error" role="alert">{error}</p>
   {/if}
   <div class="acciones-propio">
     <!-- Decorativo para el lector: el campo ya dice lo que contiene. -->
     <span class="contador">{texto.length === 1 ? '1 carácter' : `${texto.length} caracteres`}</span>
     <span class="botones">
-      <button class="primario" onclick={onEmpezar}>Empezar a teclear</button>
+      <button class="primario" onclick={empezar}>Empezar a teclear</button>
       <button onclick={onGuardarComoLeccion}>Guardar como lección</button>
     </span>
   </div>

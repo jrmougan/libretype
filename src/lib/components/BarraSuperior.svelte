@@ -42,6 +42,16 @@
   /** Con cuatro letras escritas, la velocidad salta de 0 a 180 y no dice nada. */
   const MINIMO_PARA_MEDIR = 20;
   const medible = $derived(stats !== null && stats.typed >= MINIMO_PARA_MEDIR);
+
+  /**
+   * El botón anuncia Esc, pero quien lo escucha es el campo de captura: con el foco aquí no
+   * pasaba nada. Sin la repetición, o mantenerla pausaría y seguiría sin parar.
+   */
+  function alPulsarPausar(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.repeat) return;
+    e.preventDefault();
+    onPausar();
+  }
 </script>
 
 {#snippet cifra(valor: number | undefined, unidad: string)}
@@ -67,7 +77,7 @@
 
     <!-- Con el intento en pausa, seguir se pulsa en la tarjeta: dos botones para lo
          mismo solo harían dudar de si hacen lo mismo. -->
-    <button type="button" class="btn-barra contorno pausar" aria-keyshortcuts="Escape" disabled={pausado} onclick={onPausar}>
+    <button type="button" class="btn-barra contorno pausar" aria-keyshortcuts="Escape" disabled={pausado} onclick={onPausar} onkeydown={alPulsarPausar}>
       <Icono nombre="pausa" />Pausar<kbd aria-hidden="true">Esc</kbd>
     </button>
   {:else}

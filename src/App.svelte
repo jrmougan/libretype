@@ -1015,7 +1015,7 @@
       {:else if vista === 'perfil'}
         <!-- También aquí el tamaño: es la primera pantalla de un equipo compartido. -->
         <div class="centrado primera">
-          <TamanoTexto id="tamano-perfil" escala={prefs.escala}
+          <TamanoTexto id="tamano-perfil" compacto escala={prefs.escala}
                        onCambiar={(escala) => (prefs = { ...prefs, escala })} />
           <QuienPractica {perfiles} onElegir={(id) => void entrarConPerfil(id)} onCrear={crearYEntrar} />
         </div>
@@ -1038,12 +1038,9 @@
           onTraerCopia={() => void traerCopia()}
         />
       {:else if vista === 'tono'}
-        <!-- El tamaño va ya aquí: quien necesita la letra grande no puede tener que
-             leer en pequeño para encontrar dónde se agranda. -->
-        <div class="centrado primera">
-          <TamanoTexto id="tamano-inicio" escala={prefs.escala}
-                       onCambiar={(escala) => (prefs = { ...prefs, escala })} />
-          <SelectorTono onElegir={elegirTono} />
+        <div class="centrado bienvenida">
+          <SelectorTono onElegir={elegirTono} escala={prefs.escala}
+                        onEscala={(escala) => (prefs = { ...prefs, escala })} />
         </div>
       {:else if vista === 'cero'}
         <LeccionCero
@@ -1264,6 +1261,7 @@
   .escena:has(> .barra-practica) { grid-template-rows: auto minmax(0, 1fr); }
   /* `safe`: si no cabe, centrar dejaría la parte de arriba donde no se puede llegar. */
   .centrado { align-self: safe center; justify-self: center; max-width: 72ch; }
+  .centrado.bienvenida { max-width: none; }
   .primera { display: grid; gap: var(--space-6); }
   .compacta .primera { gap: var(--space-3); }
 

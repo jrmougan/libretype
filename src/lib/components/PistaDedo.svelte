@@ -8,8 +8,7 @@
    * `aria-hidden`: repetirlo sería anunciar cada pulsación dos veces.
    *
    * El color del dedo nunca va solo: el título lo nombra en texto, y en la
-   * tarjeta de manos la barra del dedo activo lleva además contorno y opacidad
-   * completa.
+   * tarjeta de manos el dedo activo lleva además contorno grueso.
    *
    * Orden de sacrificio dentro de la fila de pista (de lo primero que se va a
    * lo último), para que el teclado conserve su suelo al 200%:
@@ -24,6 +23,7 @@
    * 4. El título se queda siempre: nombra la tecla y el dedo.
    */
   import type { Finger, KeyStep } from '../keyboard/layouts';
+  import Manos, { dedosDeMano, type DedoMano } from './Manos.svelte';
   import { modificadorDe, pistaDe } from '../keyboard/pista';
 
   interface Props {
@@ -48,19 +48,6 @@
     paso, despues = null, caracter = null, seguidos = 0, bloqMayus = false, compacta = false,
   }: Props = $props();
 
-  /** Las manos de izquierda a derecha, con la altura relativa de cada dedo. */
-  const MANOS: { dedo: Finger; alto: number }[] = [
-    { dedo: 'l-pinky', alto: 0.62 },
-    { dedo: 'l-ring', alto: 0.86 },
-    { dedo: 'l-middle', alto: 1 },
-    { dedo: 'l-index', alto: 0.9 },
-    { dedo: 'thumb', alto: 0.5 },
-    { dedo: 'r-index', alto: 0.9 },
-    { dedo: 'r-middle', alto: 1 },
-    { dedo: 'r-ring', alto: 0.86 },
-    { dedo: 'r-pinky', alto: 0.62 },
-  ];
-
   const dedoVar = (f: Finger) => `var(--finger-${f})`;
 
   const esEspacio = $derived(paso?.char === ' ');
@@ -75,13 +62,16 @@
   const CORTO: Record<string, string> = { derecho: 'der.', izquierdo: 'izq.' };
   const partes = $derived(pista.titulo.split(/(derecho|izquierdo)/));
   const abreviable = $derived(compacta && (mod !== null || pista.titulo.length > 31));
-  /** El dedo de la letra y, si hay que mantener otra tecla, el que la mantiene. */
-  const dedos = $derived<Finger[]>(
-    bloqMayus ? ['l-pinky'] : paso ? [paso.finger, ...(mod ? [mod.dedo] : [])] : [],
+  /** El dedo de la letra y, si hay que mantener otra tecla, el que la mantiene. AltGr es
+      del pulgar derecho; el espacio, de cualquiera de los dos. */
+  const dedos = $derived<DedoMano[]>(
+    bloqMayus ? ['l-pinky']
+      : !paso ? []
+      : [...dedosDeMano(paso.finger), ...(!mod ? [] : mod.dedo === 'thumb' ? ['r-thumb' as const] : dedosDeMano(mod.dedo))],
   );
 </script>
 
-<div class="pista" class:compacta class:con-modificador={mod !== null} class:bloqueada={bloqMayus} aria-hidden="true">
+<div class={['pista', { compacta, 'con-modificador': mod !== null, bloqueada: bloqMayus }]} aria-hidden="true">
   {#if paso}
     <div class="tarjeta">
       <span class="tejas">
@@ -92,7 +82,7 @@
             <span class="teja larga" style:--dedo={dedoVar(mod.dedo)}>{mod.rotulo}</span>
             <span class="flecha">+</span>
           {/if}
-          <span class="teja" class:larga={esEspacio} style:--dedo={dedoVar(paso.finger)}>{teja}</span>
+          <span class={['teja', { larga: esEspacio }]} style:--dedo={dedoVar(paso.finger)}>{teja}</span>
         {/if}
         {#if paso.dead && despues && !bloqMayus}
           <span class="flecha">→</span>
@@ -106,18 +96,7 @@
     </div>
 
     <div class="tarjeta manos">
-      <span class="barras">
-        {#each MANOS as m (m.dedo)}
-          <span
-            class="barra"
-            class:pulgar={m.dedo === 'thumb'}
-            class:activa={dedos.includes(m.dedo)}
-            data-dedo={m.dedo}
-            style:--dedo={dedoVar(m.dedo)}
-            style:--alto={m.alto}
-          ></span>
-        {/each}
-      </span>
+      <span class="dibujo"><Manos {dedos} encuadre="-38 -16 679 184" /></span>
       <span class="leyenda"><span>Izquierda</span><span>Derecha</span></span>
     </div>
   {:else}
@@ -186,41 +165,19 @@
   .titulo { font-size: calc(1.125rem * var(--ui-scale)); line-height: 1.2; color: var(--fg); }
   .descripcion { font-size: var(--text-sm); line-height: 1.25; color: var(--fg-muted); }
 
-  .manos { flex-direction: column; justify-content: center; gap: calc(var(--space-1) / 2); }
-
-  .barras {
-    display: flex;
-    align-items: flex-end;
-    gap: calc(0.25rem * var(--ui-scale));
-    /* 36px a escala 100%: la altura del dedo más largo. */
-    height: calc(2.25rem * var(--ui-scale));
-  }
-  .barra {
-    width: calc(1.125rem * var(--ui-scale));
-    height: calc(var(--alto) * 2.25rem * var(--ui-scale));
-    background: var(--dedo);
-    border-radius: var(--radius-chip);
-    opacity: 0.28;
-    box-sizing: border-box;
-  }
-  .barra.pulgar { width: calc(1.875rem * var(--ui-scale)); }
-  /* El dedo activo no se distingue solo por el color: opacidad completa y
-     contorno. */
-  .barra.activa {
-    opacity: 1;
-    outline: 3px solid var(--fg);
-    outline-offset: 1px;
-  }
-
+  /* El dibujo se lleva lo que deja la leyenda, y se corta por la palma: lo que importa
+     son los dedos. */
+  .manos { flex-direction: column; justify-content: flex-start; gap: 0; padding-block: calc(var(--space-1) / 2) 0; }
+  .dibujo { height: calc(3rem * var(--ui-scale)); width: calc(3rem * 679 / 184 * var(--ui-scale)); }
   .leyenda {
     align-self: stretch;
     display: flex;
     justify-content: space-between;
-    gap: var(--space-2);
     font-size: var(--text-xs);
     line-height: 1.2;
     color: var(--fg-muted);
   }
+  .leyenda span { flex: 0 0 38%; text-align: center; }
 
   .fin { margin: 0; font-size: var(--text-lg); color: var(--fg-muted); }
 
@@ -283,8 +240,8 @@
   }
 
   /* En alto contraste del sistema los fondos se pierden: el borde es lo que
-     deja ver la teja y las barras (la activa conserva además su contorno). */
+     deja ver la teja. */
   @media (forced-colors: active) {
-    .teja, .barra { border: 2px solid CanvasText; }
+    .teja { border: 2px solid CanvasText; }
   }
 </style>

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import SelectorTono from './SelectorTono.svelte';
 import type { Tono } from '../preferencias';
+import { VOCES } from '../voz';
 
 let componente: ReturnType<typeof SelectorTono> | undefined;
 
@@ -50,16 +51,12 @@ describe('SelectorTono.svelte (Issue #36)', () => {
     const nombres = Array.from(botones).map((b) => b.querySelector('.nombre')?.textContent?.trim());
     expect(nombres).toEqual(['Con celebración', 'Tranquila']);
 
-    const chips = Array.from(botones).map((b) => b.querySelector('.chip')?.textContent?.trim());
-    expect(chips).toEqual(['¡Has llegado al final!', 'Lección terminada.']);
-
-    // Las franjas de arriba son decoración: el nombre ya dice qué es cada una.
-    const franjas = document.querySelectorAll('.franja');
-    expect(franjas).toHaveLength(2);
-    for (const f of franjas) {
-      expect(f.getAttribute('aria-hidden')).toBe('true');
-      expect(f.textContent).toBe('');
-    }
+    // La muestra es el resultado de una lección en pequeño, con la frase de verdad.
+    const titulos = Array.from(botones).map((b) => b.querySelector('.mini-titulo')?.textContent?.trim());
+    expect(titulos).toEqual([VOCES.juego.superada, VOCES.sobrio.superada]);
+    // La franja de los dedos es solo del tono con celebración, como en el resultado.
+    expect(document.querySelectorAll('.franja')).toHaveLength(1);
+    expect(botones[0].querySelector('.franja')).not.toBeNull();
 
     // Las muestras visuales están ocultas para el lector de pantalla para no duplicar información
     const muestras = document.querySelectorAll('.muestra');
@@ -95,5 +92,26 @@ describe('SelectorTono.svelte (Issue #36)', () => {
 
     expect(onElegir).toHaveBeenCalledTimes(1);
     expect(onElegir).toHaveBeenCalledWith('sobrio');
+  });
+
+  it('dice qué es LibreType antes de pedir nada, y no habla de edad', () => {
+    componente = mount(SelectorTono, { target: document.body, props: { onElegir: vi.fn(), onEscala: vi.fn() } });
+    flushSync();
+    const texto = document.body.textContent!.replace(/\s+/g, ' ');
+    const orden = ['Aprende a escribir sin mirar el teclado, a tu ritmo', '¿Lees bien este texto?', '¿Cómo prefieres que sea la aplicación?']
+      .map((t) => texto.indexOf(t));
+    expect(orden.every((n) => n >= 0)).toBe(true);
+    expect([...orden].sort((x, y) => x - y)).toEqual(orden);
+    expect(texto).not.toMatch(/edad|años|niñ[oa]|mayor(es)?\b|adult/i);
+    // Los atajos ya están en Ajustes.
+    expect(texto).not.toContain('Ctrl');
+  });
+
+  it('el tamaño se puede cambiar desde aquí', () => {
+    const onEscala = vi.fn();
+    componente = mount(SelectorTono, { target: document.body, props: { onElegir: vi.fn(), onEscala } });
+    flushSync();
+    [...document.querySelectorAll('button')].find((b) => b.textContent?.includes('200%'))!.click();
+    expect(onEscala).toHaveBeenCalledWith(2);
   });
 });

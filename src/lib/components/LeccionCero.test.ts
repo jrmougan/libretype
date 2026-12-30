@@ -215,3 +215,34 @@ describe('LeccionCero: «Si te equivocas»', () => {
     expect(guardar).not.toHaveBeenCalled();
   });
 });
+
+describe('LeccionCero: doble clic', () => {
+  const raton = async (texto: string, detail: number): Promise<void> => {
+    boton(texto)!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+    await tick();
+    flushSync();
+  };
+
+  it('el segundo clic no se salta una lámina, ni adelante ni atrás', async () => {
+    montar();
+    await raton('Siguiente', 1);
+    await raton('Siguiente', 2);
+    expect(titulo()).toBe(PASOS[1].titulo);
+    await raton('Anterior', 2);
+    expect(titulo()).toBe(PASOS[1].titulo);
+    await raton('Anterior', 1);
+    expect(titulo()).toBe(PASOS[0].titulo);
+  });
+
+  it('tampoco cuando el primero ha cambiado el botón que hay debajo', async () => {
+    montar(CON_REPOSO);
+    await raton('Saltar esta comprobación', 2);
+    expect(titulo()).toBe(PASOS[CON_REPOSO].titulo);
+  });
+
+  it('Intro y Espacio, que llegan con 0, siguen avanzando', async () => {
+    montar();
+    await raton('Siguiente', 0);
+    expect(titulo()).toBe(PASOS[1].titulo);
+  });
+});

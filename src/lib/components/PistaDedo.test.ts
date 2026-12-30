@@ -3,6 +3,7 @@ import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { readFileSync } from 'node:fs';
 import PistaDedo from './PistaDedo.svelte';
 import pistaSvelte from './PistaDedo.svelte?raw';
+import manosSvelte from './Manos.svelte?raw';
 import { buildIndex, ES_ISO, type KeyStep } from '../keyboard/layouts';
 
 let componente: ReturnType<typeof PistaDedo> | undefined;
@@ -18,6 +19,9 @@ function montar(props: ComponentProps<typeof PistaDedo>) {
   flushSync();
   return document.querySelector('.pista') as HTMLElement;
 }
+
+const activos = () =>
+  [...document.querySelectorAll<SVGElement>('.manos .activo')].map((d) => d.dataset.dedo).sort();
 
 const indice = buildIndex(ES_ISO);
 const paso = (ch: string, n = 0): KeyStep => indice.get(ch)![n];
@@ -38,23 +42,36 @@ describe('PistaDedo.svelte', () => {
     expect(document.querySelector('.descripcion')).toBeNull();
   });
 
-  it('en la tarjeta de manos resalta solo la barra del dedo activo', () => {
+  it('en la tarjeta de manos resalta solo el dedo activo de los diez', () => {
     montar({ paso: paso('l') });
-    const barras = [...document.querySelectorAll<HTMLElement>('.barra')];
-    expect(barras).toHaveLength(9);
-    const activas = barras.filter((b) => b.classList.contains('activa'));
-    expect(activas.map((b) => b.dataset.dedo)).toEqual(['r-ring']);
-    // Izquierda a derecha, con el pulgar en medio.
-    expect(barras.map((b) => b.dataset.dedo)).toEqual([
-      'l-pinky', 'l-ring', 'l-middle', 'l-index', 'thumb',
-      'r-index', 'r-middle', 'r-ring', 'r-pinky',
+    const dedos = [...document.querySelectorAll<SVGElement>('.manos [data-dedo]')];
+    expect(dedos.map((d) => d.dataset.dedo).sort()).toEqual([
+      'l-index', 'l-middle', 'l-pinky', 'l-ring', 'l-thumb',
+      'r-index', 'r-middle', 'r-pinky', 'r-ring', 'r-thumb',
     ]);
+    expect(activos()).toEqual(['r-ring']);
     expect(document.querySelector('.leyenda')?.textContent).toBe('IzquierdaDerecha');
   });
 
-  it('la barra activa no se distingue solo por el color: lleva contorno', () => {
-    expect(pistaSvelte).toMatch(/\.barra\.activa\s*\{[^}]*outline:\s*3px solid var\(--fg\)/);
-    expect(pistaSvelte).toMatch(/\.barra\s*\{[^}]*opacity:\s*0\.28/);
+  it('el dedo activo no se distingue solo por el color: lleva contorno, y más grueso', () => {
+    montar({ paso: paso('l') });
+    const grosor = (sel: string) => {
+      const dedo = document.querySelector(sel)!;
+      const d = dedo.getAttribute('d');
+      const contorno = [...document.querySelectorAll('.contorno')].find((c) => c.getAttribute('d') === d)!;
+      return Number(contorno.getAttribute('stroke-width')) - Number(dedo.getAttribute('stroke-width'));
+    };
+    expect(grosor('[data-dedo="r-ring"]')).toBeGreaterThan(1.5 * grosor('[data-dedo="l-ring"]'));
+    expect(manosSvelte).toMatch(/\.senaladas \.contorno\s*\{\s*stroke:\s*var\(--fg\)/);
+  });
+
+  it('el espacio es de cualquiera de los dos pulgares; AltGr, solo del derecho', async () => {
+    montar({ paso: paso(' ') });
+    expect(activos()).toEqual(['l-thumb', 'r-thumb']);
+    if (componente) await unmount(componente);
+    document.body.replaceChildren();
+    montar({ paso: paso('@') });
+    expect(activos()).toEqual(['l-ring', 'r-thumb']);
   });
 
   it('tecla muerta: acento, flecha y la vocal que sigue en una teja discontinua', () => {
@@ -86,8 +103,7 @@ describe('PistaDedo.svelte', () => {
     expect(tejas.map((t) => t.textContent)).toEqual(['Mayús', 'A']);
     expect(tejas.map((t) => t.style.getPropertyValue('--dedo')))
       .toEqual(['var(--finger-r-pinky)', 'var(--finger-l-pinky)']);
-    expect([...document.querySelectorAll<HTMLElement>('.barra.activa')].map((b) => b.dataset.dedo))
-      .toEqual(['l-pinky', 'r-pinky']);
+    expect(activos()).toEqual(['l-pinky', 'r-pinky']);
     if (componente) await unmount(componente);
     document.body.replaceChildren();
     montar({ paso: paso('@') });

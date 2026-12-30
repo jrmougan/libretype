@@ -7,9 +7,10 @@ import type { Layout } from '../keyboard/layouts';
 import type { EjercicioRefuerzo } from '../refuerzo';
 import { objetivoLeccion } from '../storage/objetivos';
 import { catalogo as catalogoApp, type Catalogo } from './catalogo';
-import { tramoDe } from './colocacion';
+import type { Parte } from './colocacion';
 import { explicacionFluidez } from './fluidez';
-import { esIdPropio, ID_CALENTAMIENTO, ID_FLUIDEZ, ID_PRACTICA_CONTINUA, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_TEXTO_PROPIO } from './ids';
+import { nombreModo } from './modos';
+import { esIdPropio, ID_CALENTAMIENTO, ID_COLOCACION, ID_FLUIDEZ, ID_PRACTICA_CONTINUA, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_TEXTO_PROPIO } from './ids';
 import { activas, problemasDeTexto, type LeccionPropia } from './personalizadas';
 
 export interface Ejercicio {
@@ -32,11 +33,11 @@ export type Seleccion =
   /** Las teclas nuevas de esa lección, antes de su texto (`calentamiento.ts`). */
   | { tipo: 'calentamiento'; id: string; texto: string }
   | { tipo: 'refuerzo'; ejercicio: EjercicioRefuerzo }
-  | { tipo: 'continua'; hasta: string; texto: string; intento: number }
-  /** Una tanda de fluidez. `referencia` es el ritmo de las tandas anteriores, o null. */
+  | { tipo: 'continua'; texto: string; intento: number }
+  /** Coger soltura. `referencia` es el ritmo de las prácticas anteriores, o null. */
   | { tipo: 'fluidez'; texto: string; intento: number; referencia: number | null }
-  /** Un tramo de la prueba de colocación: palabras de esa lección. `tramo` empieza en 1. */
-  | { tipo: 'colocacion'; id: string; tramo: number }
+  /** Una parte de «Busca tu punto de partida». `numero` empieza en 1. */
+  | { tipo: 'colocacion'; parte: Parte; numero: number; total: number; repetida: boolean }
   | { tipo: 'libre'; texto: string; intento: number };
 
 const SIN_DESCRIPCION = 'Una lección tuya, para practicar a tu ritmo.';
@@ -63,42 +64,40 @@ export function ejercicioDe(
         texto: s.texto,
         explicacion: 'Un calentamiento corto para que los dedos conozcan las teclas. Aquí no se mide nada.',
       };
-    case 'continua': {
-      const hasta = catalogo.leccion(s.hasta) ?? catalogo.primera;
+    case 'continua':
       return {
         clave: `continua:${s.intento}`,
         idSesion: ID_PRACTICA_CONTINUA,
-        titulo: 'Práctica continua',
+        titulo: nombreModo('continua'),
         texto: s.texto,
-        explicacion: `Vocabulario acumulado hasta la lección ${catalogo.indiceEnCurso(hasta.id) + 1}: ${hasta.title}.`,
+        explicacion: 'Palabras mezcladas con las teclas que ya conoces.',
       };
-    }
     case 'fluidez':
       return {
         clave: `fluidez:${s.intento}`,
         idSesion: ID_FLUIDEZ,
-        titulo: 'Fluidez',
+        titulo: nombreModo('fluidez'),
         texto: s.texto,
         explicacion: explicacionFluidez(s.referencia),
       };
-    case 'colocacion': {
-      const leccion = catalogo.leccion(s.id) ?? catalogo.primera;
+    case 'colocacion':
       return {
-        clave: `colocacion:${leccion.id}`,
-        // Una sesión normal de esa lección: es lo que la abre, sin mecanismo aparte.
-        idSesion: leccion.id,
-        titulo: `Prueba de colocación · ${leccion.title}`,
-        texto: tramoDe(leccion),
-        explicacion: `Tramo ${s.tramo}: palabras de la lección «${leccion.title}». Sin prisa: aquí no cuenta la velocidad.`,
+        clave: `colocacion:${s.numero}:${s.repetida ? 2 : 1}`,
+        // No llega al histórico: al superarla se guarda una sesión por lección cubierta.
+        idSesion: ID_COLOCACION,
+        // En el título y no solo en la explicación, que con la letra grande se pliega.
+        // Con espacios duros: ahí parte en dos líneas, y «Parte» no se separa de su número.
+        titulo: `Busca tu punto de partida · Parte\u00a0${s.numero}\u00a0de\u00a0${s.total}`,
+        texto: s.parte.texto,
+        explicacion: `${s.parte.titulo}. Escribe sin prisa: aquí no cuenta la velocidad.`,
       };
-    }
     case 'libre':
       return {
         clave: `libre:${s.intento}`,
         idSesion: ID_TEXTO_PROPIO,
-        titulo: 'Texto propio',
+        titulo: nombreModo('propio'),
         texto: s.texto,
-        explicacion: 'Práctica libre con tu propio texto.',
+        explicacion: 'Escribes tu propio texto, a tu ritmo.',
       };
     case 'leccion': {
       if (esIdPropio(s.id)) {

@@ -116,7 +116,7 @@ describe('dos intentos seguidos sin llegar', () => {
     await teclear(fallando());
     expect(principal().textContent).toMatch(/^Practicar la [ALS] y la [ALS]$/);
     await pulsar(principal());
-    expect(tituloPractica()).toMatch(/^Refuerzo de teclas/);
+    expect(tituloPractica()).toMatch(/^Practicar la [ALS] y la [ALS]$/);
     await teclear(textoMostrado());
     expect(principal().textContent).toBe('Volver a la lección');
     await pulsar(principal());
@@ -278,7 +278,7 @@ describe('cambiar de texto a medias', () => {
 });
 
 describe('cuando no se puede guardar', () => {
-  it('la prueba de colocación también lo dice, aunque el último tramo sí se guarde', async () => {
+  it('la prueba también lo dice, aunque la última parte sí se guarde', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     await abrir([], 'colocacion');
     await pulsar(boton('Empezar la prueba'));
@@ -288,10 +288,12 @@ describe('cuando no se puede guardar', () => {
       original.call(this, k, v);
     });
     await teclear(textoMostrado());
-    await vi.waitFor(() => expect(tituloPractica()).toContain(lecciones[1].title));
+    await vi.waitFor(() => expect(tituloPractica()).toContain('Parte 2 de 5'));
     rotura.mockRestore();
+    await teclear(textoMostrado());
+    await vi.waitFor(() => expect(tituloPractica()).toContain('Parte 3 de 5'));
     await teclear(conFallos(textoMostrado()));
-    await vi.waitFor(() => expect(document.querySelector('#prueba-fin')).not.toBeNull());
+    await vi.waitFor(() => expect(document.querySelector('.prueba')).not.toBeNull());
     expect(document.querySelector('.prueba')?.textContent).toContain('No se ha podido guardar');
   });
 });

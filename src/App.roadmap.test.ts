@@ -229,7 +229,7 @@ describe('las teclas que más costaron en el intento', () => {
     await tick();
     await tick();
     expect(document.querySelector('#dialogo-resultado')).toBeNull();
-    expect(tituloPractica()).toMatch(/^Refuerzo de teclas \((L, F|F, L)\)$/);
+    expect(tituloPractica()).toMatch(/^Practicar (la L y la F|la F y la L)$/);
     // Solo con lo ya enseñado: está en la primera lección.
     const alfabeto = catalogo.alfabetoHasta(catalogo.primera.id);
     expect([...textoMostrado()].filter((ch) => ch !== ' ' && !alfabeto.has(ch))).toEqual([]);
@@ -265,18 +265,18 @@ describe('fluidez', () => {
     expect(document.activeElement).toBe(campo());
   });
 
-  it('la primera tanda limpia fija el ritmo; la siguiente se compara con él, no con una cifra fija', async () => {
+  it('la primera vez fija el ritmo; la siguiente se compara con él, no con una cifra fija', async () => {
     await abrirFluidez();
     await teclear(textoMostrado());
     const dialogo = (): string => document.querySelector('#dialogo-resultado')?.textContent ?? '';
-    expect(dialogo()).toContain('Primera tanda limpia');
+    expect(dialogo()).toContain('Este es tu ritmo de hoy');
     expect(guardadas().at(-1)?.leccion).toBe('fluidez');
 
     boton('Otra tanda').click();
     await tick();
     await tick();
     expect(document.querySelector('#dialogo-resultado')).toBeNull();
-    expect(document.querySelector('.drill')?.textContent).toContain('Tu ritmo habitual en estas tandas');
+    expect(document.querySelector('.drill')?.textContent).toContain('Tu ritmo habitual aquí');
     await teclear(textoMostrado());
     expect(dialogo()).toMatch(/ritmo habitual/);
   });
@@ -290,84 +290,110 @@ describe('fluidez', () => {
   });
 });
 
-describe('prueba de colocación', () => {
+describe('busca tu punto de partida', () => {
   const OTRA = { ...SESION, leccion: 'practica-continua' };
   const lecciones = catalogo.principal.lecciones;
-  const guardadas = (): { leccion: string; pctAcierto: number }[] => JSON.parse(localStorage.getItem('libretype.sesiones')!);
+  type Guardada = { leccion: string; escritos: number; ms: number };
+  const guardadas = (): Guardada[] => JSON.parse(localStorage.getItem('libretype.sesiones')!);
+  const superadas = (n: number): unknown[] => lecciones.slice(0, n).map((l) => ({ ...SESION, leccion: l.id, pctAcierto: 95 }));
+  const tarjeta = (): string => document.querySelector('.prueba')?.textContent?.replace(/\s+/g, ' ') ?? '';
 
-  async function abrirPrueba(): Promise<void> {
-    await abrir({}, [OTRA]);
+  async function abrirPrueba(sesiones: unknown[] = [OTRA]): Promise<void> {
+    await abrir({}, sesiones);
     await elegir('colocacion');
   }
+  async function pulsar(texto: string): Promise<void> {
+    boton(texto).click();
+    await tick();
+    await tick();
+  }
+  const enParte = (n: number): Promise<void> => vi.waitFor(() =>
+    expect(tituloPractica()).toBe(`Busca tu punto de partida · Parte ${n} de 5`));
 
-  it('se explica antes de empezar, sin cifras ni preguntar por la edad, y se puede no hacer', async () => {
+  it('se explica antes de empezar, sin preguntar por la edad, y se puede no hacer', async () => {
     await abrirPrueba();
-    const tarjeta = document.querySelector('.prueba')!;
-    expect(tarjeta.querySelector('h2')?.textContent).toBe('Prueba de colocación');
-    expect(tarjeta.textContent).toContain(`«${lecciones[0].title}»`);
-    expect(tarjeta.textContent).not.toMatch(/\d/);
-    expect(tarjeta.textContent).not.toMatch(/edad|años|niñ|mayor/i);
+    expect(document.querySelector('.prueba h2')?.textContent).toBe('Busca tu punto de partida');
+    expect(tarjeta()).not.toMatch(/%|velocidad|edad|años|niñ|mayor/i);
     expect(document.querySelector('textarea.capture')).toBeNull();
 
-    boton('Mejor empiezo por las lecciones').click();
-    await tick();
-    await tick();
+    await pulsar('Prefiero las lecciones');
     await saltarPresentacion();
     expect(tituloPractica()).toBe(lecciones[0].title);
     expect(guardadas()).toHaveLength(1);
   });
 
-  it('cada tramo bien escrito abre su lección y pasa al siguiente; al primero que cuesta, se para', async () => {
+  it('las cinco partes bien hechas abren todo el temario y llevan a usarlo, no a la última lección', async () => {
     await abrirPrueba();
-    boton('Empezar la prueba').click();
-    await tick();
-    await tick();
-    expect(tituloPractica()).toBe(`Prueba de colocación · ${lecciones[0].title}`);
-    expect(document.activeElement).toBe(campo());
-    // Durante la prueba no hay cifras en la barra.
-    expect(document.querySelector('.metricas')).toBeNull();
-
-    await teclear(textoMostrado());
-    await vi.waitFor(() => expect(tituloPractica())
-      .toBe(`Prueba de colocación · ${lecciones[1].title}`));
-    expect(document.querySelector('#dialogo-resultado')).toBeNull();
-    await teclear(textoMostrado());
-    await vi.waitFor(() => expect(tituloPractica())
-      .toBe(`Prueba de colocación · ${lecciones[2].title}`));
-
-    // El tercero, lleno de fallos.
-    await teclear(conFallos(textoMostrado()));
-    await vi.waitFor(() => expect(document.querySelector('.prueba h2')?.textContent).toBe('Prueba terminada'));
-    const fin = document.querySelector('.prueba')!;
-    expect(fin.textContent).toContain('Se han abierto 2 lecciones');
-    expect(fin.textContent).toContain(`«${lecciones[2].title}»`);
-    // Ni qué ha fallado ni cuánto.
-    expect(fin.textContent).not.toMatch(/%|fall|precisi/i);
-
-    // Tres sesiones normales, una por tramo, con el identificador de su lección.
-    expect(guardadas().slice(1).map((s) => s.leccion)).toEqual(lecciones.slice(0, 3).map((l) => l.id));
-
-    boton(`Ir a «${lecciones[2].title}»`).click();
-    await tick();
-    await tick();
-    expect(tituloPractica()).toBe(lecciones[2].title);
+    await pulsar('Empezar la prueba');
+    for (let n = 1; n <= 5; n++) {
+      await enParte(n);
+      expect(document.activeElement).toBe(campo());
+      // Durante la prueba no hay cifras en la barra, ni diálogo de resultado ni récords.
+      expect(document.querySelector('.metricas')).toBeNull();
+      const antes = guardadas().length;
+      const texto = textoMostrado();
+      await teclear(texto);
+      await vi.waitFor(() => expect(guardadas().length).toBeGreaterThan(antes));
+      expect(document.querySelector('#dialogo-resultado')).toBeNull();
+      await vi.waitFor(() => expect(guardadas().slice(antes).reduce((t, x) => t + x.escritos, 0)).toBe(texto.length));
+    }
+    await vi.waitFor(() => expect(tarjeta()).toContain('Ya conoces todo el teclado'));
+    expect(guardadas().slice(1).map((x) => x.leccion)).toEqual(lecciones.map((l) => l.id));
+    await pulsar('Coger soltura');
+    expect(tituloPractica()).toBe('Coger soltura');
     await irAInicio();
-    expect(estado(lecciones[2].id)).toBe('Te toca');
-    expect(estado(lecciones[3].id)).toBe('Se abre al superar la anterior');
+    for (const l of lecciones) expect(estado(l.id), l.id).toBe('Superada');
   });
 
-  it('si el primer tramo ya cuesta, no se abre nada y se sigue por la primera lección', async () => {
+  it('una parte floja se puede repetir una vez; a la segunda se para y dice por dónde seguir', async () => {
     await abrirPrueba();
-    boton('Empezar la prueba').click();
-    await tick();
-    await tick();
+    await pulsar('Empezar la prueba');
+    await teclear(textoMostrado());
+    await enParte(2);
     await teclear(conFallos(textoMostrado()));
-    await vi.waitFor(() => expect(document.querySelector('.prueba h2')?.textContent).toBe('Prueba terminada'));
-    expect(document.querySelector('.prueba')?.textContent).toContain(`empezar por «${lecciones[0].title}»`);
+    await vi.waitFor(() => expect(tarjeta()).toContain('Parte 2 de 5'));
+    expect(document.activeElement).toBe(document.querySelector('.prueba h2'));
+    await pulsar('Probar otra vez');
+    await enParte(2);
+    expect(campo().value).toBe('');
+    await teclear(conFallos(textoMostrado()));
+    await vi.waitFor(() => expect(tarjeta()).toContain('Ya tienes tu punto de partida'));
+    expect(boton('Probar otra vez')).toBeUndefined();
+    expect(tarjeta()).not.toMatch(/%|fall|precisi/i);
+    // Lo flojo no se apunta en ninguna lección, y lo abierto sigue abierto.
+    expect(guardadas().slice(1).map((x) => x.leccion)).toEqual(lecciones.slice(0, 4).map((l) => l.id));
+
+    await pulsar(`Ir a «${lecciones[4].title}»`);
+    await saltarPresentacion();
+    expect(tituloPractica()).toBe(lecciones[4].title);
+    await irAInicio();
+    expect(estado(lecciones[3].id)).toBe('Superada');
+    expect(estado(lecciones[4].id)).toBe('Te toca');
+    expect(estado(lecciones[5].id)).toBe('Se abre al superar la anterior');
+  });
+
+  it('«Empezar por aquí» lleva a esa lección sin repetir nada', async () => {
+    await abrirPrueba();
+    await pulsar('Empezar la prueba');
+    await teclear(conFallos(textoMostrado()));
+    await vi.waitFor(() => expect(tarjeta()).toContain(`«${lecciones[0].title}»`));
+    await pulsar('Empezar por aquí');
+    await saltarPresentacion();
+    expect(tituloPractica()).toBe(lecciones[0].title);
+    expect(guardadas()).toHaveLength(1);
+  });
+
+  it('quien ya superó lecciones empieza en su parte, y no se le guardan otra vez', async () => {
+    await abrirPrueba(superadas(5));
+    await pulsar('Empezar la prueba');
+    await enParte(2);
+    await teclear(textoMostrado());
+    await enParte(3);
+    await vi.waitFor(() => expect(guardadas().slice(5).map((x) => x.leccion)).toEqual(['oclusivas', 'consonantes']));
   });
 
   it('con todo el temario abierto la opción no se ofrece', async () => {
-    await abrir({}, lecciones.map((l) => ({ ...SESION, leccion: l.id, pctAcierto: 95 })));
+    await abrir({}, superadas(lecciones.length));
     expect(document.querySelector('.inicio')).not.toBeNull();
     expect(document.querySelector('.inicio')?.textContent).not.toContain('Busca tu punto de partida');
   });

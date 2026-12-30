@@ -116,15 +116,17 @@ export class Intento {
    * no en cada pulsación: escribir en la base de datos sesenta veces por minuto no
    * aporta nada y se nota. Que falle no puede tumbar la práctica: lo practicado ya
    * no se descarta, y el siguiente guardado lo vuelve a intentar.
+   *
+   * Casi siempre es una sesión; una parte de «Busca tu punto de partida» deja varias.
    */
-  async guardar(almacen: Almacen | null, sesion: Sesion): Promise<void> {
+  async guardar(almacen: Almacen | null, ...sesiones: readonly Sesion[]): Promise<void> {
     this.errorGuardado = false;
     // Se guarda lo de ahora: mientras se escribe en disco puede empezar otro intento.
     const teclas = this.teclas;
     this.#base = teclas;
     this.#olvidarCuenta();
     try {
-      await almacen?.guardar(sesion);
+      for (const s of sesiones) await almacen?.guardar(s);
       await almacen?.guardarTeclas(teclas);
     } catch (err) {
       this.errorGuardado = true;

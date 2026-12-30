@@ -4,6 +4,7 @@ import App from './App.svelte';
 import { LESSONS } from './lib/lessons';
 import { guardar, POR_DEFECTO } from './lib/preferencias';
 import { PCT_OBJETIVO, SIN_PRESION } from './lib/storage/objetivos';
+import { conFallos } from './pruebas/teclear';
 
 let app: ReturnType<typeof App>;
 
@@ -267,11 +268,7 @@ describe('experiencia de producto (#21, #23, #24)', () => {
   it('criterio de superación dinámico: accuracy < 90% hace que Repetir sea primario (#23)', async () => {
     // Escribimos texto con muchos fallos
     const target = LESSONS[0].text;
-    let err = '';
-    for (let i = 0; i < target.length; i++) {
-      err += i % 2 === 0 ? 'x' : target[i];
-    }
-    campo().value = err;
+    campo().value = conFallos(target, (_, i) => i % 2 === 0);
     campo().dispatchEvent(new InputEvent('input', { bubbles: true }));
     flushSync();
     await tick();
@@ -352,9 +349,7 @@ describe('el objetivo de precisión nunca es un número aislado (#54)', () => {
 
   it('tras un intento por debajo del umbral dice cómo seguir, no cuánto falta', async () => {
     const objetivo = LESSONS[0].text;
-    let conFallos = '';
-    for (let i = 0; i < objetivo.length; i++) conFallos += i % 2 === 0 ? 'x' : objetivo[i];
-    campo().value = conFallos;
+    campo().value = conFallos(objetivo, (_, i) => i % 2 === 0);
     campo().dispatchEvent(new InputEvent('input', { bubbles: true }));
     flushSync();
     await tick();

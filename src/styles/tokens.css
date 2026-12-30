@@ -115,18 +115,19 @@
    * .teclado en Drill.svelte agranda el teclado entero (sirve cuando el límite
    * es el ALTO).
    *
-   * El tope de 1,25 NO es redondeo: es lo que cabe en una tecla de 58 unidades
-   * con la etiqueta de Mayús en y+19, la principal en y+41 y la barra del dedo
-   * en y+51. Por encima de ~1,27 la etiqueta de Mayús se sale de la tecla por
-   * ARRIBA (ese es el límite que ata primero; el choque con la letra principal
-   * llega algo después, porque `.sup` la va subiendo). Medido en Chrome al
-   * tope: 0,91u hasta el borde de la tecla y 1,52u hasta la letra principal.
-   * Subir el tope obliga a rehacer la geometría, no solo este número.
+   * Los tres tamaños base son lo que hace falta para que ningún rótulo baje de
+   * 12px reales a 1280x800 ni de 9px a 1024x640, que es donde el teclado se dibuja
+   * más pequeño.
+   *
+   * El tope de 1,25 NO es redondeo: es lo que cabe en una tecla de 62 unidades
+   * con la etiqueta de Mayús en y+21, la principal en y+47 y la barra del dedo
+   * en y+55. Por encima, la etiqueta de Mayús se sale por arriba o choca con la
+   * principal. Subir el tope obliga a rehacer la geometría, no solo este número.
    * Lo comprueba geometria.test.ts, que explica cómo remedirlo. */
   --factor-tecla: min(1.25, 0.5 + 0.5 * var(--ui-scale));
-  --text-key-main: calc(19px * var(--factor-tecla));
-  --text-key-small: calc(12px * var(--factor-tecla));
-  --text-key-tiny: calc(11px * var(--factor-tecla));
+  --text-key-main: calc(20px * var(--factor-tecla));
+  --text-key-small: calc(13.5px * var(--factor-tecla));
+  --text-key-tiny: calc(14px * var(--factor-tecla));
 
   /* Las incluidas van primero; las del sistema solo si el fichero no cargase. */
   --font-ui: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

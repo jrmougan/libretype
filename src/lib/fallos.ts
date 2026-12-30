@@ -44,6 +44,19 @@ export function nombreTecla(code: string, layout: Layout = ES_ISO): string {
   return ch.length === 1 ? `la tecla ${ch}` : ch;
 }
 
+/**
+ * Cómo se le llama al carácter que toca, para «Aquí va la A». La mayúscula se dice
+ * aparte, porque en voz alta «la A» y «la a» suenan igual.
+ */
+export function nombreCaracter(ch: string): string {
+  if (ch === '\n') return 'el Intro';
+  if (NOMBRES[ch]) return NOMBRES[ch];
+  if (ch.toLowerCase() !== ch.toUpperCase()) {
+    return `la ${ch.toUpperCase()}${ch === ch.toLowerCase() ? '' : ' mayúscula'}`;
+  }
+  return /^\d$/.test(ch) ? `el ${ch}` : `el signo «${ch}»`;
+}
+
 export interface TeclaConFallos {
   code: string;
   nombre: string;

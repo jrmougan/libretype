@@ -16,6 +16,7 @@ import progresoSvelte from './lib/components/Progreso.svelte?raw';
 import { catalogo } from './lib/lecciones/catalogo';
 import { crearLeccion } from './lib/lecciones/personalizadas';
 import { guardar, POR_DEFECTO, type Preferencias } from './lib/preferencias';
+import { conFallos } from './pruebas/teclear';
 
 const AHORA = '2026-11-04T10:00:00.000Z';
 const TEXTO = 'una frase para practicar';
@@ -185,7 +186,7 @@ describe('después de terminar', () => {
 
   it('por debajo del objetivo lo primero es repetir, sin regañar', async () => {
     await abrir({ ultimaLeccion: 'propia:mia' });
-    await teclear('x'.repeat(TEXTO.length));
+    await teclear(conFallos(TEXTO));
     // Con todo fallado se ofrece además practicar las teclas que costaron, detrás.
     expect(botones()).toEqual(['Repetir', 'Tus lecciones', 'Practicar estas teclas']);
     expect(document.querySelector('#dialogo-resultado .primario')?.textContent?.trim()).toBe('Repetir');
@@ -226,7 +227,7 @@ describe('el diálogo de resultado (dirección visual 1a)', () => {
       .toMatch(/\d+ palabras por minuto, 100% de precisión\./);
     boton('Repetir').click();
     await tick();
-    await teclear('x'.repeat(TEXTO.length));
+    await teclear(conFallos(TEXTO));
     expect(document.querySelector('#resultado-desc .cifra-ok')).toBeNull();
     expect(document.querySelector('#resultado-desc')?.textContent).toContain('de precisión');
     // Sin récord no hay chip.

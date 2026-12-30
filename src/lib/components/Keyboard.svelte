@@ -12,7 +12,7 @@
    *
    * Cómo se ve cada tecla (dirección visual 1a):
    *
-   * - Tecla de carácter: fondo `--surface`, contorno `--border-strong` (la
+   * - Tecla de carácter: letra en mayúscula, como está impresa; fondo `--surface`, contorno `--border-strong` (la
    *   forma de la tecla tiene que llegar a 3:1, WCAG 1.4.11) y una sombra
    *   inferior que la levanta del fondo. Letra base abajo a la izquierda, la de
    *   Mayús arriba a la izquierda y la de AltGr abajo a la derecha, estas dos
@@ -28,6 +28,7 @@
   import { opacidadEtiqueta, type MapaDominio } from '../keyboard/dominio';
   import { FINGER_NAMES, type Finger, type KeyDef, type KeyStep, type Layout }
     from '../keyboard/layouts';
+  import { modificadorDe } from '../keyboard/pista';
 
   interface Props {
     layout: Layout;
@@ -139,13 +140,14 @@
     return 'idle';
   }
 
-  /** ¿Hay que pulsar Mayús o AltGr a la vez? Se resalta también el modificador. */
-  function modifierActive(k: Placed): boolean {
-    if (!next) return false;
-    if (next.shift && (k.code === 'ShiftLeft' || k.code === 'ShiftRight')) return true;
-    if (next.altgr && k.code === 'AltRight') return true;
-    return false;
-  }
+  /**
+   * La tecla que hay que mantener a la vez. De las dos Mayús, solo la de la mano
+   * contraria a la letra: señalar las dos era decir «cualquiera», y la lección pide esa.
+   */
+  const modificador = $derived(next ? (modificadorDe(next)?.code ?? null) : null);
+
+  /** La letra como está impresa en la tecla: el teclado que se tiene delante va en mayúsculas. */
+  const impresa = (k: KeyDef): string => k.base?.toUpperCase() ?? '';
 
   /* La tecla siguiente se dibuja la última: su anillo sobresale hacia las
      vecinas y tiene que quedar por encima de ellas, no debajo. */
@@ -172,7 +174,7 @@
 >
   {#each ordenadas as k (k.code)}
     {@const st = state(k)}
-    {@const isMod = modifierActive(k)}
+    {@const isMod = modificador === k.code}
     {@const enGuia = guia.has(k.code)}
     {@const reposo = variante === 'reposo'}
     {@const control = !!k.label}
@@ -181,7 +183,7 @@
     {@const tinta = st === 'next'
       ? 'var(--on-finger)'
       : st === 'pressed' && !lastWrong ? 'var(--accent-fg)' : null}
-    <g class="key {st}" class:mod={isMod} class:control class:guia={enGuia}
+    <g data-code={k.code} class="key {st}" class:mod={isMod} class:control class:guia={enGuia}
        class:wrong={st === 'pressed' && lastWrong}>
       <!-- Sombra inferior: el canto de la tecla. La siguiente la lleva del
            color de su dedo, oscurecido con el velo de --scrim. -->
@@ -229,23 +231,25 @@
       {/if}
 
       {#if control}
-        <text x={k.x + k.w / 2} y={k.y + H / 2 + 4} class="lbl small"
-              fill={tinta ?? 'var(--fg-muted)'}>
-          {k.label}
+        <!-- «Bloq Mayús» no cabe en una línea a un tamaño que se lea. -->
+        {@const lineas = k.label!.split(' ')}
+        <text class="lbl small" fill={tinta ?? 'var(--fg-muted)'}>
+          {#each lineas as linea, n (n)}<tspan
+            x={k.x + k.w / 2} y={k.y + H / 2 + 4 + (n * 2 - lineas.length + 1) * 10}>{linea}</tspan>{/each}
         </text>
       {:else if reposo}
         <!-- Lección cero: la letra como está impresa en la tecla de verdad. -->
         <text class="lbl main centro" x={k.x + k.w / 2} y={k.y + H / 2 + 8}
-              fill={tinta ?? 'var(--fg)'}>{k.base?.toUpperCase()}</text>
+              fill={tinta ?? 'var(--fg)'}>{impresa(k)}</text>
       {:else}
-        {#if k.shift}
+        {#if k.shift && k.shift !== impresa(k)}
           <text x={k.x + 9} y={k.y + 21} class="lbl tiny sup" opacity={opac}
                 fill={tinta ?? (opac < 1 ? 'var(--fg)' : 'var(--fg-muted)')}>{k.shift}</text>
         {/if}
         <text
           x={k.x + 9} y={k.y + H - 15} class="lbl main" opacity={opac}
           fill={tinta ?? 'var(--fg)'}
-        >{k.base}</text>
+        >{impresa(k)}</text>
         {#if k.altgr}
           <text x={k.x + k.w - 9} y={k.y + H - 15} class="lbl tiny alt" opacity={opac}
                 fill={tinta ?? (opac < 1 ? 'var(--fg)' : 'var(--fg-muted)')}>{k.altgr}</text>
@@ -311,7 +315,7 @@
   /* La `y` de esta etiqueta es una constante del viewBox (k.y + 21), así que al
      crecer la letra principal se le echa encima. Se sube en proporción a lo que
      ha crecido la fuente; a escala 1 es translateY(0). */
-  .sup { transform: translateY(calc(-20px * (var(--factor-tecla) - 1))); }
+  .sup { transform: translateY(calc(-15px * (var(--factor-tecla) - 1))); }
 
   /* Alto contraste del sistema. Fondos y bordes ya llegan en Canvas y CanvasText
      (final de tokens.css); Highlight se pone aquí y no en :root porque en el HTML

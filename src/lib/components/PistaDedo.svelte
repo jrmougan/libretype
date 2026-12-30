@@ -23,7 +23,8 @@
    *    el teclado, y la región `aria-live` de Drill lo dice siempre.
    * 4. El título se queda siempre: nombra la tecla y el dedo.
    */
-  import { FINGER_NAMES, type Finger, type KeyStep } from '../keyboard/layouts';
+  import type { Finger, KeyStep } from '../keyboard/layouts';
+  import { modificadorDe, pistaDe } from '../keyboard/pista';
 
   interface Props {
     /** Tecla que toca pulsar, o null si la lección ha terminado. */
@@ -33,11 +34,19 @@
      * vocal de la tilde). Se dibuja después de la flecha, en discontinuo.
      */
     despues?: KeyStep | null;
+    /** El carácter de la lección: en una tilde no es el de la tecla que toca. */
+    caracter?: string | null;
+    /** Caracteres equivocados seguidos aquí: cambia la frase, nunca el alto. */
+    seguidos?: number;
+    /** Bloq Mayús está puesto: hasta quitarlo no hay otra pista que dar. */
+    bloqMayus?: boolean;
     /** Poco alto disponible (letra grande): se pliega la tarjeta de manos. */
     compacta?: boolean;
   }
 
-  let { paso, despues = null, compacta = false }: Props = $props();
+  let {
+    paso, despues = null, caracter = null, seguidos = 0, bloqMayus = false, compacta = false,
+  }: Props = $props();
 
   /** Las manos de izquierda a derecha, con la altura relativa de cada dedo. */
   const MANOS: { dedo: Finger; alto: number }[] = [
@@ -57,43 +66,35 @@
   const esEspacio = $derived(paso?.char === ' ');
   const teja = $derived(esEspacio ? 'Espacio' : (paso?.char ?? ''));
 
-  const titulo = $derived.by(() => {
-    if (!paso) return '';
-    const dedo = FINGER_NAMES[paso.finger];
-    if (paso.dead) return `Acento con el ${dedo}`;
-    if (esEspacio) return `Espacio con el ${dedo}`;
-    return `«${paso.char}» con el ${dedo}`;
-  });
-
-  const descripcion = $derived.by(() => {
-    if (!paso) return '';
-    const partes: string[] = [];
-    const mods = [paso.shift && 'Mayús', paso.altgr && 'AltGr'].filter(Boolean);
-    if (mods.length) {
-      partes.push(`Con ${mods.join(' y ')} ${mods.length > 1 ? 'pulsadas' : 'pulsada'}.`);
-    }
-    if (paso.dead) {
-      partes.push(despues
-        ? `Es un acento: no se verá nada hasta que pulses la ${despues.char}.`
-        : 'Es un acento: no se verá nada hasta la letra siguiente.');
-    }
-    return partes.join(' ');
-  });
+  const mod = $derived(paso && !bloqMayus ? modificadorDe(paso) : null);
+  const pista = $derived(pistaDe({ paso, despues, caracter, seguidos, bloqMayus, corta: compacta }));
+  /** El dedo de la letra y, si hay que mantener otra tecla, el que la mantiene. */
+  const dedos = $derived<Finger[]>(
+    bloqMayus ? ['l-pinky'] : paso ? [paso.finger, ...(mod ? [mod.dedo] : [])] : [],
+  );
 </script>
 
 <div class="pista" class:compacta aria-hidden="true">
   {#if paso}
     <div class="tarjeta">
       <span class="tejas">
-        <span class="teja" class:larga={esEspacio} style:--dedo={dedoVar(paso.finger)}>{teja}</span>
-        {#if paso.dead && despues}
+        {#if bloqMayus}
+          <span class="teja larga" style:--dedo={dedoVar('l-pinky')}>Bloq Mayús</span>
+        {:else}
+          {#if mod}
+            <span class="teja larga" style:--dedo={dedoVar(mod.dedo)}>{mod.rotulo}</span>
+            <span class="flecha">+</span>
+          {/if}
+          <span class="teja" class:larga={esEspacio} style:--dedo={dedoVar(paso.finger)}>{teja}</span>
+        {/if}
+        {#if paso.dead && despues && !bloqMayus}
           <span class="flecha">→</span>
           <span class="teja despues" style:--dedo={dedoVar(despues.finger)}>{despues.char}</span>
         {/if}
       </span>
       <span class="textos">
-        <strong class="titulo">{titulo}</strong>
-        {#if descripcion}<span class="descripcion">{descripcion}</span>{/if}
+        <strong class="titulo">{pista.titulo}</strong>
+        {#if pista.descripcion}<span class="descripcion">{pista.descripcion}</span>{/if}
       </span>
     </div>
 
@@ -103,7 +104,7 @@
           <span
             class="barra"
             class:pulgar={m.dedo === 'thumb'}
-            class:activa={m.dedo === paso.finger}
+            class:activa={dedos.includes(m.dedo)}
             data-dedo={m.dedo}
             style:--dedo={dedoVar(m.dedo)}
             style:--alto={m.alto}
@@ -125,12 +126,15 @@
     align-items: stretch;
     min-width: 0;
   }
+  /* Alto fijo, 68px a escala 100%: la frase cambia con cada tecla y con cada fallo,
+     y si la fila creciera el teclado saltaría. Lo que no ocupa se lo lleva él. */
+  .pista:not(.compacta) { height: calc(4.25rem * var(--ui-scale)); }
 
   .tarjeta {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-3);
     display: flex;
     align-items: center;
     gap: var(--space-3);
@@ -139,9 +143,9 @@
 
   .tejas { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 
-  /* 60px a escala 100%. */
+  /* 48px a escala 100%. */
   .teja {
-    --lado: calc(3.75rem * var(--ui-scale));
+    --lado: calc(3rem * var(--ui-scale));
     min-width: var(--lado);
     height: var(--lado);
     padding: 0 var(--space-2);
@@ -152,7 +156,7 @@
     color: var(--on-finger);
     border-radius: var(--radius);
     font-family: var(--font-key);
-    font-size: calc(1.75rem * var(--ui-scale));
+    font-size: calc(1.625rem * var(--ui-scale));
     font-weight: 700;
     line-height: 1;
     /* El canto, del color del dedo oscurecido: el velo de --scrim va encima
@@ -171,22 +175,22 @@
 
   .flecha { font-size: var(--text-lg); color: var(--fg-muted); }
 
-  .textos { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-  .titulo { font-size: calc(1.1875rem * var(--ui-scale)); line-height: 1.25; color: var(--fg); }
-  .descripcion { font-size: var(--text-base); line-height: 1.35; color: var(--fg-muted); }
+  .textos { display: flex; flex-direction: column; min-width: 0; }
+  .titulo { font-size: calc(1.125rem * var(--ui-scale)); line-height: 1.2; color: var(--fg); }
+  .descripcion { font-size: var(--text-sm); line-height: 1.25; color: var(--fg-muted); }
 
-  .manos { flex-direction: column; justify-content: flex-end; gap: var(--space-1); }
+  .manos { flex-direction: column; justify-content: center; gap: calc(var(--space-1) / 2); }
 
   .barras {
     display: flex;
     align-items: flex-end;
     gap: calc(0.25rem * var(--ui-scale));
-    /* 64px a escala 100%: la altura del dedo más largo. */
-    height: calc(4rem * var(--ui-scale));
+    /* 36px a escala 100%: la altura del dedo más largo. */
+    height: calc(2.25rem * var(--ui-scale));
   }
   .barra {
     width: calc(1.125rem * var(--ui-scale));
-    height: calc(var(--alto) * 4rem * var(--ui-scale));
+    height: calc(var(--alto) * 2.25rem * var(--ui-scale));
     background: var(--dedo);
     border-radius: var(--radius-chip);
     opacity: 0.28;
@@ -206,6 +210,7 @@
     justify-content: space-between;
     gap: var(--space-2);
     font-size: var(--text-xs);
+    line-height: 1.2;
     color: var(--fg-muted);
   }
 

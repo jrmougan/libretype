@@ -9,7 +9,8 @@
  * Las trazas de macOS son capturas literales del spike (`traces.ts`).
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { TypingEngine, computeStats, diffAgainstTarget } from './engine';
+import { TypingEngine, computeStats } from './engine';
+import { avanzar, AVANCE_INICIAL, recontar } from './avance';
 import {
   ALL_TRACES, LINUX_ACUTE_A, MACOS_ACUTE_A, MACOS_ACUTE_CANCELLED,
   MACOS_DIAERESIS_U, PLAIN_TYPING, WINDOWS_ACUTE_A, WINDOWS_ACUTE_CANCELLED,
@@ -216,22 +217,6 @@ describe('reset', () => {
   });
 });
 
-describe('comparación con el objetivo', () => {
-  it('marca correcto, erróneo, actual y pendiente', () => {
-    expect(diffAgainstTarget('pa', 'papá'))
-      .toEqual(['correct', 'correct', 'current', 'pending']);
-  });
-
-  it('un error no descoloca los siguientes', () => {
-    expect(diffAgainstTarget('pxpá', 'papá'))
-      .toEqual(['correct', 'wrong', 'correct', 'correct']);
-  });
-
-  it('acepta el objetivo vacío', () => {
-    expect(diffAgainstTarget('', '')).toEqual([]);
-  });
-});
-
 describe('protección contra pegado (issue #4)', () => {
   it('cancela el evento paste por defecto', () => {
     const pasteEv = new Event('paste', { cancelable: true });
@@ -322,51 +307,50 @@ describe('liberación de teclas retenidas en reset (issue #10)', () => {
 });
 
 describe('métricas', () => {
+  /** Las cifras de haber tecleado `escrito`, con un sello por carácter. */
+  const cifras = (escrito: string, objetivo: string, sellos: number[] = []) =>
+    computeStats(recontar(avanzar(AVANCE_INICIAL, escrito, objetivo)), sellos);
+  const cada = (ms: number, n: number): number[] => Array.from({ length: n }, (_, i) => i * ms);
+
   it('cuenta cinco caracteres por palabra sobre los aciertos', () => {
-    const s = computeStats('papá café', 'papá café', [0, 60000]);
+    // 9 caracteres, uno por segundo: 8 s entre el primero y el último.
+    const s = cifras('papá café', 'papá café', cada(1000, 9));
     expect(s.correct).toBe(9);
     expect(s.accuracy).toBe(100);
-    expect(s.wpm).toBe(Math.round(9 / 5));
+    expect(s.elapsedMs).toBe(8000);
+    expect(s.wpm).toBe(Math.round(9 / 5 / (8 / 60)));
   });
 
   it('no divide por cero con un solo carácter', () => {
-    const s = computeStats('p', 'papá', [1000]);
+    const s = cifras('p', 'papá', [1000]);
     expect(s.wpm).toBe(0);
     expect(Number.isFinite(s.wpm)).toBe(true);
   });
 
   it('la precisión baja con los fallos', () => {
-    expect(computeStats('pxpx', 'papá', [0, 1000]).accuracy).toBe(50);
+    expect(cifras('pxapxá', 'papá').accuracy).toBe(50);
   });
 
   it('sin escribir nada la precisión es 100, no NaN', () => {
-    expect(computeStats('', 'papá', []).accuracy).toBe(100);
+    expect(cifras('', 'papá').accuracy).toBe(100);
   });
 
-  it('descuenta pulsaciones erróneas corregidas con retroceso (issue #3)', () => {
-    // 4 caracteres correctos y 1 error corregido con retroceso = 4 / 5 = 80% precisión
-    const s = computeStats('hola', 'hola', [0, 1000, 2000, 3000], 1);
-    expect(s.correct).toBe(4);
-    expect(s.typed).toBe(5);
+  it('un fallo corregido cuenta una vez, y lo escrito no pasa del total (issue #3)', () => {
+    const s = cifras('hxola', 'hola');
+    expect(s.typed).toBe(4);
+    expect(s.correct).toBe(3);
+    expect(s.accuracy).toBe(75);
+  });
+
+  it('con suficientes fallos corregidos la precisión cae bajo el 90% para evitar récord falso (issue #3)', () => {
+    const s = cifras('axbcxdefghij', 'abcdefghij');
+    expect(s.typed).toBe(10);
     expect(s.accuracy).toBe(80);
   });
 
-  it('con suficientes errores con retroceso la precisión cae bajo el 90% para evitar récord falso (issue #3)', () => {
-    // 10 correctos y 2 errores corregidos: 10 / 12 = 83% < 90%
-    const s = computeStats('abcdefghij', 'abcdefghij', [0, 1000], 2);
-    expect(s.accuracy).toBe(83);
-    expect(s.accuracy).toBeLessThan(90);
-  });
-
   it('descuenta pausas largas de inactividad de elapsedMs (issue #8)', () => {
-    // 4 caracteres con una pausa de 5 minutos (300.000 ms) entre el segundo y tercer carácter
-    const stamps = [1000, 1500, 301500, 302000];
-    const s = computeStats('hola', 'hola', stamps);
-    // Con el tope de inactividad a 2000ms:
-    // delta 0->1: 500ms
-    // delta 1->2: 300.000ms -> acotado a 2000ms
-    // delta 2->3: 500ms
-    // Total: 3000ms
+    // Una pausa de 5 minutos entre el segundo y el tercer carácter cuenta como 2 s.
+    const s = cifras('hola', 'hola', [1000, 1500, 301500, 302000]);
     expect(s.elapsedMs).toBe(3000);
     expect(s.wpm).toBeGreaterThan(0);
   });

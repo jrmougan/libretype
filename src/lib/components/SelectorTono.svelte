@@ -1,5 +1,8 @@
 <script lang="ts">
   /**
+   * La primera pantalla. Dice qué es LibreType antes de pedir nada, deja agrandar la letra
+   * y pregunta cómo se quiere la aplicación.
+   *
    * Se pregunta por **preferencia, nunca por edad**.
    *
    * «¿Eres niño o mayor?» sería cometer exactamente el error que esta pantalla
@@ -8,61 +11,76 @@
    */
   import type { Tono } from '../preferencias';
   import { VOCES } from '../voz';
+  import Marca from './Marca.svelte';
+  import TamanoTexto from './TamanoTexto.svelte';
 
   interface Props {
     onElegir: (tono: Tono) => void;
+    escala?: number;
+    /** El tamaño va ya aquí: quien necesita la letra grande no puede tener que leer en
+        pequeño para encontrar dónde se agranda. */
+    onEscala?: (escala: number) => void;
   }
 
-  let { onElegir }: Props = $props();
+  let { onElegir, escala = 1, onEscala }: Props = $props();
+
+  const OPCIONES: { tono: Tono; nombre: string; detalle: string }[] = [
+    { tono: 'juego', nombre: 'Con celebración', detalle: 'Colores vivos y una felicitación cada vez que terminas algo.' },
+    { tono: 'sobrio', nombre: 'Tranquila', detalle: 'Sin adornos ni celebraciones. Te dice lo que ha pasado y ya está.' },
+  ];
+  /** Las primeras teclas que se aprenden, como las enseña el resultado. */
+  const TECLAS = [['a', 'l-pinky'], ['s', 'l-ring'], ['d', 'l-middle'], ['f', 'l-index']];
 </script>
 
-<section class="selector" aria-labelledby="tono-tit">
-  <h2 id="tono-tit">¿Cómo prefieres que sea la aplicación?</h2>
-  <p class="intro">
-    Solo cambia cómo se ve y cómo te habla. Todo lo demás —las lecciones, el
-    tamaño de la letra, los ajustes— es igual en las dos. Puedes cambiarlo
-    cuando quieras.
-  </p>
-
-  <!-- Cada tarjeta enseña una muestra real de lo que se va a ver, no una
-       descripción: la franja, el color y la frase son los de verdad. -->
-  <div class="opciones">
-    <button class="opcion juego" onclick={() => onElegir('juego')}>
-      <span class="franja" aria-hidden="true"></span>
-      <span class="contenido">
-        <span class="muestra juego" aria-hidden="true">
-          <span class="chip">{VOCES.juego.terminada}</span>
-        </span>
-        <span class="nombre">Con celebración</span>
-        <span class="detalle">
-          Colores vivos y una felicitación cada vez que terminas algo.
-        </span>
-      </span>
-    </button>
-
-    <button class="opcion sobrio" onclick={() => onElegir('sobrio')}>
-      <span class="franja" aria-hidden="true"></span>
-      <span class="contenido">
-        <span class="muestra sobrio" aria-hidden="true">
-          <span class="chip">{VOCES.sobrio.terminada}</span>
-        </span>
-        <span class="nombre">Tranquila</span>
-        <span class="detalle">
-          Sin adornos ni celebraciones. Te dice lo que ha pasado y ya está.
-        </span>
-      </span>
-    </button>
+<div class="bienvenida">
+  <div class="presenta">
+    <Marca tamano={3.5} />
+    <h2>Aprende a escribir sin mirar el teclado, a tu ritmo</h2>
   </div>
-</section>
+
+  {#if onEscala}<TamanoTexto id="tamano-inicio" compacto {escala} onCambiar={onEscala} />{/if}
+
+  <section class="selector" aria-labelledby="tono-tit">
+    <h2 id="tono-tit">¿Cómo prefieres que sea la aplicación?</h2>
+    <p class="intro">
+      Solo cambia cómo se ve y cómo te habla. Todo lo demás —las lecciones, el
+      tamaño de la letra, los ajustes— es igual en las dos. Puedes cambiarlo
+      cuando quieras.
+    </p>
+
+    <!-- Cada tarjeta enseña en pequeño el resultado de una lección, no una
+         descripción: la franja, las teclas y la frase son las de verdad. -->
+    <div class="opciones">
+      {#each OPCIONES as o (o.tono)}
+        <button class={['opcion', o.tono]} onclick={() => onElegir(o.tono)}>
+          <span class="muestra" aria-hidden="true">
+            <span class="mini">
+              {#if o.tono === 'juego'}<span class="franja"></span>{/if}
+              <span class="mini-titulo">{VOCES[o.tono].superada}</span>
+              <span class="teclas">
+                {#each TECLAS as [letra, dedo], n (letra)}
+                  <span class="tecla" style:--dedo="var(--finger-{dedo})" style:--i={n}>{letra}</span>
+                {/each}
+              </span>
+            </span>
+          </span>
+          <span class="contenido">
+            <span class="nombre">{o.nombre}</span>
+            <span class="detalle">{o.detalle}</span>
+          </span>
+        </button>
+      {/each}
+    </div>
+  </section>
+</div>
 
 <style>
-  .selector {
-    display: grid;
-    gap: var(--space-4);
-    max-width: 72ch;
-  }
-  h2 { margin: 0; font-size: var(--text-2xl); line-height: 1.2; }
-  .intro { margin: 0; color: var(--fg-muted); font-size: var(--text-md); line-height: 1.5; }
+  .bienvenida { display: grid; gap: var(--space-6); max-width: 60rem; }
+  .presenta { display: flex; align-items: center; gap: var(--space-4); }
+  h2 { margin: 0; font-size: var(--text-2xl); line-height: 1.15; text-wrap: balance; }
+  .selector { display: grid; gap: var(--space-3); }
+  .selector h2 { font-size: calc(1.5rem * var(--ui-scale)); }
+  .intro { margin: 0; color: var(--fg-muted); font-size: var(--text-base); line-height: 1.5; max-width: 80ch; }
 
   .opciones {
     display: grid;
@@ -98,11 +116,24 @@
     transform: translateY(-2px);
   }
 
-  /* La franja de arriba: los nueve colores de dedo en la de celebración, una
-     línea neutra en la tranquila. Es decoración (aria-hidden): el nombre y la
-     muestra ya dicen qué es cada una. */
-  .franja { display: block; height: var(--space-2); background: var(--border); }
-  .opcion.juego .franja {
+  .muestra { display: grid; place-items: center; padding: var(--space-4); background: var(--surface-sunken); }
+  .juego .muestra { background: var(--muestra-juego-bg); }
+  /* El diálogo de fin de lección, en pequeño: mismo papel, misma franja, mismas teclas. */
+  .mini {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+    width: min(100%, calc(17rem * var(--ui-scale)));
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+  }
+  .franja {
+    justify-self: stretch;
+    height: var(--space-2);
+    margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) 0;
     background: linear-gradient(90deg,
       var(--finger-l-pinky) 0 11.11%, var(--finger-l-ring) 0 22.22%,
       var(--finger-l-middle) 0 33.33%, var(--finger-l-index) 0 44.44%,
@@ -110,63 +141,73 @@
       var(--finger-r-middle) 0 77.77%, var(--finger-r-ring) 0 88.88%,
       var(--finger-r-pinky) 0 100%);
   }
+  .mini-titulo { font-size: var(--text-lg); font-weight: 700; line-height: 1.2; }
+  .teclas { display: flex; gap: var(--space-1); }
+  .tecla {
+    display: grid;
+    place-items: center;
+    width: calc(2rem * var(--ui-scale));
+    height: calc(2rem * var(--ui-scale));
+    background: var(--dedo);
+    color: var(--on-finger);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-key);
+    font-weight: 700;
+    line-height: 1;
+  }
+  /* Al pasar por la de celebración, las teclas saltan como al superar una lección. */
+  .juego:is(:hover, :focus-visible) .tecla {
+    animation: saltar var(--celebra-salto) var(--ease) 1;
+    animation-delay: calc(110ms * var(--i));
+  }
+  @keyframes saltar {
+    40% { transform: translateY(-22%) scale(1.14); }
+    75% { transform: translateY(6%) scale(0.97); }
+  }
 
   .contenido {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);
     align-content: start;
-    padding: var(--space-4) var(--space-4) var(--space-6);
+    padding: var(--space-3) var(--space-4) var(--space-4);
   }
+  .nombre { font-size: var(--text-cifra); font-weight: 700; line-height: 1.3; }
+  .detalle { color: var(--fg-muted); font-size: var(--text-base); font-weight: 400; line-height: 1.4; }
 
-  .muestra {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: calc(var(--target-min) * 1.25);
-    padding: var(--space-2);
-    border-radius: var(--radius);
-    margin-bottom: var(--space-2);
-  }
-  /* La muestra enseña el resultado, no lo describe: se ve el color y el texto
-     que va a usar cada tono. */
-  .muestra.juego { background: var(--muestra-juego-bg); }
-  .muestra.sobrio { background: var(--surface-sunken); }
-  .chip {
-    font-size: var(--text-base);
-    font-weight: 700;
-    padding: var(--space-1) var(--space-4);
-    border-radius: var(--radius-chip);
-    text-align: center;
-  }
-  .muestra.juego .chip {
-    background: var(--muestra-juego-chip);
-    color: var(--muestra-juego-texto);
-  }
-  .muestra.sobrio .chip {
-    font-weight: 500;
-    background: var(--surface);
-    color: var(--fg);
-    border: 1px solid var(--border-strong);
-  }
+  /* Con la letra grande cada línea cuesta el doble: menos aire y un escalón menos de
+     letra, para que las dos opciones se vean sin desplazarse. */
+  :global(.app.compacta) .bienvenida { gap: var(--space-2); max-width: none; }
+  :global(.app.compacta) .presenta { gap: var(--space-2); }
+  :global(.app.compacta) .presenta :global(.marca) { height: calc(1.75rem * var(--ui-scale)); }
+  :global(.app.compacta) .bienvenida h2 { font-size: var(--text-lg); }
+  :global(.app.compacta) .selector { gap: var(--space-1); }
+  :global(.app.compacta) .intro { font-size: var(--text-sm); line-height: 1.25; max-width: none; }
+  :global(.app.compacta) .opciones { gap: var(--space-3); }
+  :global(.app.compacta) .muestra { padding: var(--space-1); }
+  :global(.app.compacta) .mini { grid-template-columns: 1fr auto; align-items: center; width: 100%; padding: var(--space-1) var(--space-2); gap: var(--space-1); border-radius: var(--radius); }
+  :global(.app.compacta) .franja { grid-column: 1 / -1; height: var(--space-1); margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0; }
+  :global(.app.compacta) .mini-titulo { font-size: var(--text-sm); }
+  :global(.app.compacta) .teclas .tecla { width: calc(1.25rem * var(--ui-scale)); height: calc(1.25rem * var(--ui-scale)); font-size: var(--text-sm); }
+  :global(.app.compacta) .contenido { padding: var(--space-1) var(--space-3) var(--space-2); gap: 0; }
+  :global(.app.compacta) .nombre { font-size: var(--text-base); }
+  :global(.app.compacta) .detalle { font-size: var(--text-sm); line-height: 1.25; }
 
-  .nombre { font-size: var(--text-cifra); font-weight: 700; }
-  .detalle { color: var(--fg-muted); font-size: var(--text-base); font-weight: 400; line-height: 1.5; }
-
-  /* Con la letra grande cada línea cuesta el doble: el título y la entrada bajan
-     un escalón y las tarjetas pierden aire, para que se llegue antes a elegir. */
-  :global(.app.compacta) .selector { gap: var(--space-3); }
-  :global(.app.compacta) .selector h2 { font-size: var(--text-xl); }
-  :global(.app.compacta) .intro { font-size: var(--text-base); line-height: 1.35; }
-  :global(.app.compacta) .contenido { padding: var(--space-2) var(--space-3) var(--space-3); gap: var(--space-1); }
-  :global(.app.compacta) .muestra { margin-bottom: 0; min-height: var(--target-min); }
-  :global(.app.compacta) .detalle { line-height: 1.35; }
+  /* Con ancho de sobra, tampoco hace falta apretar la letra. */
+  @media (min-width: 1180px) {
+    :global(.app.compacta) .intro, :global(.app.compacta) .detalle, :global(.app.compacta) .mini-titulo { font-size: var(--text-base); }
+    :global(.app.compacta) .nombre { font-size: var(--text-md); }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .opcion.juego:hover:not(:disabled) { transform: none; }
+    .juego .teclas .tecla { animation: none; }
   }
   :global(:root[data-motion="reducido"]) .opcion.juego:hover:not(:disabled),
   :global(:root[data-motion="reduced"]) .opcion.juego:hover:not(:disabled) { transform: none; }
+  :global(:root[data-motion="reducido"]) .juego .teclas .tecla,
+  :global(:root[data-motion="reduced"]) .juego .teclas .tecla { animation: none; }
   @media (forced-colors: active) {
     .franja { display: none; }
+    .tecla { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
   }
 </style>

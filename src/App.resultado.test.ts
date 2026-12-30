@@ -8,7 +8,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { guardar, POR_DEFECTO, type Preferencias } from './lib/preferencias';
-import { boton, botonPausar, desdePausa, elegir, tituloPractica } from './pruebas/navegar';
+import { boton, botonPausar, desdePausa, elegir, saltarPresentacion, tituloPractica } from './pruebas/navegar';
 import { conFallos } from './pruebas/teclear';
 
 const lecciones = catalogo.principal.lecciones;
@@ -100,7 +100,7 @@ describe('un solo mensaje, y cierto', () => {
     expect(titulo()).toBe('Has completado el temario');
     expect(dialogo()!.querySelector('.cierre')).not.toBeNull();
     expect([...dialogo()!.querySelectorAll('button')].map((b) => b.textContent))
-      .toEqual(['Coger soltura', 'Tu propio texto', 'Inicio']);
+      .toEqual(['Coger soltura', 'Repetir', 'Tu propio texto', 'Inicio']);
     await pulsar(principal());
     expect(tituloPractica()).toBe('Coger soltura');
   });
@@ -122,6 +122,84 @@ describe('dos intentos seguidos sin llegar', () => {
     await pulsar(principal());
     expect(tituloPractica()).toBe(lecciones[0].title);
     expect(dialogo()).toBeNull();
+  });
+});
+
+describe('lo que costó', () => {
+  const hechas = (n: number) => lecciones.slice(0, n).map((l) => sesion(l.id, 95));
+  const secundario = (): string => dialogo()!.querySelector('.secundario')?.textContent ?? '';
+
+  it('fallando solo las mayúsculas, se nombran y se practican ellas', async () => {
+    await abrir(hechas(9), 'mayusculas');
+    await teclear(conFallos(textoMostrado(), (ch) => /\p{Lu}/u.test(ch)));
+    expect(secundario()).toContain('las mayúsculas');
+    await pulsar(boton('Practicar las mayúsculas'));
+    expect(tituloPractica()).toBe('Practicar las mayúsculas');
+    const palabras = textoMostrado().split(' ');
+    expect(palabras.filter((p) => /\p{Lu}/u.test(p)).length).toBeGreaterThanOrEqual(palabras.length / 2);
+  });
+
+  it('fallando las comillas de «Refranes» no se dice «el 2»', async () => {
+    await abrir(hechas(13), 'refranes');
+    await teclear(conFallos(textoMostrado(), (ch) => ch === '"'));
+    expect(secundario()).toContain('las comillas');
+    expect(dialogo()!.textContent).not.toMatch(/el 2/);
+    expect(boton('Practicar las comillas')).toBeDefined();
+  });
+
+  it.each([['puntuacion', '¿', 'abrir interrogación'], ['simbolos', '@', 'la arroba']])(
+    'superando %s con dos fallos en algo nuevo, se nombra y se ofrece practicarlo', async (id, signo, nombre) => {
+      await abrir(hechas(lecciones.findIndex((l) => l.id === id)), id);
+      let quedan = 2;
+      // La e falla más, pero no es lo que enseña esta lección.
+      let otras = 3;
+      await teclear(conFallos(textoMostrado(), (ch) => (ch === signo && quedan-- > 0) || (ch === 'e' && otras-- > 0)));
+      expect(titulo()).toMatch(/superada|completado/);
+      expect(secundario()).toContain(`${nombre} y la E`);
+      expect(boton(`Practicar ${nombre} y la E`)).toBeDefined();
+      expect(boton('Repetir')).toBeDefined();
+    });
+
+  it('sin superar, se dice que ha ido mejor que las otras veces solo si es así', async () => {
+    await abrir([sesion(lecciones[0].id, 40), sesion(lecciones[0].id, 60)], lecciones[0].id);
+    const parte = (n: number) => conFallos(textoMostrado(), (_, i) => i % 10 < n);
+    await teclear(parte(3));
+    expect(dialogo()!.textContent).toContain('Has acertado más que las otras veces.');
+    await pulsar(boton('Repetir'));
+    await teclear(parte(5));
+    expect(dialogo()!.textContent).not.toContain('otras veces');
+  });
+});
+
+describe('volver al sitio de donde se venía', () => {
+  it.each([['fluidez', 'Coger soltura'], ['continua', 'Repasar lo aprendido'], ['propio', 'Tu propio texto']])(
+    'de un refuerzo salido de %s se vuelve ahí', async (modo, nombre) => {
+      await abrir([sesion(lecciones[0].id, 95)], modo);
+      if (modo === 'propio') {
+        const editor = document.querySelector<HTMLTextAreaElement>('#texto-propio-input')!;
+        editor.value = 'la sala da a la salsa';
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+        await pulsar(boton('Empezar a teclear'));
+      }
+      await teclear(conFallos(textoMostrado(), (ch) => ch === 'a'));
+      await pulsar(boton('Practicar la A'));
+      await teclear(textoMostrado());
+      expect(principal().textContent).toBe(`Volver a «${nombre}»`);
+      await pulsar(principal());
+      expect(tituloPractica()).toBe(nombre);
+      expect(campo().value).toBe('');
+    });
+
+  it('de «Practicar las que cuestan», a la lección que toca', async () => {
+    localStorage.setItem('libretype.teclas', JSON.stringify([['KeyA', { intentos: 30, aciertos: 10, msTotal: 30000 }]]));
+    await abrir([sesion(lecciones[0].id, 95)], lecciones[0].id);
+    await pulsar(document.querySelector<HTMLButtonElement>('.barra .ir-inicio')!);
+    await pulsar(boton('Progreso'));
+    await pulsar(boton('Practicar las que cuestan'));
+    await teclear(textoMostrado());
+    await pulsar(boton('Seguir con la lección'));
+    await saltarPresentacion();
+    expect(tituloPractica()).toBe(lecciones[1].title);
   });
 });
 

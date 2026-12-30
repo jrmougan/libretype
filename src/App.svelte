@@ -23,7 +23,7 @@
   import { obtenerLayout } from './lib/keyboard/layouts';
   import { catalogo } from './lib/lecciones/catalogo';
   import { generarCalentamiento } from './lib/lecciones/calentamiento';
-  import { ejercicioDe, resolverLeccion, type Seleccion } from './lib/lecciones/ejercicio';
+  import { ejercicioDe, resolverLeccion, ultimaConocida, type Seleccion } from './lib/lecciones/ejercicio';
   import { prepararColocacion, trasParte, type Colocacion } from './lib/lecciones/colocacion';
   import { generarTanda, ritmoReferencia, valorarTanda } from './lib/lecciones/fluidez';
   import { semillaNueva, textoDeIntento } from './lib/lecciones/generador';
@@ -43,7 +43,7 @@
   import { guardarFichero } from './lib/ficheros';
   import { cargarRecuerdos, olvidarPerfil, olvidarPractica, recordar, SIN_RECUERDOS, type Recuerdos } from './lib/recuerdos';
   import { leerPolitica } from './lib/politica';
-  import { decidirResultado, type DatosResultado, type Destino } from './lib/resultado';
+  import { decidirResultado, type DatosResultado, type Destino, type VolverA } from './lib/resultado';
   import { teclasConSoltura } from './lib/storage/comparacion';
   import { leccionesOxidadas } from './lib/storage/repaso';
   import { esRecord, resumirLecciones, type Sesion } from './lib/storage/progreso';
@@ -81,6 +81,8 @@
   let layout = $state(obtenerLayout(prefsIniciales.layout));
   let leccionId = $state(catalogo.primera.id);
   let refuerzo = $state<EjercicioRefuerzo | null>(null);
+  /** De dónde salió ese refuerzo, para volver ahí al acabarlo. */
+  let volverA = $state<VolverA>('leccion');
   /**
    * Texto del intento en curso cuando no es el revisado a mano: a partir del
    * segundo intento de una lección del temario se genera uno nuevo cada vez
@@ -182,6 +184,8 @@
 
   const porLeccion = $derived(resumirLecciones(sesiones));
   const superadas = $derived(leccionesSuperadas(sesiones));
+  /** Con alguna sesión, superadas o no: lo que ya se ha visto, y no solo lo que está abierto. */
+  const practicadas = $derived(new Set(porLeccion.keys()));
   const voz = $derived(vozDe(prefs.tono));
 
   /** Solo el temario habla de objetivos, desbloqueos y lección siguiente. */
@@ -243,7 +247,7 @@
   const refuerzoResultado = $derived.by<EjercicioRefuerzo | null>(() => {
     const costaron = intento.resultado?.costaron ?? [];
     return costaron.length > 0
-      ? generarRefuerzoDeTeclas(costaron, superadas, layout, catalogo.cursoDe(leccionId)?.id) : null;
+      ? generarRefuerzoDeTeclas(costaron, practicadas, layout, catalogo.cursoDe(leccionId)?.id) : null;
   });
   /** Qué se dice al terminar y qué se ofrece: lo decide `lib/resultado.ts`. */
   const vistaResultado = $derived.by(() => {
@@ -268,6 +272,7 @@
       // Solo las que de verdad trae: el espacio, por ejemplo, puede quedarse fuera.
       refuerzo: resultado.costaron.map((t) => t.code)
         .filter((code) => refuerzoResultado?.teclasFlojas.includes(charDeCodigo(code, layout))),
+      volverA,
       repaso: enTemario && leccionesOxidadas(sesiones, undefined, leccionId).length > 0,
       // La tanda se valora contra el ritmo de las anteriores, no contra una cifra.
       valoracion: modo === 'fluidez'
@@ -280,8 +285,10 @@
     switch (destino) {
       case 'siguiente': return void (siguiente && elegirLeccion(siguiente.id));
       case 'repetir': return void repetir();
-      case 'refuerzo': return void (refuerzoResultado && practicarRefuerzo(refuerzoResultado));
-      case 'volver': return void elegirLeccion(leccionId);
+      case 'refuerzo':
+        return void (refuerzoResultado && practicarRefuerzo(refuerzoResultado,
+          vista === 'continua' || vista === 'fluidez' || vista === 'propio' ? vista : 'leccion'));
+      case 'volver': return volver();
       case 'otro':
         if (vista === 'propio') return cambiarTexto();
         return void (vista === 'fluidez' ? nuevaFluidez() : nuevaContinua());
@@ -470,12 +477,12 @@
     vista = primeraVista();
   }
 
-  function anotarTecla(code: string, acierto: boolean, ms: number): void {
+  function anotarTecla(code: string, acierto: boolean, ms: number, caracter: string, paso: number): void {
     if (prefs.sonido) {
       if (acierto) sonido.acierto(prefs.volumen);
       else sonido.fallo(prefs.volumen);
     }
-    intento.anotar(code, acierto, ms, cuentaParaDominio(ejercicio.idSesion));
+    intento.anotar(code, acierto, ms, cuentaParaDominio(ejercicio.idSesion), caracter, paso);
   }
 
   async function terminada(stats: Stats): Promise<void> {
@@ -502,11 +509,13 @@
 
     // Todo esto se calcula antes de guardar: después, la propia sesión ya sería la
     // marca, y las teclas recién dominadas ya no serían nuevas.
-    const record = esRecord(porLeccion.get(sesion.leccion), sesion);
+    const previo = porLeccion.get(sesion.leccion);
+    const record = esRecord(previo, sesion);
     const superadaAntes = superadas.has(sesion.leccion);
-    const balance = intento.balance(layout);
+    const mejora = previo !== undefined && sesion.pctAcierto > previo.mejorPct;
+    const balance = intento.balance(layout, enTemario ? catalogo.leccion(leccionId)?.nuevas : '');
     sesiones = [...sesiones, sesion];
-    intento.resultado = { ...balance, stats, record, superadaAntes };
+    intento.resultado = { ...balance, stats, record, superadaAntes, mejora };
     if (prefs.sonido) sonido.fin(prefs.volumen);
     await intento.guardar(almacen, sesion);
   }
@@ -751,9 +760,11 @@
 
   function terminarCero(): void {
     recuerdos = recordar(perfilActivo, { cero: 'hecha', paso: 0 });
-    // Quien ya practica ha venido a repasar: vuelve a lo suyo, sin perder el sitio.
+    // Quien ya practica ha venido a repasar: vuelve a lo suyo, sin perder el sitio. Si la
+    // última que abrió ya la tiene superada, lo suyo es lo que toca, como dice Inicio.
     void elegirLeccion(
-      sesiones.length > 0 ? resolverLeccion(leccionId, superadas, propias, layout) : catalogo.primera.id,
+      sesiones.length > 0 && toca && superadas.has(leccionId) ? toca.id
+        : sesiones.length > 0 ? resolverLeccion(leccionId, superadas, propias, layout) : catalogo.primera.id,
     );
   }
 
@@ -778,7 +789,7 @@
   async function activarContinua(): Promise<void> {
     soltarIntento();
     refuerzo = null;
-    nivelPractica = catalogo.ultimaDisponible(superadas, catalogo.cursoDe(leccionId)?.id).id;
+    nivelPractica = ultimaConocida(practicadas, superadas, catalogo.cursoDe(leccionId)?.id);
     textoContinua = catalogo.textoPractica(nivelPractica, palabrasPorTexto(prefs.longitudTexto));
     continuaKey++;
     vista = 'continua';
@@ -817,11 +828,11 @@
     return superadas.has(destino.id) ? null : destino;
   });
 
-  /** Empieza o repite una tanda de fluidez con lo que hay abierto en el curso que se sigue. */
+  /** Empieza o repite una tanda de fluidez con lo que ya se conoce del curso que se sigue. */
   async function nuevaFluidez(): Promise<void> {
     soltarIntento();
     refuerzo = null;
-    const hasta = catalogo.ultimaDisponible(superadas, catalogo.cursoDe(leccionId)?.id).id;
+    const hasta = ultimaConocida(practicadas, superadas, catalogo.cursoDe(leccionId)?.id);
     textoFluidez = generarTanda(hasta, palabrasPorTexto(prefs.longitudTexto));
     // Antes de esta tanda: después, ella misma ya contaría en su propia meta.
     ritmoFluidez = ritmoReferencia(sesiones);
@@ -920,8 +931,23 @@
     drill?.enfocar();
   }
 
-  async function practicarRefuerzo(ej: EjercicioRefuerzo): Promise<void> {
+  /** Acabado el refuerzo, a donde se estaba: lo que diga el botón (`resultado.ts`). */
+  function volver(): void {
+    switch (volverA) {
+      case 'leccion': return void elegirLeccion(leccionId);
+      case 'toca': return seguirPracticando();
+      case 'continua':
+        // Sin `activarContinua`: el nivel que se había elegido se conserva.
+        refuerzo = null;
+        vista = 'continua';
+        return void nuevaContinua();
+      default: return abrirModo(volverA);
+    }
+  }
+
+  async function practicarRefuerzo(ej: EjercicioRefuerzo, desde: VolverA): Promise<void> {
     soltarIntento();
+    volverA = desde;
     refuerzo = ej;
     vista = 'leccion';
     await arrancarDrill();
@@ -1263,7 +1289,7 @@
           teclas={intento.teclas}
           cursoActual={catalogo.cursoDe(leccionId)?.id}
           {layout}
-          onPracticarRefuerzo={practicarRefuerzo}
+          onPracticarRefuerzo={(ej) => practicarRefuerzo(ej, toca ? 'toca' : 'continua')}
           onGestionarLecciones={() => abrirLecciones()}
           onIrAPracticar={seguirPracticando}
           leccionActual={vista === 'leccion' && !refuerzo ? leccionId : null}

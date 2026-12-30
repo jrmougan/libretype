@@ -9,10 +9,10 @@
  * El criterio no vive aquí: si se supera lo dice `objetivos.ts`; si es récord,
  * `progreso.ts`; si una tecla se domina, `dominio.ts`.
  */
-import { enumerar, nombreTecla, type TeclaConFallos } from './fallos';
+import { clavesDe, enumerar, esTecla, nombreClave, nombreTecla, type TeclaConFallos } from './fallos';
 import type { Resultado } from './intento.svelte';
 import type { Layout } from './keyboard/layouts';
-import { nombreModo } from './lecciones/modos';
+import { nombreModo, type Modo } from './lecciones/modos';
 import { teclasNuevas, type TeclaNueva } from './lecciones/teclas-nuevas';
 import type { Lesson } from './lecciones/tipos';
 import type { Tono } from './preferencias';
@@ -54,6 +54,8 @@ export interface EnTemario {
   seguidosSinLlegar: number;
 }
 
+export type VolverA = 'leccion' | 'toca' | Exclude<Modo, 'gestionar'>;
+
 export interface DatosResultado {
   modo: 'leccion' | 'propia' | 'refuerzo' | 'continua' | 'fluidez' | 'propio';
   resultado: Resultado;
@@ -63,8 +65,13 @@ export interface DatosResultado {
   layout: Layout;
   /** Solo con `modo: 'leccion'`. */
   temario?: EnTemario;
-  /** Los `code` que practicaría el refuerzo corto; vacío si no se puede preparar. */
+  /** Lo que practicaría el refuerzo corto, por su clave; vacío si no se puede preparar. */
   refuerzo?: readonly string[];
+  /**
+   * Con `modo: 'refuerzo'`, a dónde se vuelve: la lección o el modo de donde salió, o la
+   * lección que toca si se vino de Progreso.
+   */
+  volverA?: VolverA;
   /** Hay lecciones superadas hace tiempo que piden repaso. */
   repaso?: boolean;
   /** La tanda de fluidez frente al ritmo propio, ya redactada. */
@@ -90,11 +97,21 @@ export interface VistaResultado {
 }
 
 const FUERA_DEL_TEMARIO = {
-  refuerzo: 'Ya puedes volver a la lección y ver cómo te salen en su texto.',
   continua: 'Cada texto de repaso trae palabras distintas con las teclas que ya conoces.',
   propio: 'Puedes repetirlo o practicar con otro.',
   propia: 'La tienes en «Tus lecciones» siempre que quieras.',
 } as const;
+
+/** El camino de vuelta de un refuerzo: el botón dice a dónde lleva de verdad. */
+function vueltaDe(a: VolverA = 'leccion'): { boton: string; detalle: string } {
+  if (a === 'leccion') {
+    return { boton: 'Volver a la lección', detalle: 'Ya puedes volver a la lección y ver cómo te salen en su texto.' };
+  }
+  if (a === 'toca') {
+    return { boton: 'Seguir con la lección', detalle: 'Ya puedes seguir con la lección y ver cómo te salen en su texto.' };
+  }
+  return { boton: `Volver a «${nombreModo(a)}»`, detalle: 'Ya puedes volver a lo que estabas practicando.' };
+}
 
 function casoDe(d: DatosResultado, bien: boolean): Caso {
   if (d.modo !== 'leccion' || !d.temario) return d.modo === 'leccion' ? 'propia' : d.modo;
@@ -141,16 +158,29 @@ function logroDe(d: DatosResultado): Secundario | null {
 function costaronDe(teclas: readonly TeclaConFallos[], tono: Tono | null): Secundario | null {
   if (teclas.length === 0) return null;
   const voz = vozDe(tono);
-  const cabeza = teclas.length > 1 ? voz.costaron : voz.costo;
+  const cabeza = !teclas.every((t) => esTecla(t.code)) ? voz.loQueCosto
+    : teclas.length > 1 ? voz.costaron : voz.costo;
   return { tipo: 'costaron', texto: `${cabeza} ${enumerar(teclas.map((t) => t.nombre))}. ${voz.costaronAnimo}` };
 }
 
-/** Uno como mucho: por debajo del objetivo, qué practicar; por encima, qué se ha ganado. */
+/** Ha costado algo de lo que enseña esta lección. */
+function costoLoNuevo(d: DatosResultado): boolean {
+  if (!d.temario) return false;
+  const nuevas = clavesDe(d.temario.leccion.nuevas, d.layout);
+  return d.resultado.costaron.some((t) => nuevas.has(t.code));
+}
+
+/**
+ * Uno como mucho: por debajo del objetivo, qué practicar; por encima, qué se ha ganado.
+ * Salvo si lo que ha costado es lo que estrena la lección: superada o no, y también en
+ * los cierres, eso es lo que hay que saber antes de seguir.
+ */
 function secundarioDe(d: DatosResultado, caso: Caso, bien: boolean): Secundario | null {
+  const costaron = costaronDe(d.resultado.costaron, d.tono);
+  if (costaron && costoLoNuevo(d)) return costaron;
   if (caso === 'alfabeto' || caso === 'temario') return null;
   const logro = logroDe(d);
   if (caso === 'refuerzo') return logro;
-  const costaron = costaronDe(d.resultado.costaron, d.tono);
   const repaso: Secundario | null = d.repaso && bien
     ? { tipo: 'repaso', texto: vozDe(d.tono).repaso } : null;
   return bien ? logro ?? costaron ?? repaso : costaron ?? logro;
@@ -166,7 +196,11 @@ function aciertosDe(d: DatosResultado): { titulo: string; detalle: string[] } {
     // Con muy pocos, la cifra diría justo lo contrario de lo que se quiere decir.
     titulo: n < 10 ? vozDe(d.tono).final
       : juego ? `¡${n} ${que} a la primera!` : `Has escrito ${n} ${que} a la primera`,
-    detalle: mejor ? [`La que mejor te sale: ${mejor}.`] : [],
+    detalle: [
+      // Contra uno mismo y solo si es verdad; si no, no se dice nada.
+      ...(d.resultado.mejora ? ['Has acertado más que las otras veces.'] : []),
+      ...(mejor ? [`${mejor.startsWith('la ') ? 'La' : 'Lo'} que mejor te sale: ${mejor}.`] : []),
+    ],
   };
 }
 
@@ -191,7 +225,7 @@ function mensajeDe(d: DatosResultado, caso: Caso): { titulo: string; detalle: st
       `Ya sabes escribir en ${idioma} una carta, una fecha, un precio o un correo. Ahora lo que toca es usarlo.`,
     );
     case 'fluidez': return titulo(voz.fluidez, d.valoracion);
-    case 'refuerzo': return titulo(voz.refuerzo, FUERA_DEL_TEMARIO.refuerzo);
+    case 'refuerzo': return titulo(voz.refuerzo, vueltaDe(d.volverA).detalle);
     case 'continua': return titulo(voz.continua, FUERA_DEL_TEMARIO.continua);
     case 'propio': return titulo(voz.texto, FUERA_DEL_TEMARIO.propio);
     case 'propia': return titulo(d.resultado.record ? voz.record : voz.terminada, FUERA_DEL_TEMARIO.propia);
@@ -208,14 +242,15 @@ function botonesDe(d: DatosResultado, caso: Caso, bien: boolean, secundario: Sec
   const siguiente: Boton[] = s ? [{ destino: 'siguiente', texto: `Siguiente: ${s.title}` }] : [];
   // Solo si se acaba de decir qué costó, y con el nombre de lo que de verdad trae.
   const refuerzo: Boton[] = secundario?.tipo === 'costaron' && d.refuerzo?.length
-    ? [{ destino: 'refuerzo', texto: `Practicar ${enumerar(d.refuerzo.map((c) => nombreTecla(c, d.layout)))}` }]
+    ? [{ destino: 'refuerzo', texto: `Practicar ${enumerar(d.refuerzo.map((c) => nombreClave(c, d.layout)))}` }]
     : [];
   const repaso: Boton[] = secundario?.tipo === 'repaso'
     ? [{ destino: 'continua', texto: nombreModo('continua') }] : [];
 
   switch (caso) {
-    case 'alfabeto':
-    case 'temario': return [...siguiente, fluidez, propio, inicio];
+    case 'alfabeto': return [...siguiente, ...refuerzo, fluidez, propio, inicio];
+    // No hay siguiente, así que cabe repetirla: sin eso había que buscarla en el camino.
+    case 'temario': return [fluidez, repetir, ...refuerzo, propio, inicio];
     case 'superada':
     case 'marca':
     case 'repetida':
@@ -227,7 +262,7 @@ function botonesDe(d: DatosResultado, caso: Caso, bien: boolean, secundario: Sec
         ...((d.temario?.seguidosSinLlegar ?? 0) >= 2 ? [...refuerzo, repetir] : [repetir, ...refuerzo]),
         ...siguiente, inicio,
       ];
-    case 'refuerzo': return [{ destino: 'volver', texto: 'Volver a la lección' }, repetir, inicio];
+    case 'refuerzo': return [{ destino: 'volver', texto: vueltaDe(d.volverA).boton }, repetir, inicio];
     case 'fluidez': return [{ destino: 'otro', texto: 'Otra práctica' }, repetir, ...refuerzo, inicio];
     case 'continua':
     case 'propio':

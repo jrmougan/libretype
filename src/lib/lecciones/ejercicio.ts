@@ -137,6 +137,24 @@ export function propiaPracticable(
 }
 
 /**
+ * Hasta qué lección llegan «Repasar lo aprendido» y «Coger soltura»: la última que ya se
+ * ha hecho, no la que toca, que aún no ha enseñado sus teclas a nadie. La primera, si no
+ * hay ninguna. `practicadas` son las que tienen alguna sesión, superada o no.
+ */
+export function ultimaConocida(
+  practicadas: ReadonlySet<string>,
+  superadas: ReadonlySet<string>,
+  cursoId?: string,
+  catalogo: Catalogo = catalogoApp,
+): string {
+  const curso = catalogo.cursos.find((c) => c.id === cursoId) ?? catalogo.principal;
+  // Con un histórico antiguo puede haber alguna practicada y aún cerrada: no se ofrece.
+  return (curso.lecciones.findLast(
+    (l) => practicadas.has(l.id) && catalogo.estaDesbloqueada(l.id, superadas),
+  ) ?? curso.lecciones[0]).id;
+}
+
+/**
  * Por dónde seguir al abrir, o cuando la lección actual deja de existir. Nunca
  * deja al alumno en algo que no puede abrir: una personalizada borrada o una
  * lección bloqueada caen a la más avanzada que tenga abierta.

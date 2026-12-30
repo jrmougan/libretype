@@ -122,7 +122,7 @@
 
   function iniciarRefuerzo(): void {
     if (!onPracticarRefuerzo) return;
-    const ej = generarEjercicioRefuerzo(teclas, superadas, undefined, cursoActual);
+    const ej = generarEjercicioRefuerzo(teclas, new Set(porLeccion.keys()), layout, cursoActual);
     sinRefuerzo = ej === null;
     if (ej) onPracticarRefuerzo(ej);
   }

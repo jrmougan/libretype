@@ -8,7 +8,7 @@
  * Aquí no se sabe nada de vistas ni de qué se practica: solo hay una manera de
  * tirar un intento, `descartar()`, y una de darlo por bueno, `guardar()`.
  */
-import { anotarFallo, mejorTecla, teclasConMasFallos, type TeclaConFallos } from './fallos';
+import { anotarFallo, claveDe, clavesDe, mejorTecla, teclasConMasFallos, type TeclaConFallos } from './fallos';
 import { registrar, type EstadoTecla } from './keyboard/dominio';
 import type { Stats } from './keyboard/engine';
 import type { Layout } from './keyboard/layouts';
@@ -35,6 +35,8 @@ export interface Resultado extends Balance {
   record: boolean;
   /** La lección ya estaba superada antes de este intento. */
   superadaAntes: boolean;
+  /** Más precisión que en cualquier intento anterior de esta lección; falso en el primero. */
+  mejora: boolean;
 }
 
 export function sesionDe(leccion: string, stats: Stats, ahora = new Date()): Sesion {
@@ -62,7 +64,7 @@ export class Intento {
 
   /** Lo que había antes de este intento: es a donde se vuelve si se abandona. */
   #base: ReadonlyMap<string, EstadoTecla> = new Map();
-  /** Fallos de este intento; aparte del dominio, que es una media de semanas. */
+  /** Fallos de este intento, por `claveDe`; aparte del dominio, que es una media de semanas. */
   #fallos = new Map<string, number>();
   #aciertos = new Map<string, number>();
 
@@ -72,10 +74,17 @@ export class Intento {
     this.#base = teclas;
   }
 
-  /** Un intento sobre una tecla. `cuenta` es si sirve para decidir que se domina. */
-  anotar(code: string, acierto: boolean, ms: number, cuenta: boolean): void {
-    this.#fallos = anotarFallo(this.#fallos, code, acierto);
-    if (acierto) this.#aciertos.set(code, (this.#aciertos.get(code) ?? 0) + 1);
+  /**
+   * Un intento sobre una tecla. `cuenta` es si sirve para decidir que se domina, y eso va
+   * siempre por tecla. Lo que ha costado va por `caracter`, el que se pedía; `paso` es qué
+   * pulsación suya es: una mayúscula con tilde son dos y se cuenta una vez.
+   */
+  anotar(code: string, acierto: boolean, ms: number, cuenta: boolean, caracter?: string, paso = 0): void {
+    const clave = caracter === undefined ? code : claveDe(caracter, code);
+    if (clave === code || paso === 0) {
+      this.#fallos = anotarFallo(this.#fallos, clave, acierto);
+      if (acierto) this.#aciertos.set(clave, (this.#aciertos.get(clave) ?? 0) + 1);
+    }
     if (!cuenta) return;
     const m = new Map(this.teclas);
     m.set(code, registrar(m.get(code), acierto, ms));
@@ -100,11 +109,14 @@ export class Intento {
     this.#aciertos = new Map();
   }
 
-  /** Cómo ha ido cada tecla. Hay que pedirlo antes de `guardar()`, que empieza otra cuenta. */
-  balance(layout: Layout): Balance {
+  /**
+   * Cómo ha ido cada tecla. Hay que pedirlo antes de `guardar()`, que empieza otra cuenta.
+   * `nuevas` son los caracteres que estrena la lección, que se nombran antes que los demás.
+   */
+  balance(layout: Layout, nuevas = ''): Balance {
     const dominadas = recienDominadas(this.#base, this.teclas);
     return {
-      costaron: teclasConMasFallos(this.#fallos, 2, layout, dominadas),
+      costaron: teclasConMasFallos(this.#fallos, 2, layout, dominadas, clavesDe(nuevas, layout)),
       dominadas,
       mejor: mejorTecla(this.#aciertos, this.#fallos, layout),
       espacios: this.#aciertos.get('Space') ?? 0,

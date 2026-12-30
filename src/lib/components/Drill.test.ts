@@ -519,6 +519,14 @@ describe('el cursor espera', () => {
     expect(l.estado.fin).toMatchObject({ typed: 4, correct: 0, accuracy: 0 });
   });
 
+  it('avisa del carácter que se pedía y de qué pulsación suya es', () => {
+    const avisos: unknown[][] = [];
+    const l = leccion('Áa', { onTecla: (code: string, ok: boolean, _ms: number, ch: string, paso: number) => avisos.push([code, ok, ch, paso]) });
+    l.poner('x');
+    l.poner('xÁa');
+    expect(avisos).toEqual([['Quote', false, 'Á', 0], ['KeyA', false, 'Á', 1], ['KeyA', true, 'a', 0]]);
+  });
+
   it('no termina hasta acertar la última', async () => {
     const l = leccion('as');
     l.poner('ax');

@@ -43,7 +43,12 @@ describe('índice de caracteres', () => {
     expect(index.get('@')).toEqual([
       expect.objectContaining({ code: 'Digit2', altgr: true, shift: false }),
     ]);
-    expect(index.get('€')![0].altgr).toBe(true);
+  });
+
+  it('el euro se pide en la E: en Linux, AltGr+5 escribe «½»', () => {
+    expect(index.get('€')).toEqual([
+      expect.objectContaining({ code: 'KeyE', altgr: true, shift: false }),
+    ]);
   });
 
   it('el acento suelto es una tecla muerta', () => {

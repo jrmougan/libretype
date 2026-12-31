@@ -275,8 +275,8 @@ const LECCIONES: Lesson[] = [
     id: 'simbolos',
     title: 'Correo, precios y porcentajes',
     focus:
-      'La arroba es AltGr con el 2; el euro, AltGr con el 5; el tanto por ciento, Mayús ' +
-      'con el 5. Con esto ya escribes una dirección de correo.',
+      'La arroba es AltGr con el 2, y el euro, AltGr con la E. En Mac, esa tecla se llama ' +
+      'Opción. El tanto por ciento es Mayús con el 5.',
     nuevas: '@€%',
     cobertura: 100,
     text:

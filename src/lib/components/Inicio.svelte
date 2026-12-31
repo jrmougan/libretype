@@ -25,6 +25,8 @@
     cursoId?: string;
     superadas: ReadonlySet<string>;
     haySesiones: boolean;
+    /** No se ha podido abrir la base de datos: lo practicado antes no se ve. */
+    errorAlmacen?: boolean;
     layout: Layout;
     /** Con más de un perfil, quién practica; vacío si no hay que decirlo. */
     alias?: string;
@@ -42,7 +44,7 @@
   }
 
   let {
-    toca, cursoId, superadas, haySesiones, layout, alias = '', propia = null, ceroEnPaso = null,
+    toca, cursoId, superadas, haySesiones, errorAlmacen = false, layout, alias = '', propia = null, ceroEnPaso = null,
     onLeccion, onModo, onCero, onColocacion, onCambiarPersona, onTraerCopia, catalogo = catalogoApp,
   }: Props = $props();
 
@@ -69,6 +71,14 @@
 </script>
 
 <div class="inicio">
+  <!-- Sin esto, quien llevaba diez lecciones ve la primera y cree que lo ha perdido todo. -->
+  {#if errorAlmacen}
+    <p class="aviso" role="alert">
+      <strong>No se ha podido abrir tu progreso guardado, y por eso no lo ves aquí.</strong>
+      Cierra LibreType y vuelve a abrirla. Mientras tanto puedes practicar: lo que hagas se
+      guarda aparte y se junta con lo demás en cuanto se pueda abrir.
+    </p>
+  {/if}
   {#if alias}
     <div class="saludo">
       <p>Hola, <strong>{alias}</strong></p>
@@ -183,6 +193,14 @@
   p { margin: 0; }
   ul { list-style: none; margin: 0; padding: 0; }
   .enlace { display: inline-flex; align-items: center; gap: var(--space-2); text-align: left; }
+
+  .aviso {
+    padding: var(--space-3) var(--space-4);
+    border-left: 4px solid var(--error);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    background: var(--error-bg);
+    color: var(--error);
+  }
 
   .saludo { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); font-size: var(--text-lg); }
   .saludo p { min-width: 0; overflow-wrap: anywhere; }

@@ -90,7 +90,9 @@ export class Intento {
     }
     // Fallar una mayúscula no es no saber dónde está la letra: contándolo, Progreso mandaba
     // repasar letras que ya salían con soltura. Lo que cuesta lo dice el resultado.
-    if (!cuenta || clave === MAYUSCULAS) return;
+    // Con el € pasa lo mismo: sale en la E, y fallarlo no es haber olvidado la E.
+    const signoEnLetra = caracter !== undefined && code.startsWith('Key') && !/\p{L}/u.test(caracter);
+    if (!cuenta || clave === MAYUSCULAS || signoEnLetra) return;
     const m = new Map(this.teclas);
     m.set(code, registrar(m.get(code), acierto, ms));
     this.teclas = m;

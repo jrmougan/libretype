@@ -1086,7 +1086,7 @@
     onInicio={salir}
     onPausar={() => pausar()}
     onPanel={(cual) => (panel = panel === cual ? null : cual)}
-    onInstalar={() => void actualizador?.instalar()}
+    onDescargar={() => void actualizador?.descargar()}
     onReiniciarApp={() => void actualizador?.reiniciar()}
   />
 
@@ -1120,6 +1120,7 @@
           cursoId={catalogo.cursoDe(leccionId)?.id}
           {superadas}
           haySesiones={sesiones.length > 0}
+          {errorAlmacen}
           {layout}
           alias={perfiles.length > 1 ? aliasActivo : ''}
           propia={propiaReciente}

@@ -73,6 +73,14 @@ describe('el intento en curso', () => {
     expect(i.balance(ES_ISO).costaron).toMatchObject([{ nombre: 'las mayúsculas' }]);
   });
 
+  it('fallar el euro no le quita la soltura a la E', () => {
+    const i = new Intento();
+    i.cargarTeclas(new Map([['KeyE', { intentos: 30, aciertos: 30, msTotal: 9000 }]]));
+    for (let n = 0; n < 20; n++) i.anotar('KeyE', false, 300, true, '€', 0);
+    expect(i.teclas.get('KeyE')).toEqual({ intentos: 30, aciertos: 30, msTotal: 9000 });
+    expect(i.balance(ES_ISO).costaron).toMatchObject([{ nombre: 'el euro' }]);
+  });
+
   it('un signo nuevo que solo sale una vez y se falla, se nombra; uno que se acierta después, no', () => {
     const i = new Intento();
     i.anotar('Period', false, 300, true, ':', 0);

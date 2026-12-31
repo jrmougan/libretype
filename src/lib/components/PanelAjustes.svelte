@@ -358,7 +358,7 @@
             {:else if estadoAct.fase === 'al-dia'}Estás en la última versión, la {estadoAct.version}.
             {:else if estadoAct.fase === 'disponible'}Hay una versión nueva, la {estadoAct.version}.
             {:else if estadoAct.fase === 'descargando'}Descargando{estadoAct.pct >= 0 ? ` ${estadoAct.pct}%` : '…'}
-            {:else if estadoAct.fase === 'lista'}La {estadoAct.version} está lista. Se aplica al reiniciar.
+            {:else if estadoAct.fase === 'lista'}La {estadoAct.version} está descargada. Se instala con «Actualizar y reiniciar», en Inicio.
             {:else if estadoAct.fase === 'error'}No se ha podido comprobar. {estadoAct.mensaje}
             {/if}
           </p>

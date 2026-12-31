@@ -36,15 +36,21 @@ function dobleApi(opciones: {
 /** Una actualización que emite los eventos que se le pasen y luego resuelve. */
 function dobleActualizacion(
   eventos: EventoDescarga[],
-  opciones: { version?: string; notas?: string; falla?: unknown } = {},
-): ActualizacionDisponible & { instalaciones: number } {
+  opciones: { version?: string; notas?: string; falla?: unknown; fallaInstalar?: unknown } = {},
+): ActualizacionDisponible & { descargas: number; instalaciones: number } {
+  let descargas = 0;
   let instalaciones = 0;
   return {
+    get descargas() { return descargas; },
     get instalaciones() { return instalaciones; },
     version: opciones.version ?? '0.3.0',
     notas: opciones.notas,
-    async descargarEInstalar(alProgresar) {
+    async instalar() {
       instalaciones += 1;
+      if (opciones.fallaInstalar !== undefined) throw opciones.fallaInstalar;
+    },
+    async descargar(alProgresar) {
+      descargas += 1;
       if (opciones.falla !== undefined) throw opciones.falla;
       for (const ev of eventos) alProgresar(ev);
     },
@@ -137,16 +143,16 @@ describe('comprobar', () => {
   });
 });
 
-describe('instalar', () => {
-  it('no instala nada si no se ha comprobado antes', async () => {
-    // Es la garantía de que nada se instala solo: sin una comprobación previa
-    // que haya encontrado algo, instalar() no tiene qué hacer.
+describe('descargar', () => {
+  it('no descarga nada si no se ha comprobado antes', async () => {
+    // Es la garantía de que nada se descarga solo: sin una comprobación previa
+    // que haya encontrado algo, descargar() no tiene qué hacer.
     const g = grabador();
     const act = dobleActualizacion([]);
 
-    await crearActualizador(dobleApi({ actualizacion: act }), g.on).instalar();
+    await crearActualizador(dobleApi({ actualizacion: act }), g.on).descargar();
 
-    expect(act.instalaciones).toBe(0);
+    expect(act.descargas).toBe(0);
     expect(g.estados).toEqual([]);
   });
 
@@ -156,7 +162,7 @@ describe('instalar', () => {
 
     await crearActualizador(dobleApi({ actualizacion: act }), g.on).comprobar();
 
-    expect(act.instalaciones).toBe(0);
+    expect(act.descargas).toBe(0);
   });
 
   it('lleva el porcentaje según lo descargado', async () => {
@@ -170,7 +176,7 @@ describe('instalar', () => {
     const a = crearActualizador(dobleApi({ actualizacion: act }), g.on);
 
     await a.comprobar();
-    await a.instalar();
+    await a.descargar();
 
     const pcts = g.estados
       .filter((e) => e.fase === 'descargando')
@@ -190,7 +196,7 @@ describe('instalar', () => {
     const a = crearActualizador(dobleApi({ actualizacion: act }), g.on);
 
     await a.comprobar();
-    await a.instalar();
+    await a.descargar();
 
     const pcts = g.estados
       .filter((e) => e.fase === 'descargando')
@@ -207,7 +213,7 @@ describe('instalar', () => {
     const a = crearActualizador(dobleApi({ actualizacion: act }), g.on);
 
     await a.comprobar();
-    await a.instalar();
+    await a.descargar();
 
     const pcts = g.estados
       .filter((e) => e.fase === 'descargando')
@@ -223,7 +229,7 @@ describe('instalar', () => {
     const a = crearActualizador(dobleApi({ actualizacion: act }), g.on);
 
     await a.comprobar();
-    await a.instalar();
+    await a.descargar();
 
     expect(g.ultimo).toEqual({ fase: 'lista', version: '0.3.0' });
   });
@@ -231,24 +237,25 @@ describe('instalar', () => {
   it('dos clics seguidos no lanzan dos descargas', async () => {
     const g = grabador();
     const enCurso: (() => void)[] = [];
-    const act: ActualizacionDisponible & { instalaciones: number } = {
-      instalaciones: 0,
+    const act: ActualizacionDisponible & { descargas: number } = {
+      descargas: 0,
       version: '0.3.0',
       notas: '',
-      descargarEInstalar() {
-        act.instalaciones += 1;
+      async instalar() {},
+      descargar() {
+        act.descargas += 1;
         return new Promise<void>((r) => { enCurso.push(r); });
       },
     };
     const a = crearActualizador(dobleApi({ actualizacion: act }), g.on);
     await a.comprobar();
 
-    const primera = a.instalar();
-    await a.instalar();
+    const primera = a.descargar();
+    await a.descargar();
     for (const r of enCurso) r();
     await primera;
 
-    expect(act.instalaciones).toBe(1);
+    expect(act.descargas).toBe(1);
   });
 
   it('si la descarga falla, se cuenta aunque no fuera manual', async () => {
@@ -259,7 +266,7 @@ describe('instalar', () => {
     const a = crearActualizador(dobleApi({ actualizacion: act }), g.on);
 
     await a.comprobar();
-    await a.instalar();
+    await a.descargar();
 
     expect(g.ultimo).toEqual({ fase: 'error', mensaje: 'disco lleno' });
   });
@@ -270,10 +277,10 @@ describe('instalar', () => {
     const a = crearActualizador(dobleApi({ actualizacion: act }), g.on);
 
     await a.comprobar();
-    await a.instalar();
-    await a.instalar();
+    await a.descargar();
+    await a.descargar();
 
-    expect(act.instalaciones).toBe(2);
+    expect(act.descargas).toBe(2);
   });
 });
 
@@ -284,11 +291,40 @@ describe('reiniciar', () => {
     const a = crearActualizador(api, g.on);
 
     await a.comprobar();
-    await a.instalar();
+    await a.descargar();
     expect(api.reinicios).toBe(0);
 
     await a.reiniciar();
     expect(api.reinicios).toBe(1);
+  });
+
+  it('descargar no instala: en Windows cerraría la aplicación sin que nadie lo pidiera', async () => {
+    const g = grabador();
+    const act = dobleActualizacion([{ event: 'Finished' }]);
+    const api = dobleApi({ actualizacion: act });
+    const a = crearActualizador(api, g.on);
+
+    await a.comprobar();
+    await a.descargar();
+    expect(g.ultimo.fase).toBe('lista');
+    expect(act.instalaciones).toBe(0);
+
+    await a.reiniciar();
+    expect(act.instalaciones).toBe(1);
+    expect(api.reinicios).toBe(1);
+  });
+
+  it('si no se puede instalar, se dice y no se reinicia', async () => {
+    const g = grabador();
+    const api = dobleApi({ actualizacion: dobleActualizacion([], { fallaInstalar: new Error('sin permiso') }) });
+    const a = crearActualizador(api, g.on);
+
+    await a.comprobar();
+    await a.descargar();
+    await a.reiniciar();
+
+    expect(g.ultimo).toEqual({ fase: 'error', mensaje: 'sin permiso' });
+    expect(api.reinicios).toBe(0);
   });
 
   it('si el reinicio falla se cuenta, en vez de quedarse la app muda', async () => {

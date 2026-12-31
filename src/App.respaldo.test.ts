@@ -91,6 +91,8 @@ describe('practicando en el respaldo', () => {
     }]));
     app = mount(App, { target: document.body });
     await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
+    // En Inicio también: sin saberlo, parece que se ha perdido todo.
+    expect(document.querySelector('.inicio [role="alert"]')?.textContent).toContain('No se ha podido abrir tu progreso');
     const panel = await abrirPanel('Progreso');
     expect(panel.querySelector('[role="alert"]')?.textContent).toContain('No se ha podido abrir la base de datos');
     boton('Cerrar').click();

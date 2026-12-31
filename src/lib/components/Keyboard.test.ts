@@ -326,6 +326,14 @@ describe('Keyboard.svelte (Issue #36)', () => {
       expect(punto?.getAttribute('fill')).toBe('var(--fg-muted)');
     });
 
+    it('una letra dominada vuelve a verse cuando se le pide el signo de AltGr', () => {
+      const dominios = new Map([['KeyE', 1.0]]);
+      const euro = { code: 'KeyE', shift: false, altgr: true, finger: 'l-middle' as const, char: '€', dead: false };
+      const svg = montar({ dominios, next: euro });
+      const textos = [...svg.querySelectorAll('g[data-code="KeyE"] text')].map((t) => t.textContent);
+      expect(textos).toEqual(expect.arrayContaining(['E', '€']));
+    });
+
     it('casi dominada: se atenúa pero no baja de 0,65 y sigue con letra', () => {
       montar({ dominios: new Map([['KeyA', 0.84]]) });
       const textoA = Array.from(document.querySelectorAll('text.main')).find(
@@ -381,11 +389,10 @@ describe('los signos que se estrenan', () => {
     [...document.querySelectorAll(`g[data-code="${code}"] text`)].map((t) => t.textContent);
 
   it('se escriben en su esquina, y solo ellos', () => {
-    montar({ variante: 'reposo', guia: new Set(['Digit2', 'Digit5', 'AltRight']), signos: new Set(['@', '€', '%']) });
+    montar({ variante: 'reposo', guia: new Set(['Digit2', 'Digit5', 'KeyE', 'AltRight']), signos: new Set(['@', '€', '%']) });
     expect(rotulos('Digit2')).toEqual(['2', '@']);
-    expect(rotulos('Digit5')).toEqual(['5', '%', '€']);
-    // La E también lleva el euro, pero no está señalada.
-    expect(rotulos('KeyE')).toEqual(['E']);
+    expect(rotulos('Digit5')).toEqual(['5', '%']);
+    expect(rotulos('KeyE')).toEqual(['E', '€']);
     expect(document.querySelectorAll('text.estrena')).toHaveLength(3);
   });
 

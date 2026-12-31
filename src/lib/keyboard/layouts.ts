@@ -145,7 +145,9 @@ const ES_ISO_BASE: Layout = {
       K('Digit2', '2', 'l-ring', { shift: '"', altgr: '@' }),
       K('Digit3', '3', 'l-middle', { shift: '·', altgr: '#' }),
       K('Digit4', '4', 'l-index', { shift: '$', altgr: '~' }),
-      K('Digit5', '5', 'l-index', { shift: '%', altgr: '€' }),
+      // Sin el euro, aunque muchas teclas lo lleven impreso: en Linux, AltGr+5 da «½». En la
+      // E sale en los tres sistemas.
+      K('Digit5', '5', 'l-index', { shift: '%' }),
       K('Digit6', '6', 'r-index', { shift: '&', altgr: '¬' }),
       K('Digit7', '7', 'r-index', { shift: '/' }),
       K('Digit8', '8', 'r-middle', { shift: '(' }),

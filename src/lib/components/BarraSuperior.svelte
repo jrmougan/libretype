@@ -30,13 +30,13 @@
     onInicio: () => void;
     onPausar: () => void;
     onPanel: (cual: 'progreso' | 'ajustes') => void;
-    onInstalar: () => void;
+    onDescargar: () => void;
     onReiniciarApp: () => void;
   }
 
   let {
     modo, titulo = '', pausado = false, stats = null, aviso = null, panel = null, hayProgreso = false,
-    onInicio, onPausar, onPanel, onInstalar, onReiniciarApp,
+    onInicio, onPausar, onPanel, onDescargar, onReiniciarApp,
   }: Props = $props();
 
   /** Con cuatro letras escritas, la velocidad salta de 0 a 180 y no dice nada. */
@@ -93,7 +93,7 @@
       {#if aviso}
         <div class="actualizacion" role="status">
           {#if aviso.fase === 'disponible'}
-            <button class="primario" onclick={onInstalar} title={aviso.notas || undefined}>
+            <button class="primario" onclick={onDescargar} title={aviso.notas || undefined}>
               Actualizar <small>a la {aviso.version}</small>
             </button>
           {:else if aviso.fase === 'descargando'}

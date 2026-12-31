@@ -9,7 +9,7 @@
    */
   import { onMount, tick } from 'svelte';
   import type { Finger } from '../keyboard/layouts';
-  import { MAX_ALIAS, type Perfil } from '../storage/almacen';
+  import { ALIAS_PRINCIPAL, MAX_ALIAS, PERFIL_PRINCIPAL, type Perfil } from '../storage/almacen';
 
   interface Props {
     perfiles: readonly Perfil[];
@@ -74,7 +74,7 @@
       <li>
         <button type="button" class="perfil" onclick={() => onElegir(p.id)}><span
           class="tecla" aria-hidden="true" data-inicial={inicial(p.alias)} style:--color={colorDe(p.id)}
-        ></span><span class="alias">{p.alias}</span></button>
+        ></span><span class="alias">{p.alias}{#if p.id === PERFIL_PRINCIPAL && p.alias === ALIAS_PRINCIPAL}<small>, quien ya practicaba en este equipo</small>{/if}</span></button>
       </li>
     {/each}
   </ul>
@@ -158,6 +158,8 @@
     gap: var(--space-3);
   }
   .alias { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+  /* «Principal» no es el nombre de nadie: mientras no se cambie, se dice quién es. */
+  .alias small { font-size: var(--text-sm); font-weight: 400; }
   .tecla {
     flex: none;
     display: grid;

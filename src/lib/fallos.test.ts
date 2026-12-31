@@ -68,6 +68,12 @@ describe('las teclas que más costaron en el intento', () => {
     ]);
   });
 
+  it('la diéresis tiene nombre propio: no es «la tilde y la U»', () => {
+    expect([claveDe('ü', 'Quote'), claveDe('ü', 'KeyU')]).toEqual(['ü', 'ü']);
+    expect(nombreClave('ü')).toBe('la diéresis (¨)');
+    expect([...clavesDe('ü')]).toEqual(['ü']);
+  });
+
   it('lo que estrena la lección va delante aunque otra cosa haya fallado más', () => {
     const m = new Map([['KeyA', 9], ['KeyS', 5], ['¿', 2]]);
     expect(teclasConMasFallos(m, 2, undefined, [], new Set(['¿'])).map((t) => t.code)).toEqual(['¿', 'KeyA']);

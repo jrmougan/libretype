@@ -129,6 +129,16 @@
     return true;
   }
 
+  /**
+   * Pulsar con el ratón la tecla dibujada, que es lo que pide el cuerpo, dejaba el campo
+   * sin foco y las teclas sin responder. Seleccionar texto sigue siendo posible.
+   */
+  function alClicar(ev: MouseEvent): void {
+    const enControl = ev.target instanceof Element && ev.target.closest('button, a, label');
+    if (!campo || enControl || !(getSelection()?.isCollapsed ?? true)) return;
+    campo.focus({ preventScroll: true });
+  }
+
   function alPulsar(ev: KeyboardEvent): void {
     // Solo el canal físico: aquí no se escribe texto, se comprueba posición.
     if (!esRespuesta(ev)) return;
@@ -226,7 +236,9 @@
   let encuadre = $state<string | undefined>(undefined);
 </script>
 
-<section class={['cero', { 'con-teclado': paso.dibujo === 'teclado' }]} aria-labelledby="cero-tit">
+<!-- El clic solo devuelve el foco al campo: con el teclado no hace falta.  -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<section class={['cero', { 'con-teclado': paso.dibujo === 'teclado' }]} aria-labelledby="cero-tit" onclick={alClicar}>
   <div class="columna">
     <!-- Solo se enfoca cuando hay que desplazarla: es la única manera de leerla entera
          con el teclado. -->

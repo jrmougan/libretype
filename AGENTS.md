@@ -439,7 +439,9 @@ cuenta para el dominio. Lo comprueba un test para cada carácter en cada nivel.
 
 Los intentos se atribuyen a la tecla del carácter **objetivo**, no al `keydown`:
 los spikes demostraron que no se puede emparejar un carácter confirmado con la
-tecla que lo produjo. Cuenta solo el primer intento de cada posición. En una vocal
+tecla que lo produjo. Cuenta solo el primer intento de cada posición. **Las mayúsculas no cuentan para el
+dominio**: fallar la Mayús no es no saber dónde está la letra, y Progreso mandaba repasar
+letras que ya salían con soltura. En una vocal
 con tilde cuentan las dos teclas —el acento y la vocal— con el mismo resultado; es una
 aproximación deliberada.
 
@@ -845,6 +847,9 @@ El almacén trabaja sobre un perfil activo (`usarPerfil`). Reglas:
   interfaz lo dice tal cual.
 - Todo lo que había antes de los perfiles es del primero, «Principal», que **no se
   puede borrar**. En localStorage usa las claves de siempre, así no hay nada que mover.
+- Al añadir a otra persona se pide el nombre de la primera si sigue en «Principal», que no
+  es el de nadie: quien no se reconocía creaba otro y creía haber perdido lo suyo. Mientras
+  no se cambie, «¿Quién practica?» dice quién es.
 - Con más de un perfil se pregunta «¿Quién practica?» al abrir. **La barra no muestra
   el perfil activo**; lo dice el título del panel de progreso.
 - La copia de seguridad es **del perfil activo** y lleva su alias. Al importarla entra

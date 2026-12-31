@@ -152,7 +152,8 @@ function objetivoDeClave(clave: string, index: Indice, layout: Layout): Objetivo
   }));
   if (pasos.size === 0) return null;
   return {
-    tipo: mayusculas ? 'mayusculas' : 'signo', nombre: nombreClave(clave, layout), char: clave,
+    // La ü es una letra: sale en palabras sueltas («pingüino»).
+    tipo: mayusculas ? 'mayusculas' : /\p{Ll}/u.test(clave) ? 'letra' : 'signo', nombre: nombreClave(clave, layout), char: clave,
     caracteres: new Set(pasos.keys()), pasos,
   };
 }

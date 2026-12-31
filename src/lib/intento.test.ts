@@ -49,12 +49,13 @@ describe('el intento en curso', () => {
     expect(b.costaron.map((t) => t.code)).toEqual(['KeyS']);
   });
 
-  it('una mayúscula con tilde son dos pulsaciones y un solo fallo; el dominio sigue por tecla', () => {
+  it('una mayúscula con tilde son dos pulsaciones y un solo fallo', () => {
     const i = new Intento();
     i.anotar('Quote', false, 200, true, 'Á', 0);
     i.anotar('KeyA', false, 200, true, 'Á', 1);
     expect(i.balance(ES_ISO).costaron).toEqual([]);
-    expect([...i.teclas.keys()]).toEqual(['Quote', 'KeyA']);
+    // Y no dicen nada de si se sabe dónde está la letra.
+    expect(i.teclas.size).toBe(0);
     i.anotar('KeyL', false, 200, true, 'L', 0);
     expect(i.balance(ES_ISO).costaron).toMatchObject([{ nombre: 'las mayúsculas', fallos: 2 }]);
     // En minúscula, las dos teclas, como siempre.
@@ -62,6 +63,38 @@ describe('el intento en curso', () => {
     for (let n = 0; n < 2; n++) { j.anotar('Quote', false, 200, true, 'á', 0); j.anotar('KeyA', false, 200, true, 'á', 1); }
     expect(j.balance(ES_ISO).costaron.map((t) => t.code)).toEqual(['KeyA', 'Quote']);
     expect(j.balance(ES_ISO, 'áéíóú').costaron.map((t) => t.code)).toEqual(['Quote', 'KeyA']);
+  });
+
+  it('fallar las mayúsculas no le quita la soltura a ninguna letra', () => {
+    const i = new Intento();
+    i.cargarTeclas(new Map([['KeyL', { intentos: 30, aciertos: 30, msTotal: 9000 }]]));
+    for (let n = 0; n < 20; n++) i.anotar('KeyL', false, 300, true, 'L', 0);
+    expect(i.teclas.get('KeyL')).toEqual({ intentos: 30, aciertos: 30, msTotal: 9000 });
+    expect(i.balance(ES_ISO).costaron).toMatchObject([{ nombre: 'las mayúsculas' }]);
+  });
+
+  it('un signo nuevo que solo sale una vez y se falla, se nombra; uno que se acierta después, no', () => {
+    const i = new Intento();
+    i.anotar('Period', false, 300, true, ':', 0);
+    expect(i.balance(ES_ISO).costaron).toEqual([]);
+    expect(i.balance(ES_ISO, ':;').costaron).toMatchObject([{ nombre: 'los dos puntos' }]);
+    i.anotar('Period', true, 300, true, ':', 0);
+    expect(i.balance(ES_ISO, ':;').costaron).toEqual([]);
+  });
+
+  it('una tecla que pasa a punto sin que se haya dicho, se dice en el siguiente resultado', async () => {
+    const i = new Intento();
+    const acabar = async (dicho: boolean) => {
+      const balance = i.balance(ES_ISO);
+      i.resultado = { ...balance, stats: STATS_CERO, record: false, superadaAntes: false, mejora: false };
+      i.logroDicho(dicho);
+      await i.guardar(null);
+      return balance.dominadas;
+    };
+    for (let n = 0; n < 10; n++) i.anotar('KeyA', true, 200, true, 'a', 0);
+    expect(await acabar(false)).toEqual(['KeyA']);
+    expect(await acabar(true)).toEqual(['KeyA']);
+    expect(await acabar(true)).toEqual([]);
   });
 
   it('cuenta los espacios aparte, y un intento nuevo empieza de cero', () => {

@@ -178,7 +178,7 @@ describe('lo que se recuerda de cada persona', () => {
     await irAInicio();
     boton('Cambiar de persona').click();
     await tick();
-    boton('Principal').click();
+    boton('Principal, quien ya practicaba en este equipo').click();
     await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
     await elegir('propio');
     expect(editor().value).toBe('');
@@ -226,12 +226,19 @@ describe('desde «Este equipo»', () => {
     alias.dispatchEvent(new Event('input', { bubbles: true }));
     alias.form!.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(panel.querySelector('[data-perfil="2"]')?.textContent).toContain('Ana'));
+    // «Principal» no es el nombre de nadie: con otra persona al lado, se pide el suyo.
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe('alias-editado'));
+    const suyo = panel.querySelector<HTMLInputElement>('#alias-editado')!;
+    expect(suyo.value).toBe('');
+    suyo.value = 'Carmen';
+    suyo.dispatchEvent(new Event('input', { bubbles: true }));
+    suyo.form!.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
     // Crear no cambia de perfil: sigue practicando quien estaba.
-    expect(panel.querySelector('[data-perfil="1"]')?.textContent).toContain('practicando ahora');
+    await vi.waitFor(() => expect(panel.querySelector('[data-perfil="1"]')?.textContent).toMatch(/Carmen\s+· practicando ahora/));
     // Con dos, Progreso dice de quién es.
     boton('Cerrar').click();
     await tick();
-    expect((await abrirPanel('Progreso')).querySelector('.panel-cab h2')?.textContent).toBe('Tu progreso · Principal');
+    expect((await abrirPanel('Progreso')).querySelector('.panel-cab h2')?.textContent).toBe('Tu progreso · Carmen');
   });
 
   it('cambiar de perfil trae su progreso y sus lecciones, y deja en lo que le toca', async () => {

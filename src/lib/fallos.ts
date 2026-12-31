@@ -22,12 +22,16 @@ import { charDeCodigo } from './refuerzo';
 /** Todas las mayúsculas cuentan juntas: lo que cuesta es Mayús con la otra mano. */
 export const MAYUSCULAS = 'Mayusculas';
 
+/** La diéresis, que es Mayús y la tecla de la tilde: por teclas se leía «la tilde y la U». */
+const DIERESIS = 'ü';
+
 /**
  * Con qué se cuenta un fallo: el `code` de la tecla en minúsculas y espacio,
- * `MAYUSCULAS`, o el propio carácter si es un signo o una cifra.
+ * `MAYUSCULAS`, o el propio carácter si es un signo, una cifra o la ü.
  */
 export function claveDe(caracter: string, code: string): string {
   if (/\p{Lu}/u.test(caracter)) return MAYUSCULAS;
+  if (caracter === DIERESIS) return DIERESIS;
   return caracter === ' ' || /\p{Ll}/u.test(caracter) ? code : caracter;
 }
 
@@ -95,6 +99,7 @@ const ARTICULOS: Record<string, string> = {
 /** Cómo se le llama a lo que ha costado, sea una tecla, un signo o las mayúsculas. */
 export function nombreClave(clave: string, layout: Layout = ES_ISO): string {
   if (clave === MAYUSCULAS) return 'las mayúsculas';
+  if (clave === DIERESIS) return NOMBRES['¨'];
   if (esTecla(clave)) return nombreTecla(clave, layout);
   const signo = nombreSigno(clave);
   if (!signo) return nombreCaracter(clave);
@@ -115,7 +120,8 @@ const FALLOS_PARA_NOMBRAR = 2;
  * Las `n` teclas con más fallos del intento, de más a menos. Solo las que han fallado
  * más de una vez, y nunca las de `excepto`: una tecla no puede salir a la vez como la
  * que costó y como la que ya se domina. Las de `primero` van delante: lo que estrena la
- * lección no puede quedarse sin nombrar porque otra cosa haya fallado más.
+ * lección no puede quedarse sin nombrar porque otra cosa haya fallado más. En las de
+ * `sinAcertar` basta un fallo: si solo salía una vez y se falló, no es un despiste.
  */
 export function teclasConMasFallos(
   fallos: MapaFallos,
@@ -123,9 +129,10 @@ export function teclasConMasFallos(
   layout: Layout = ES_ISO,
   excepto: readonly string[] = [],
   primero: ReadonlySet<string> = new Set(),
+  sinAcertar: ReadonlySet<string> = new Set(),
 ): TeclaConFallos[] {
   return [...fallos]
-    .filter(([code, f]) => f >= FALLOS_PARA_NOMBRAR && !excepto.includes(code))
+    .filter(([code, f]) => (f >= FALLOS_PARA_NOMBRAR || (f > 0 && sinAcertar.has(code))) && !excepto.includes(code))
     .sort((a, b) => Number(primero.has(b[0])) - Number(primero.has(a[0]))
       || b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, n)

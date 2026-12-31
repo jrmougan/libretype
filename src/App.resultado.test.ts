@@ -160,6 +160,16 @@ describe('lo que costó', () => {
       expect(boton('Repetir')).toBeDefined();
     });
 
+  it('fallando solo la ü de «Las raras», se nombra la diéresis y se practica en palabras', async () => {
+    const i = lecciones.findIndex((l) => l.id === 'raras');
+    await abrir(hechas(i), 'raras');
+    await teclear(conFallos(textoMostrado(), (ch) => ch === 'ü'));
+    expect(secundario()).toContain('la diéresis (¨)');
+    const boton = [...dialogo()!.querySelectorAll('button')].find((b) => b.textContent?.includes('Practicar la diéresis'))!;
+    await pulsar(boton);
+    expect(textoMostrado().split(' ').filter((p) => p.includes('ü')).length).toBeGreaterThan(3);
+  });
+
   it('sin superar, se dice que ha ido mejor que las otras veces solo si es así', async () => {
     await abrir([sesion(lecciones[0].id, 40), sesion(lecciones[0].id, 60)], lecciones[0].id);
     const parte = (n: number) => conFallos(textoMostrado(), (_, i) => i % 10 < n);

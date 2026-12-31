@@ -10,7 +10,7 @@
    * existieran perfiles); sí se puede renombrar y vaciar.
    */
   import { tick } from 'svelte';
-  import { MAX_ALIAS, PERFIL_PRINCIPAL, type Perfil } from '../storage/almacen';
+  import { ALIAS_PRINCIPAL, MAX_ALIAS, PERFIL_PRINCIPAL, type Perfil } from '../storage/almacen';
 
   interface Props {
     perfiles: readonly Perfil[];
@@ -26,6 +26,8 @@
   let nuevo = $state('');
   let editando = $state<number | null>(null);
   let aliasEditado = $state('');
+  /** Se está pidiendo el nombre de quien practicaba antes de que hubiera nadie más. */
+  let pidiendoNombre = $state(false);
   let borrando = $state<Perfil | null>(null);
   let error = $state('');
   let aviso = $state('');
@@ -46,12 +48,27 @@
       await onCrear(nuevo);
       aviso = `Perfil «${nuevo.trim()}» creado.`;
       nuevo = '';
+      pedirNombreDelPrimero();
     } catch (err) {
       error = mensaje(err);
     }
   }
 
+  /**
+   * El primer perfil se llama «Principal» sin que nadie lo haya elegido. Con otra persona
+   * al lado, al abrir se pregunta «¿Quién practica?», y quien ya practicaba no se reconoce
+   * en ese nombre: crea uno nuevo y parece que ha perdido lo suyo.
+   */
+  function pedirNombreDelPrimero(): void {
+    const primero = perfiles.find((p) => p.id === PERFIL_PRINCIPAL);
+    if (primero?.alias !== ALIAS_PRINCIPAL) return;
+    empezarEdicion(primero);
+    aliasEditado = '';
+    pidiendoNombre = true;
+  }
+
   function empezarEdicion(p: Perfil): void {
+    pidiendoNombre = false;
     editando = p.id;
     aliasEditado = p.alias;
     error = '';
@@ -127,7 +144,11 @@
         {#if editando === p.id}
           <form class="fila" onsubmit={guardarEdicion}>
             <label class="sr-only" for="alias-editado">Nuevo nombre para {p.alias}</label>
-            <input id="alias-editado" bind:value={aliasEditado} maxlength={MAX_ALIAS} autocomplete="off" />
+            {#if pidiendoNombre}
+              <p class="pregunta" id="alias-pregunta">¿Y quién practicaba hasta ahora? Pon su nombre, para reconocerlo al abrir.</p>
+            {/if}
+            <input id="alias-editado" bind:value={aliasEditado} maxlength={MAX_ALIAS} autocomplete="off"
+              aria-describedby={pidiendoNombre ? 'alias-pregunta' : undefined} />
             <button type="submit">Guardar</button>
             <button type="button" onclick={() => { editando = null; void enfocar(`[data-perfil="${p.id}"] .renombrar`); }}>Cancelar</button>
           </form>
@@ -226,6 +247,7 @@
   .alias small { font-size: var(--text-sm); font-weight: 400; color: var(--fg-muted); }
   .botones, .fila { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
   label { font-weight: 700; }
+  .pregunta { flex-basis: 100%; margin: 0; }
   input { flex: 1 1 12rem; min-width: 0; }
 
   .confirmar-borrado {

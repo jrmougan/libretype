@@ -137,7 +137,7 @@
       <div id="resultado-desc">
         {#each vista.detalle as frase (frase)}<p class="detalle">{frase}</p>{/each}
         {#if vista.objetivo}<p class="note objetivo">{vista.objetivo}</p>{/if}
-        {#if vista.teclas.length > 0}<TeclasGanadas teclas={vista.teclas} salta={celebra} />{/if}
+        {#if vista.teclas.length > 0}<TeclasGanadas teclas={vista.teclas} salta={celebra} costaron={vista.costoLoNuevo} />{/if}
         <!-- En pequeño y en una frase: informa a quien la busca y no pone nota. -->
         <p class="note cifras">
           <span>{stats.accuracy}% de precisión,</span>

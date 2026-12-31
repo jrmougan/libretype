@@ -23,7 +23,7 @@ import { catalogo as catalogoApp, type Catalogo } from './catalogo';
 import { ID_FLUIDEZ } from './ids';
 
 /** Con menos palabras que esto no hay tanda que no sea un bucle. */
-const MIN_BANCO = 4;
+const MIN_BANCO = 10;
 
 /** Palabras frecuentes del curso escribibles con lo enseñado hasta esa lección. */
 export function palabrasDisponibles(hasta: string, catalogo: Catalogo = catalogoApp): string[] {
@@ -86,7 +86,8 @@ export function generarTanda(
     if (tocaTren) {
       const tren = trenes[Math.floor(azar() * trenes.length)];
       const inicio = Math.floor(azar() * (tren.length - 2));
-      salida.push(...tren.slice(inicio, inicio + 3));
+      // Sin repetir la que acaba de salir: «la la» parece un error.
+      salida.push(...tren.slice(inicio, inicio + 3).filter((p, n) => n > 0 || p !== salida.at(-1)));
     } else {
       salida.push(porFrecuencia(salida.at(-1) ?? ''));
     }

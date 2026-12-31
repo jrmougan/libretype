@@ -14,12 +14,14 @@
   interface Props {
     teclas: readonly TeclaNueva[];
     salta?: boolean;
+    /** Han costado: que salgan no quiere decir que ya se sepan. */
+    costaron?: boolean;
   }
-  let { teclas, salta = false }: Props = $props();
+  let { teclas, salta = false, costaron = false }: Props = $props();
 </script>
 
 <div class="ganadas" class:salta style:--n={teclas.length}>
-  <p id="ganadas-tit">{teclas.length === 1 ? 'Tecla que has aprendido' : 'Teclas que has aprendido'}</p>
+  <p id="ganadas-tit">{teclas.length === 1 ? 'Tecla' : 'Teclas'} {costaron ? 'de esta lección' : 'que has aprendido'}</p>
   <ul aria-labelledby="ganadas-tit" class:muchas={teclas.length > 8}>
     {#each teclas as t, i (t.etiqueta)}
       <li>

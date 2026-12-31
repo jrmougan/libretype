@@ -92,6 +92,8 @@ export interface VistaResultado {
   objetivo: string | null;
   /** Lo que se acaba de aprender, para dibujarlo. */
   teclas: TeclaNueva[];
+  /** Algo de lo que estrena ha costado: no se puede decir que ya se ha aprendido. */
+  costoLoNuevo: boolean;
   secundario: Secundario | null;
   principal: Boton;
   otros: Boton[];
@@ -294,6 +296,7 @@ export function decidirResultado(d: DatosResultado): VistaResultado {
     objetivo: caso !== 'pendiente' ? null
       : d.temario?.esUltima ? OBJETIVO_PENDIENTE_ULTIMA : OBJETIVO_PENDIENTE,
     teclas: d.temario && (caso === 'superada' || cierre) ? teclasNuevas(d.temario.leccion, d.layout) : [],
+    costoLoNuevo: costoLoNuevo(d),
     secundario,
     principal,
     otros,

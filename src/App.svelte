@@ -516,6 +516,7 @@
     const balance = intento.balance(layout, enTemario ? catalogo.leccion(leccionId)?.nuevas : '');
     sesiones = [...sesiones, sesion];
     intento.resultado = { ...balance, stats, record, superadaAntes, mejora };
+    intento.logroDicho(vistaResultado?.secundario?.tipo === 'logro');
     if (prefs.sonido) sonido.fin(prefs.volumen);
     await intento.guardar(almacen, sesion);
   }
@@ -947,6 +948,10 @@
 
   async function practicarRefuerzo(ej: EjercicioRefuerzo, desde: VolverA): Promise<void> {
     soltarIntento();
+    // Desde Progreso no se ha elegido nivel: el del repaso sería el primero del curso.
+    if (desde === 'continua' && vista !== 'continua') {
+      nivelPractica = ultimaConocida(practicadas, superadas, catalogo.cursoDe(leccionId)?.id);
+    }
     volverA = desde;
     refuerzo = ej;
     vista = 'leccion';
@@ -1019,7 +1024,9 @@
   function alBajarRaton(e: MouseEvent): void {
     const control = dentroDe(e, CONTROL);
     if (e.detail <= 1) primerControl = control;
-    else if (control !== primerControl) e.preventDefault();
+    // Ni si es el mismo pero la pantalla ya se ha llevado el foco a una pregunta.
+    else if (control !== primerControl
+      || (control instanceof HTMLButtonElement && control !== document.activeElement)) e.preventDefault();
     if (control || !practicando || intento.pausado || panel || intento.resultado) return;
     e.preventDefault();
     drill?.enfocar();

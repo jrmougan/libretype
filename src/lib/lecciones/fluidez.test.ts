@@ -24,6 +24,17 @@ const tanda = (leccion: string, ppm: number, pctAcierto: number, dia: number): S
 const ultima = catalogo.principal.lecciones.at(-1)!.id;
 
 describe('tandas de fluidez', () => {
+  it('con la primera lección ya hay variedad, y nunca dos palabras iguales seguidas', () => {
+    for (const leccion of catalogo.principal.lecciones) {
+      for (let n = 1; n <= 20; n++) {
+        const palabras = generarTanda(leccion.id, 25, semilla(n)).split(' ');
+        expect(palabras).toHaveLength(25);
+        expect(new Set(palabras).size, leccion.id).toBeGreaterThanOrEqual(6);
+        expect(palabras.some((p, i) => p === palabras[i - 1]), leccion.id).toBe(false);
+      }
+    }
+  });
+
   it('el banco de cada curso es escribible con cualquier distribución y no repite palabras', () => {
     for (const curso of catalogo.cursos) {
       const frecuentes = curso.frecuentes ?? [];

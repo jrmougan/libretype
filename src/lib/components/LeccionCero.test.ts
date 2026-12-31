@@ -108,6 +108,13 @@ describe('LeccionCero: la pantalla de colocación (dirección visual 1a)', () =>
 });
 
 describe('LeccionCero: el foco', () => {
+  it('pulsar con el ratón la tecla dibujada deja el foco en el campo', () => {
+    montar(CON_REPOSO);
+    campo().blur();
+    document.querySelector('.lamina')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(document.activeElement).toBe(campo());
+  });
+
   it('nunca se queda en el documento: va al campo o, si no hay, al título', async () => {
     montar();
     for (let i = 0; i < PASOS.length; i++) {

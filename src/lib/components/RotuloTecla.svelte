@@ -9,8 +9,8 @@
    * Medido en Atkinson Hyperlegible Mono, que es siempre la de las teclas (`--font-key`).
    */
   export const ACENTOS: Readonly<Record<string, { veces: number; centro: number }>> = {
-    '´': { veces: 4.6, centro: 0.645 },
-    '`': { veces: 4.6, centro: 0.645 },
+    '´': { veces: 3.4, centro: 0.645 },
+    '`': { veces: 3.4, centro: 0.645 },
     '¨': { veces: 3.4, centro: 0.645 },
     '^': { veces: 2, centro: 0.484 },
   };

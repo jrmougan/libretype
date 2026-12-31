@@ -8,8 +8,8 @@
  * Aquí no se sabe nada de vistas ni de qué se practica: solo hay una manera de
  * tirar un intento, `descartar()`, y una de darlo por bueno, `guardar()`.
  */
-import { anotarFallo, claveDe, clavesDe, mejorTecla, teclasConMasFallos, type TeclaConFallos } from './fallos';
-import { registrar, type EstadoTecla } from './keyboard/dominio';
+import { anotarFallo, claveDe, clavesDe, MAYUSCULAS, mejorTecla, teclasConMasFallos, type TeclaConFallos } from './fallos';
+import { DOMINADA, dominioDe, registrar, type EstadoTecla } from './keyboard/dominio';
 import type { Stats } from './keyboard/engine';
 import type { Layout } from './keyboard/layouts';
 import { recienDominadas } from './storage/comparacion';
@@ -67,11 +67,14 @@ export class Intento {
   /** Fallos de este intento, por `claveDe`; aparte del dominio, que es una media de semanas. */
   #fallos = new Map<string, number>();
   #aciertos = new Map<string, number>();
+  /** Teclas que ya son un punto en el teclado sin que ningún resultado lo haya dicho. */
+  #sinContar = new Set<string>();
 
   /** Sustituye el dominio por el que hay en disco: otro perfil, una copia restaurada. */
   cargarTeclas(teclas: ReadonlyMap<string, EstadoTecla>): void {
     this.teclas = teclas;
     this.#base = teclas;
+    this.#sinContar = new Set();
   }
 
   /**
@@ -85,7 +88,9 @@ export class Intento {
       this.#fallos = anotarFallo(this.#fallos, clave, acierto);
       if (acierto) this.#aciertos.set(clave, (this.#aciertos.get(clave) ?? 0) + 1);
     }
-    if (!cuenta) return;
+    // Fallar una mayúscula no es no saber dónde está la letra: contándolo, Progreso mandaba
+    // repasar letras que ya salían con soltura. Lo que cuesta lo dice el resultado.
+    if (!cuenta || clave === MAYUSCULAS) return;
     const m = new Map(this.teclas);
     m.set(code, registrar(m.get(code), acierto, ms));
     this.teclas = m;
@@ -114,13 +119,28 @@ export class Intento {
    * `nuevas` son los caracteres que estrena la lección, que se nombran antes que los demás.
    */
   balance(layout: Layout, nuevas = ''): Balance {
-    const dominadas = recienDominadas(this.#base, this.teclas);
+    const recientes = recienDominadas(this.#base, this.teclas);
+    const pendientes = [...this.#sinContar].filter((c) => !recientes.includes(c) && !this.#fallos.has(c)
+      && dominioDe(this.teclas.get(c)) >= DOMINADA);
+    const dominadas = [...recientes, ...pendientes];
+    const estrena = clavesDe(nuevas, layout);
+    const sinAcertar = new Set([...estrena].filter((c) => !this.#aciertos.has(c)));
     return {
-      costaron: teclasConMasFallos(this.#fallos, 2, layout, dominadas, clavesDe(nuevas, layout)),
+      costaron: teclasConMasFallos(this.#fallos, 2, layout, dominadas, estrena, sinAcertar),
       dominadas,
       mejor: mejorTecla(this.#aciertos, this.#fallos, layout),
       espacios: this.#aciertos.get('Space') ?? 0,
     };
+  }
+
+  /**
+   * Si el resultado ha dicho qué teclas pasan a un punto. Solo cabe un mensaje secundario,
+   * y cuando lo ocupa lo que costó, la letra desaparecía sin que nadie lo explicara: se
+   * guarda para el siguiente resultado que tenga sitio.
+   */
+  logroDicho(dicho: boolean): void {
+    if (!this.resultado) return;
+    this.#sinContar = new Set(dicho ? [] : this.resultado.dominadas);
   }
 
   /**

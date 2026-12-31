@@ -25,7 +25,8 @@
    *   fuera tapaba la barrita de dedo de la tecla de la fila de arriba.
    * - Acento suelto (´ ` ¨ ^): agrandado y centrado, que al tamaño de una letra es una mota
    *   y la tecla de la tilde parecía vacía.
-   * - Tecla dominada: sin letras y con un punto (ver `dominio.ts`).
+   * - Tecla dominada: sin letras y con un punto (ver `dominio.ts`). Menos cuando se le pide
+   *   lo que da con AltGr: saber la E no es saber que ahí está el euro.
    */
   import { opacidadEtiqueta, type MapaDominio } from '../keyboard/dominio';
   import { FINGER_NAMES, type Finger, type KeyDef, type KeyStep, type Layout }
@@ -210,7 +211,7 @@
     {const enGuia = $derived(guia.has(k.code))}
     {const reposo = $derived(variante === 'reposo')}
     {const control = $derived(!!k.label)}
-    {const opac = $derived(control || reposo ? 1 : opacidadEtiqueta(dominios.get(k.code) ?? 0))}
+    {const opac = $derived(control || reposo || (next?.altgr && next.code === k.code) ? 1 : opacidadEtiqueta(dominios.get(k.code) ?? 0))}
     {const dedo = $derived(fingerVar(k.finger))}
     {const tinta = $derived(st === 'next'
       ? 'var(--on-finger)'

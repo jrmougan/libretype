@@ -326,6 +326,14 @@ describe('Keyboard.svelte (Issue #36)', () => {
       expect(punto?.getAttribute('fill')).toBe('var(--fg-muted)');
     });
 
+    it('una letra dominada vuelve a verse cuando se le pide el signo de AltGr', () => {
+      const dominios = new Map([['KeyE', 1.0]]);
+      const euro = { code: 'KeyE', shift: false, altgr: true, finger: 'l-middle' as const, char: '€', dead: false };
+      const svg = montar({ dominios, next: euro });
+      const textos = [...svg.querySelectorAll('g[data-code="KeyE"] text')].map((t) => t.textContent);
+      expect(textos).toEqual(expect.arrayContaining(['E', '€']));
+    });
+
     it('casi dominada: se atenúa pero no baja de 0,65 y sigue con letra', () => {
       montar({ dominios: new Map([['KeyA', 0.84]]) });
       const textoA = Array.from(document.querySelectorAll('text.main')).find(

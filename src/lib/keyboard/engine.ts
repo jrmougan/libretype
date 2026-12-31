@@ -160,6 +160,10 @@ export class TypingEngine {
   };
 
   #ensureCursorAtEnd = (): void => {
+    // Nunca a mitad de un acento. WebKitGTK deja seleccionado el `´` provisional, y mover
+    // la selección ahí lo da por confirmado: el campo acababa en `est´á` y cada tilde
+    // bien escrita contaba como fallo.
+    if (this.#composing) return;
     const len = this.#el.value.length;
     if (this.#el.selectionStart !== len || this.#el.selectionEnd !== len) {
       try {

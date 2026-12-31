@@ -65,6 +65,14 @@ En macOS es al revés: la composición precede al `keydown` (WebKit #165004).
 física y captura del carácter— tienen que ser independientes del orden, no solo
 estar separados.
 
+## Corrección (diciembre de 2026)
+
+Capturado con pulsaciones X (`setxkbmap es` y xdotool) en WebKitGTK 2.54.5: al completar la
+vocal, el acento se borra, la composición se cierra **vacía** y la `á` entra después como
+texto normal. El `compositionend` de más no era un artefacto del arnés. Además, el `´`
+provisional queda seleccionado, y mover la selección en ese momento lo confirma. El `keyup`
+sí trae el `code` correcto; el `keydown` que pasa por el método de entrada, no.
+
 ## Lo que este spike NO valida
 
 - **`.code` (identidad de tecla física) en Linux.** La inyección sintética no

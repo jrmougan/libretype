@@ -14,12 +14,12 @@
  *
  *   'captured'      copiada literalmente de la salida de spike-deadkeys/Driver.swift
  *                   ejecutándose contra WKWebView con layout Spanish - ISO.
+ *                   Las de `linux-gtk-*`, de WebKitGTK 2.54.5 en Debian 13 con Xvfb,
+ *                   `setxkbmap es` y xdotool, sin IBus.
  *   'reconstructed' construida a partir de una propiedad verificada (el orden
- *                   relativo de los eventos), no copiada. El arnés de Linux
- *                   inyecta eventos sintéticos sin `hardware_keycode` real, así
- *                   que su traza literal contiene artefactos (`Unidentified`,
- *                   un `compositionend` de más) que no ocurren con un teclado de
- *                   verdad. Meterlos aquí sería fijar el artefacto en los tests.
+ *                   relativo de los eventos), no copiada. La de Linux salió del primer
+ *                   arnés, y se tomó por artefacto lo que no lo era: el acento se borra,
+ *                   la composición se cierra vacía y la vocal entra como texto normal.
  *
  * Para capturar trazas nuevas, ver spike-deadkeys/README y linux/README.md.
  */
@@ -172,6 +172,50 @@ export const LINUX_ACUTE_A: Trace = {
   ],
 };
 
+/**
+ * Linux / WebKitGTK de verdad — `´` + `a` = `á`. El `´` se borra, la composición se
+ * cierra vacía y la `á` llega **fuera** de ella. Los `keydown` del método de entrada
+ * vienen sin `code`; el `keyup`, con él.
+ */
+export const LINUX_GTK_ACUTE_A: Trace = {
+  id: 'linux-gtk-acute-a',
+  platform: 'Linux / WebKitGTK',
+  origin: 'captured',
+  description: '´ + a = á, con la vocal fuera de la composición',
+  committed: 'á',
+  steps: [
+    k('keydown', 'Unidentified', 'Unidentified', ''),
+    { type: 'compositionstart', data: '', value: '' },
+    { type: 'compositionupdate', data: '´', value: '' },
+    { type: 'beforeinput', data: '´', value: '' },
+    { type: 'input', data: '´', value: '´' },
+    k('keyup', 'Dead', 'Quote', '´'),
+    k('keydown', 'Unidentified', 'Unidentified', '´'),
+    { type: 'beforeinput', data: null, value: '´' },
+    { type: 'input', data: null, value: '' },
+    { type: 'compositionend', data: '', value: '' },
+    k('keydown', 'Unidentified', 'Unidentified', ''),
+    { type: 'beforeinput', data: 'á', value: '' },
+    { type: 'input', data: 'á', value: 'á' },
+    k('keyup', 'a', 'KeyA', 'á'),
+  ],
+};
+
+/** Linux / WebKitGTK de verdad — `´` + `t`: los dos caracteres llegan de golpe. */
+export const LINUX_GTK_ACUTE_CANCELLED: Trace = {
+  id: 'linux-gtk-acute-cancelled',
+  platform: 'Linux / WebKitGTK',
+  origin: 'captured',
+  description: '´ + t = ´t (acento cancelado)',
+  committed: '´t',
+  steps: [
+    ...LINUX_GTK_ACUTE_A.steps.slice(0, 11),
+    { type: 'beforeinput', data: '´t', value: '' },
+    { type: 'input', data: '´t', value: '´t' },
+    k('keyup', 't', 'KeyT', '´t'),
+  ],
+};
+
 /** Escritura normal sin composición: la línea base. */
 export const PLAIN_TYPING: Trace = {
   id: 'plain-typing',
@@ -317,6 +361,8 @@ export const ALL_TRACES: Trace[] = [
   MACOS_ACUTE_CANCELLED,
   MACOS_DIAERESIS_U,
   LINUX_ACUTE_A,
+  LINUX_GTK_ACUTE_A,
+  LINUX_GTK_ACUTE_CANCELLED,
   PLAIN_TYPING,
   WINDOWS_ACUTE_A,
   WINDOWS_ACUTE_CANCELLED,

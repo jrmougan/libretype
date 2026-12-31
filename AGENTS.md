@@ -731,7 +731,8 @@ lo que mantiene vivo `pnpm dev` en el navegador, igual que los dos backends de
 Reglas que están ahí por algo:
 
 - **Nunca instala ni reinicia sola.** Reiniciar a mitad de una lección tira el
-  intento. Descargar e instalar son dos clics distintos y explícitos.
+  intento. Descargar es un clic; instalar y reiniciar, otro. Van juntos porque en Windows
+  instalar ya cierra la aplicación (`downloadAndInstall` la cerraba al acabar la descarga).
 - **Fallar al comprobar es silencioso**, salvo si alguien pulsó «Buscar
   actualizaciones» y está esperando respuesta. Sin red no puede aparecer un
   aviso que nadie pidió.

@@ -381,11 +381,10 @@ describe('los signos que se estrenan', () => {
     [...document.querySelectorAll(`g[data-code="${code}"] text`)].map((t) => t.textContent);
 
   it('se escriben en su esquina, y solo ellos', () => {
-    montar({ variante: 'reposo', guia: new Set(['Digit2', 'Digit5', 'AltRight']), signos: new Set(['@', '€', '%']) });
+    montar({ variante: 'reposo', guia: new Set(['Digit2', 'Digit5', 'KeyE', 'AltRight']), signos: new Set(['@', '€', '%']) });
     expect(rotulos('Digit2')).toEqual(['2', '@']);
-    expect(rotulos('Digit5')).toEqual(['5', '%', '€']);
-    // La E también lleva el euro, pero no está señalada.
-    expect(rotulos('KeyE')).toEqual(['E']);
+    expect(rotulos('Digit5')).toEqual(['5', '%']);
+    expect(rotulos('KeyE')).toEqual(['E', '€']);
     expect(document.querySelectorAll('text.estrena')).toHaveLength(3);
   });
 

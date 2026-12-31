@@ -95,7 +95,7 @@ describe('la técnica de una lección', () => {
   it('señala la tecla nueva y, aparte, lo que hay que mantener', () => {
     expect([...de('tildes').teclas]).toEqual(['Quote']);
     expect([...de('tildes').modificadores]).toEqual([]);
-    expect([...de('simbolos').teclas]).toEqual(['Digit2', 'Digit5']);
+    expect([...de('simbolos').teclas]).toEqual(['Digit2', 'KeyE', 'Digit5']);
     expect([...de('simbolos').modificadores]).toEqual(['AltRight', 'ShiftRight']);
   });
 });

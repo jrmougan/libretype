@@ -48,7 +48,9 @@ export interface ActualizacionDisponible {
   readonly version: string;
   /** Notas de la release. Puede venir vacío. */
   readonly notas?: string;
-  descargarEInstalar(alProgresar: (ev: EventoDescarga) => void): Promise<void>;
+  descargar(alProgresar: (ev: EventoDescarga) => void): Promise<void>;
+  /** Instala lo descargado. **En Windows cierra la aplicación** y no vuelve. */
+  instalar(): Promise<void>;
 }
 
 /**
@@ -71,9 +73,13 @@ export interface Actualizador {
    * puede llenar la barra de avisos que nadie pidió.
    */
   comprobar(manual?: boolean): Promise<void>;
-  /** Descarga e instala. Solo se llama desde un clic explícito. */
-  instalar(): Promise<void>;
-  /** Reinicia para que la versión nueva entre. También desde un clic. */
+  /** Descarga, y nada más. Solo se llama desde un clic explícito. */
+  descargar(): Promise<void>;
+  /**
+   * Instala lo descargado y reinicia. También desde un clic. Van juntas porque en
+   * Windows instalar ya cierra la aplicación: hacerlo al acabar la descarga la
+   * cerraba sin que nadie lo hubiera pedido.
+   */
   reiniciar(): Promise<void>;
 }
 
@@ -97,12 +103,15 @@ export function crearActualizador(
 ): Actualizador {
   /** La actualización encontrada, que hace falta guardar para poder instalarla luego. */
   let pendiente: ActualizacionDisponible | null = null;
+  /** La que ya está descargada y falta por instalar. */
+  let descargada: ActualizacionDisponible | null = null;
   /** Evita que dos clics seguidos lancen dos descargas del mismo fichero. */
   let ocupado = false;
 
   async function comprobar(manual = false): Promise<void> {
     if (ocupado) return;
     ocupado = true;
+    descargada = null;
     if (manual) onEstado({ fase: 'buscando' });
     try {
       const encontrada = await api.comprobar();
@@ -129,7 +138,7 @@ export function crearActualizador(
     }
   }
 
-  async function instalar(): Promise<void> {
+  async function descargar(): Promise<void> {
     const act = pendiente;
     if (!act || ocupado) return;
     ocupado = true;
@@ -148,7 +157,7 @@ export function crearActualizador(
 
     publicar();
     try {
-      await act.descargarEInstalar((ev) => {
+      await act.descargar((ev) => {
         if (ev.event === 'Started') {
           total = ev.data?.contentLength ?? 0;
           hechos = 0;
@@ -156,13 +165,11 @@ export function crearActualizador(
         } else if (ev.event === 'Progress') {
           hechos += ev.data?.chunkLength ?? 0;
           publicar();
-        } else if (ev.event === 'Finished') {
-          onEstado({ fase: 'lista', version: act.version });
         }
       });
-      // Hay plataformas donde no llega 'Finished'. Si la promesa se resuelve,
-      // la instalación terminó: se anuncia igual o se quedaría descargando
-      // para siempre a ojos de quien mira.
+      // Manda la promesa y no el evento 'Finished': hay plataformas donde no llega, y
+      // cuando llega aún no se ha comprobado la firma.
+      descargada = act;
       onEstado({ fase: 'lista', version: act.version });
     } catch (e) {
       // Aquí sí se cuenta aunque no fuera manual: hubo un clic y una espera.
@@ -173,14 +180,20 @@ export function crearActualizador(
   }
 
   async function reiniciar(): Promise<void> {
+    if (ocupado) return;
+    ocupado = true;
     try {
+      await descargada?.instalar();
+      descargada = null;
       await api.reiniciar();
     } catch (e) {
       onEstado({ fase: 'error', mensaje: mensajeDe(e) });
+    } finally {
+      ocupado = false;
     }
   }
 
-  return { comprobar, instalar, reiniciar };
+  return { comprobar, descargar, reiniciar };
 }
 
 /**
@@ -240,7 +253,8 @@ export async function detectarEntorno(): Promise<Entorno> {
         return {
           version: u.version,
           notas: u.body ?? '',
-          descargarEInstalar: (alProgresar) => u.downloadAndInstall(alProgresar),
+          descargar: (alProgresar) => u.download(alProgresar),
+          instalar: () => u.install(),
         };
       },
       async reiniciar() {

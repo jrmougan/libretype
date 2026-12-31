@@ -77,13 +77,16 @@ permiso de lectura; solo los administradores deberían poder escribir. En un
 dominio se puede repartir con una preferencia de fichero de directiva de
 grupo (GPO → Preferencias → Archivos) o con Intune.
 
-Instalación desatendida:
+Instalación desatendida, para todas las cuentas del equipo y con permisos de
+administrador:
 
 ```bat
 msiexec /i LibreType_<versión>_x64_en-US.msi /qn
-:: o con el instalador NSIS
-LibreType_<versión>_x64-setup.exe /S
 ```
+
+En un equipo compartido, usa el `.msi`. El `.exe` está pensado para casa: instala
+LibreType **solo para la cuenta que lo ejecuta**, también con `/S`, y el resto de
+alumnos no la tendría.
 
 ### macOS
 
@@ -103,7 +106,7 @@ pueden no tenerlo. Por eso el instalador de Windows lleva el instalador
 completo de WebView2 (`webviewInstallMode: offlineInstaller` en
 `tauri.conf.json`) y lo instala sin preguntar si hace falta.
 
-El coste es el tamaño: el instalador pasa de unos pocos MB a unos 130 MB, y
+El coste es el tamaño: el instalador pasa de unos pocos MB a unos 290 MB, y
 lo mismo cada actualización automática en Windows. Si algún día pesa
 demasiado para quien instala en casa, la salida es publicar dos
 instaladores, no quitar este.

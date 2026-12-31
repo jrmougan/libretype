@@ -13,11 +13,13 @@
     "windows": [
       {
         "title": "LibreType",
-        "width": 800,
-        "height": 600,
+        "width": 1280,
+        "height": 800,
+        "center": true,
+        "preventOverflow": true,
         "resizable": true,
         "fullscreen": false,
-        "minWidth": 800,
+        "minWidth": 960,
         "minHeight": 600
       }
     ],
@@ -38,8 +40,8 @@
     "android": {
       "debugApplicationIdSuffix": ".debug"
     },
-    "shortDescription": "Tutor de mecanografía, visual y accesible",
-    "longDescription": "LibreType enseña a escribir a máquina sin mirar el teclado. El temario está ordenado por la frecuencia real de las letras en español, así que las tildes y la eñe llegan pronto en vez de quedarse para el final.\nPensado para todas las edades: escala el texto hasta el 200%, tiene tipografía para dislexia y alto contraste, y no recoge ningún dato: el progreso se queda en el ordenador.",
+    "shortDescription": "Tutor de mecanografía en español para todas las edades",
+    "longDescription": "LibreType es un tutor de mecanografía en español para todas las edades, de niños a personas mayores. Enseña a escribir sin mirar el teclado, a tu ritmo. No recoge ningún dato: tu progreso se queda en tu ordenador.\nEl temario está ordenado por la frecuencia real de las letras en español, así que las tildes y la eñe llegan pronto en vez de quedarse para el final.\nEl texto se puede agrandar hasta el 200%, y hay tipografía para dislexia y alto contraste.",
     "homepage": "https://github.com/jrmougan/libretype",
     "publisher": "Jesús Romeo",
     "category": "Education",

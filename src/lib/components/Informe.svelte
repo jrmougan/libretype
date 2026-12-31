@@ -140,11 +140,7 @@
       <InformeAlumno informe={viendo} />
     </div>
   {:else}
-    <p class="nota">
-      Un resumen de la evolución de cada alumno, sin enviar nada a ningún sitio.
-      Para ver a toda la clase, pide a cada alumno que exporte su copia de
-      seguridad y ábrelas aquí juntas: no se importan ni cambian nada de este equipo.
-    </p>
+    <p class="nota">Cómo avanza cada alumno, sin enviar nada a ningún sitio.</p>
     <div class="acciones">
       <button type="button" class="volver-foco" onclick={verPropio}>
         Informe de {alias} para imprimir
@@ -162,6 +158,13 @@
         aria-hidden="true"
         onchange={alElegirArchivos}
       />
+      <details>
+        <summary>Más información</summary>
+        <p class="nota">
+          Para ver a toda la clase, pide a cada alumno que exporte su copia de
+          seguridad y ábrelas aquí juntas: no se importan ni cambian nada de este equipo.
+        </p>
+      </details>
     </div>
 
     {#if clase}
@@ -177,7 +180,7 @@
               <tr>
                 <th scope="col">Alumno</th>
                 <th scope="col">Lecciones superadas</th>
-                <th scope="col">Teclas sin mirar</th>
+                <th scope="col">Teclas con soltura</th>
                 <th scope="col">Días de práctica</th>
                 <th scope="col">Tiempo</th>
                 <th scope="col">Última vez</th>
@@ -192,7 +195,7 @@
                     {#if a.archivos.length > 1}<small>{a.archivos.length} copias juntas</small>{/if}
                   </th>
                   <td>{a.superadas} de {a.totalLecciones}</td>
-                  <td>{a.teclasSinMirar.length}</td>
+                  <td>{a.teclasConSoltura.length}</td>
                   <td>{a.diasPracticados}</td>
                   <td>{formatearDuracion(a.msTotales)}</td>
                   <td>{fecha(a.ultimaPractica)}</td>
@@ -221,16 +224,19 @@
 </section>
 
 <style>
-  /* Bloque del panel de progreso, separado de lo anterior por una línea. */
+  /* Bloque de «Este equipo», como los demás campos de Ajustes. */
   .docente {
     display: grid;
-    gap: var(--space-3);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    padding-block: var(--space-4);
+    border-bottom: 1px solid var(--border);
   }
-  h3 { margin: 0; font-size: var(--text-lg); }
+  h3 { margin: 0; font-size: var(--text-base); font-weight: 700; }
   .nota { margin: 0; font-size: var(--text-sm); color: var(--fg-muted); overflow-wrap: anywhere; }
   .estado:empty { display: none; }
+  /* Plegada comparte fila; abierta necesita el ancho entero. */
+  .acciones details[open] { flex-basis: 100%; }
   .acciones { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   /* En pantalla, la hoja es una tarjeta; en papel manda HOJA_CSS. */
   .hoja {

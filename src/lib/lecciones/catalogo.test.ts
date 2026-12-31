@@ -11,6 +11,7 @@ import type { Sesion } from '../storage/progreso';
 import { catalogo, crearCatalogo } from './catalogo';
 import { CURSOS } from './cursos';
 import { comprobarCurso } from './garantias';
+import { azar } from './generador';
 import type { Curso, Lesson } from './tipos';
 
 const leccion = (id: string, nuevas: string, text: string, cobertura = 10): Lesson => ({
@@ -42,6 +43,53 @@ const dos = crearCatalogo([CURSO_A, CURSO_B]);
 
 const sesion = (leccion: string, terminadaEn = '2026-09-01T10:00:00Z'): Sesion => ({
   leccion, ppm: 20, pctAcierto: 95, aciertos: 95, escritos: 100, ms: 60000, terminadaEn,
+});
+
+describe('qué toca', () => {
+  const toca = (superadas: string[], ultima?: string) => dos.queToca(new Set(superadas), ultima)?.id ?? null;
+
+  it('sin haber practicado, la primera', () => expect(toca([])).toBe('a1'));
+  it('la última, si está abierta y sin superar', () => expect(toca(['a1'], 'a2')).toBe('a2'));
+  it('si la última ya está superada, la más avanzada: no se reabre lo hecho', () => {
+    expect(toca(['a1', 'a2'], 'a2')).toBe('a3');
+    expect(toca(['a1', 'a2'], 'a1')).toBe('a3');
+  });
+  it('una última que no se puede abrir no se propone', () => expect(toca(['a1'], 'a3')).toBe('a2'));
+  it('una lección propia o borrada no dice nada: el temario sigue por donde iba', () => {
+    expect(toca(['a1'], 'propia:x')).toBe('a2');
+  });
+  it('se queda en el curso que se sigue', () => {
+    expect(toca(['a1'], 'b1')).toBe('b1');
+    expect(toca(['a1', 'b1'], 'b1')).toBe('b2');
+  });
+  it('con el curso completo no toca ninguna', () => {
+    expect(toca(['a1', 'a2', 'a3'], 'a3')).toBeNull();
+    expect(toca(['b1', 'b2'], 'b2')).toBeNull();
+  });
+});
+
+describe('las etapas del camino', () => {
+  const con = (etapas: Curso['etapas']) => crearCatalogo([{ ...CURSO_A, etapas }]).etapas()
+    .map((t) => [t.titulo, t.lecciones.map((l) => l.id)]);
+
+  it('un curso sin etapas va seguido y sin título', () => {
+    expect(dos.etapas('b')).toEqual([{ titulo: null, lecciones: CURSO_B.lecciones }]);
+  });
+  it('cada una llega hasta la siguiente, y la última hasta el final', () => {
+    expect(con([{ titulo: 'Uno', desde: 'a1' }, { titulo: 'Dos', desde: 'a2' }]))
+      .toEqual([['Uno', ['a1']], ['Dos', ['a2', 'a3']]]);
+  });
+  it('lo que quede por delante no se pierde', () => {
+    expect(con([{ titulo: 'Dos', desde: 'a2' }])).toEqual([[null, ['a1']], ['Dos', ['a2', 'a3']]]);
+  });
+  it('una etapa inexistente o desordenada impide arrancar', () => {
+    expect(() => con([{ titulo: 'X', desde: 'nada' }])).toThrow('Etapa fuera de sitio');
+    expect(() => con([{ titulo: 'Dos', desde: 'a2' }, { titulo: 'Uno', desde: 'a1' }])).toThrow('Etapa fuera de sitio');
+  });
+  it('el temario de español tiene tres, con sus dieciséis lecciones', () => {
+    expect(catalogo.etapas().map((t) => [t.titulo, t.lecciones.length]))
+      .toEqual([['Las letras', 9], ['Escribir de verdad', 5], ['Para el día a día', 2]]);
+  });
 });
 
 describe('consultas', () => {
@@ -98,6 +146,88 @@ describe('consultas', () => {
     texto.forEach((p, j) => {
       if (j > 0) expect(p).not.toBe(texto[j - 1]);
     });
+  });
+});
+
+describe('repasar lo aprendido', () => {
+  const lecciones = catalogo.principal.lecciones;
+  const primeraConFrases = lecciones.findIndex((l) => l.frases);
+  /** Saca del texto las frases enteras; lo que queda son las palabras sueltas. */
+  function separar(texto: string): { frases: string[]; sueltas: string[] } {
+    let resto = ` ${texto} `;
+    const frases: string[] = [];
+    // De más larga a más corta, por si una frase estuviera dentro de otra.
+    for (const f of lecciones.flatMap((l) => l.frases ?? []).sort((a, b) => b.length - a.length)) {
+      while (resto.includes(` ${f} `)) {
+        frases.push(f);
+        resto = resto.replace(` ${f} `, '  ');
+      }
+    }
+    return { frases, sueltas: resto.split(' ').filter(Boolean) };
+  }
+  const textos = (id: string, cantidad: number, n = 50): string[] =>
+    Array.from({ length: n }, (_, s) => catalogo.textoPractica(id, cantidad, azar(s * 7919 + 13)));
+
+  it.each([10, 20, 40])('con todo superado y %i palabras trae frases enteras con sus signos', (cantidad) => {
+    for (const texto of textos('simbolos', cantidad)) {
+      const { frases, sueltas } = separar(texto);
+      expect(frases.length, texto).toBeGreaterThanOrEqual(2);
+      expect(frases.length, texto).toBeLessThanOrEqual(3);
+      expect(new Set(frases).size, texto).toBe(frases.length);
+      // De lecciones distintas: hay cinco con frases.
+      const origen = frases.map((f) => lecciones.findIndex((l) => l.frases?.includes(f)));
+      expect(new Set(origen).size, texto).toBe(frases.length);
+      const cuenta = (signo: string) => texto.split(signo).length;
+      expect(cuenta('¿'), texto).toBe(cuenta('?'));
+      expect(cuenta('¡'), texto).toBe(cuenta('!'));
+      // Fuera de las frases no queda ningún signo suelto.
+      for (const p of sueltas) expect(p, texto).toMatch(/^[\p{L}\p{N}]+$/u);
+      const total = texto.split(' ').length;
+      expect(total, texto).toBeGreaterThanOrEqual(cantidad);
+      expect(total, texto).toBeLessThanOrEqual(cantidad + 3);
+    }
+  });
+
+  it('las únicas palabras sueltas con mayúscula son nombres propios', () => {
+    const conMayuscula = catalogo.vocabularioHasta('simbolos').filter((p) => /^\p{Lu}/u.test(p));
+    const nombres = catalogo.leccion('mayusculas')!.text.split(' ');
+    expect(conMayuscula).toEqual(expect.arrayContaining(['Marta', 'Madrid']));
+    expect(conMayuscula.filter((p) => !nombres.includes(p))).toEqual(['Dios']);
+    for (const p of ['Espera', 'Dónde', 'Qué', 'Nació', 'Apunta']) expect(conMayuscula).not.toContain(p);
+  });
+
+  it('con cualquier nivel usa solo lo enseñado', () => {
+    for (const l of catalogo.lecciones) {
+      const permitidas = catalogo.alfabetoHasta(l.id);
+      for (const texto of textos(l.id, 20)) {
+        expect([...new Set(texto)].filter((c) => c !== ' ' && !permitidas.has(c)), `${l.id}: ${texto}`).toEqual([]);
+      }
+    }
+  });
+
+  it('antes de la primera lección con frases son solo palabras en minúscula', () => {
+    expect(primeraConFrases).toBeGreaterThan(0);
+    for (const l of lecciones.slice(0, primeraConFrases)) {
+      for (const texto of textos(l.id, 20)) {
+        expect(texto.split(' '), l.id).toHaveLength(20);
+        expect(texto, l.id).toMatch(/^[\p{Ll} ]+$/u);
+      }
+    }
+  });
+
+  it('con una sola lección con frases, salen de ella y sin repetir', () => {
+    for (const texto of textos('mayusculas', 20)) {
+      const { frases } = separar(texto);
+      expect(frases, texto).toHaveLength(3);
+      expect(new Set(frases).size).toBe(3);
+    }
+  });
+
+  it('con menos frases de las que harían falta pone las que hay', () => {
+    const corto = crearCatalogo([{
+      id: 'c', titulo: 'C', idioma: 'x', lecciones: [{ ...leccion('c1', 'salS.', 'sal las'), frases: ['Sal.'] }],
+    }]);
+    expect(corto.textoPractica('c1', 20, () => 0).split(' ').filter((p) => p === 'Sal.')).toHaveLength(1);
   });
 });
 

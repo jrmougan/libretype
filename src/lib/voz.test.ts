@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { VOCES, vozDe, type Voz } from './voz';
 
-const CLAVES: (keyof Voz)[] = [
-  'terminada', 'record', 'animoAlto', 'animoMedio', 'animoBajo', 'repetir', 'siguiente', 'progreso', 'repaso',
-  'costaron', 'costaronAnimo', 'refuerzo',
-];
+// Todas las que haya: una frase nueva entra en estas reglas sin tener que apuntarla.
+const CLAVES = Object.keys(VOCES.sobrio) as (keyof Voz)[];
 
 describe('voces', () => {
   it('los dos tonos tienen texto para todas las situaciones', () => {
@@ -35,13 +33,8 @@ describe('voces', () => {
     // El error se corrige practicando, no avergonzando. Y para un niño esto
     // decide si vuelve mañana.
     for (const tono of ['juego', 'sobrio'] as const) {
-      const texto = VOCES[tono].animoBajo.toLowerCase();
-      for (const palabra of ['mal', 'error', 'fallo', 'incorrecto', 'peor']) {
-        expect(texto, `${tono} usa "${palabra}"`).not.toContain(palabra);
-      }
-      // También lo que se dice de las teclas que costaron: el sujeto son ellas.
-      // Por palabras enteras: «normal» no es «mal».
-      for (const clave of ['costaron', 'costaronAnimo', 'refuerzo'] as const) {
+      for (const clave of CLAVES) {
+        // Por palabras enteras: «normal» no es «mal».
         const palabras = VOCES[tono][clave].toLowerCase().split(/[^\p{L}]+/u);
         for (const palabra of ['mal', 'error', 'errores', 'fallo', 'fallos', 'fallas', 'incorrecto', 'peor']) {
           expect(palabras, `${tono}.${clave} usa "${palabra}"`).not.toContain(palabra);

@@ -18,7 +18,7 @@
  */
 import type { EstadoTecla } from "../keyboard/dominio";
 import {
-  aplicarDeCopia, LIMITES, sanearLista, sanearLeccion, lapidaDe, type LeccionPropia,
+  aplicarDeCopia, FORMATO_EXPORTACION, LIMITES, sanearLista, sanearLeccion, lapidaDe, type LeccionPropia,
 } from "../lecciones/personalizadas";
 import type { Sesion } from "./progreso";
 import { conservarLogros } from "./objetivos";
@@ -91,6 +91,7 @@ export interface Almacen {
    * SQLite fallaba y ya están en la base de datos. Ver `traspasarRespaldo`.
    */
   readonly recuperadas?: number;
+  /** Lanza si no se pudo: el resultado tiene que poder decir que no se ha guardado. */
   guardar(s: Sesion): Promise<void>;
   leerTodas(): Promise<Sesion[]>;
   /** Dominio acumulado por tecla, para saber cuánta ayuda visual retirar. */
@@ -99,7 +100,7 @@ export interface Almacen {
   /**
    * Borra sesiones, teclas y lápidas del perfil activo. Las lecciones
    * personalizadas vivas se quedan: son trabajo de alguien, no progreso
-   * (`personalizadas.ts`).
+   * (`personalizadas.ts`). Lanza si no se pudo.
    */
   borrarTodo(): Promise<void>;
   /** Lecciones personalizadas, lápidas incluidas y ya saneadas. */
@@ -176,6 +177,9 @@ export function combinarTeclas(
 const porFecha = (a: Sesion, b: Sesion): number =>
   (a.terminadaEn < b.terminadaEn ? -1 : a.terminadaEn > b.terminadaEn ? 1 : 0);
 
+/** Súbela solo si una copia nueva dejara de poder leerse con las reglas de esta. */
+const VERSION_COPIA = 1;
+
 export interface CopiaSeguridad {
   version: number;
   creadaEn: string;
@@ -228,6 +232,32 @@ function perfilValido(crudo: unknown): crudo is Perfil {
 const principalImplicito = (): Perfil => ({
   id: PERFIL_PRINCIPAL, alias: ALIAS_PRINCIPAL, creadoEn: new Date(0).toISOString(),
 });
+
+/**
+ * Lo que lanza el navegador al no poder escribir («Failed to execute 'setItem'…») no
+ * se le puede enseñar a nadie, y callarlo era peor: la lección salía superada y al
+ * reabrir no estaba. El original va en `cause`, para la consola.
+ */
+function escribirLocal(clave: string, valor: string): void {
+  try {
+    localStorage.setItem(clave, valor);
+  } catch (err) {
+    const lleno = err instanceof DOMException && err.name === "QuotaExceededError";
+    throw new Error(
+      lleno ? "No queda sitio para guardar en este equipo." : "No se ha podido guardar en este equipo.",
+      { cause: err },
+    );
+  }
+}
+
+function quitarLocal(claves: readonly string[]): void {
+  try {
+    for (const clave of claves) localStorage.removeItem(clave);
+  } catch (err) {
+    throw new Error("No se ha podido borrar lo guardado en este equipo.", { cause: err });
+  }
+}
+
 /** Tope del respaldo en navegador; localStorage no es para histórico infinito. */
 const TOPE_LOCAL = 500;
 
@@ -291,6 +321,10 @@ export function parsearCopiaSeguridad(json: string): {
   /** De quién es la copia, si lo dice. */
   alias: string | null;
 } {
+  if (!json.trim()) {
+    throw new Error("Este fichero está vacío: no trae ninguna copia de seguridad.");
+  }
+
   let datos: unknown;
   try {
     datos = JSON.parse(json);
@@ -304,14 +338,26 @@ export function parsearCopiaSeguridad(json: string): {
 
   const obj = datos as Record<string, unknown>;
 
+  // Lo exporta la propia aplicación: el fichero está bien, el sitio no. Va antes que la
+  // versión, porque su número es el de las lecciones y no el de las copias.
+  if (obj.formato === FORMATO_EXPORTACION) {
+    throw new Error("Este fichero trae lecciones, no una copia de tu progreso. Se importa desde «Tus lecciones».");
+  }
+
+  // Interpretarla a medias perdería justo lo que esta versión no conoce. Sin número,
+  // o con uno que no lo es, se lee como siempre: ya se comprueba campo a campo.
+  if (typeof obj.version === "number" && obj.version > VERSION_COPIA) {
+    throw new Error("Esta copia de seguridad es de una versión más nueva de LibreType. Actualiza la aplicación para importarla.");
+  }
+
   if (!Array.isArray(obj.sesiones)) {
-    throw new Error("Esta copia de seguridad no trae la lista de sesiones, así que no se ha importado.");
+    throw new Error("Esta copia de seguridad no trae la lista de prácticas, así que no se ha importado.");
   }
 
   const sesionesValidas: Sesion[] = [];
   for (const s of obj.sesiones) {
     if (!sesionValida(s)) {
-      throw new Error("Alguna sesión de esta copia de seguridad está dañada, así que no se ha importado.");
+      throw new Error("Alguna práctica de esta copia de seguridad está dañada, así que no se ha importado.");
     }
     sesionesValidas.push({
       leccion: s.leccion,
@@ -360,6 +406,34 @@ export function parsearCopiaSeguridad(json: string): {
   return { sesiones: sesionesValidas, teclas: teclasValidas, lecciones, alias };
 }
 
+export interface ResumenCopia {
+  /** De quién es la copia, si lo dice. */
+  alias: string | null;
+  sesiones: number;
+  /** ISO 8601 de la sesión más reciente; `null` si no trae ninguna. */
+  ultimaSesion: string | null;
+  /** Solo las vivas: las borradas viajan sin texto y no son nada que recuperar. */
+  leccionesPropias: number;
+}
+
+/**
+ * Qué trae una copia, para enseñarlo antes de confirmar la importación. No escribe
+ * nada, y rechaza lo mismo que `importar` y con las mismas frases.
+ */
+export function resumirCopia(json: string): ResumenCopia {
+  const { alias, sesiones, lecciones } = parsearCopiaSeguridad(json);
+  let ultimaSesion: string | null = null;
+  for (const { terminadaEn } of sesiones) {
+    if (ultimaSesion === null || Date.parse(terminadaEn) > Date.parse(ultimaSesion)) ultimaSesion = terminadaEn;
+  }
+  return {
+    alias,
+    sesiones: sesiones.length,
+    ultimaSesion,
+    leccionesPropias: lecciones.filter((l) => l.borradaEn === null).length,
+  };
+}
+
 function serializarCopia(
   sesiones: Sesion[],
   teclas: ReadonlyMap<string, EstadoTecla>,
@@ -367,7 +441,7 @@ function serializarCopia(
   alias: string,
 ): string {
   const copia: CopiaSeguridad = {
-    version: 1,
+    version: VERSION_COPIA,
     creadaEn: new Date().toISOString(),
     sesiones,
     teclas: Object.fromEntries(teclas),
@@ -709,9 +783,9 @@ export class AlmacenLocal implements Almacen {
     return [...unicos.values()].sort((a, b) => a.id - b.id);
   }
 
-  /** Sin capturar: si no se puede escribir, quien pidió el cambio tiene que saberlo. */
+  /** Lanza: si no se puede escribir, quien pidió el cambio tiene que saberlo. */
   #escribirPerfiles(lista: Perfil[]): void {
-    localStorage.setItem(CLAVE_PERFILES, JSON.stringify(lista));
+    escribirLocal(CLAVE_PERFILES, JSON.stringify(lista));
   }
 
   async listarPerfiles(): Promise<Perfil[]> {
@@ -738,7 +812,7 @@ export class AlmacenLocal implements Almacen {
 
   async borrarPerfil(id: number): Promise<void> {
     if (id === PERFIL_PRINCIPAL) throw new Error(NO_BORRAR_PRINCIPAL);
-    for (const clave of Object.values(clavesDe(id))) localStorage.removeItem(clave);
+    quitarLocal(Object.values(clavesDe(id)));
     this.#escribirPerfiles(this.#leerPerfiles().filter((p) => p.id !== id));
     if (this.#perfil === id) this.#perfil = PERFIL_PRINCIPAL;
   }
@@ -758,11 +832,7 @@ export class AlmacenLocal implements Almacen {
 
   async guardar(s: Sesion): Promise<void> {
     const todas = conservarLogros([...this.#leer(), s], TOPE_LOCAL);
-    try {
-      localStorage.setItem(this.#claves.sesiones, JSON.stringify(todas));
-    } catch {
-      // Modo privado o cuota llena: se practica igual, sin histórico.
-    }
+    escribirLocal(this.#claves.sesiones, JSON.stringify(todas));
   }
 
   async leerTodas(): Promise<Sesion[]> {
@@ -781,20 +851,15 @@ export class AlmacenLocal implements Almacen {
   }
 
   async guardarTeclas(teclas: ReadonlyMap<string, EstadoTecla>): Promise<void> {
-    try {
-      localStorage.setItem(this.#claves.teclas, JSON.stringify([...teclas]));
-    } catch { /* modo privado o cuota llena */ }
+    escribirLocal(this.#claves.teclas, JSON.stringify([...teclas]));
   }
 
   async borrarTodo(): Promise<void> {
-    try {
-      localStorage.removeItem(this.#claves.sesiones);
-      localStorage.removeItem(this.#claves.teclas);
-      localStorage.setItem(
-        this.#claves.lecciones,
-        JSON.stringify(this.#leerLecciones().filter((l) => l.borradaEn === null)),
-      );
-    } catch { /* ignorado */ }
+    quitarLocal([this.#claves.sesiones, this.#claves.teclas]);
+    const lecciones = this.#leerLecciones();
+    const vivas = lecciones.filter((l) => l.borradaEn === null);
+    // Sin lápidas no hay nada que escribir, y con el disco lleno sería fallar por nada.
+    if (vivas.length < lecciones.length) this.#escribirLecciones(vivas);
   }
 
   /**
@@ -839,9 +904,9 @@ export class AlmacenLocal implements Almacen {
     }
   }
 
-  /** Sin capturar a propósito: si no cabe, quien la escribió tiene que saberlo. */
+  /** Lanza a propósito: si no cabe, quien la escribió tiene que saberlo. */
   #escribirLecciones(lista: LeccionPropia[]): void {
-    localStorage.setItem(this.#claves.lecciones, JSON.stringify(lista));
+    escribirLocal(this.#claves.lecciones, JSON.stringify(lista));
   }
 
   async leerLecciones(): Promise<LeccionPropia[]> {

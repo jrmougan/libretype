@@ -2,16 +2,15 @@
   /**
    * Gestión de perfiles: crear, cambiar de nombre, borrar y cambiar de perfil.
    *
-   * Vive en el panel de progreso porque un perfil es justo eso: de quién es
-   * el progreso. Las preferencias (tamaño, tema, tono) no van por perfil: son
-   * de este equipo y esta pantalla.
+   * Un perfil es de quién es el progreso. Las preferencias (tamaño, tema, tono) no
+   * van por perfil: son de este equipo y esta pantalla.
    *
    * Borrar pide confirmación con el nombre y lo que se pierde, y no se puede
    * borrar el primer perfil (es el dueño de lo que había antes de que
    * existieran perfiles); sí se puede renombrar y vaciar.
    */
   import { tick } from 'svelte';
-  import { MAX_ALIAS, PERFIL_PRINCIPAL, type Perfil } from '../storage/almacen';
+  import { ALIAS_PRINCIPAL, MAX_ALIAS, PERFIL_PRINCIPAL, type Perfil } from '../storage/almacen';
 
   interface Props {
     perfiles: readonly Perfil[];
@@ -27,6 +26,8 @@
   let nuevo = $state('');
   let editando = $state<number | null>(null);
   let aliasEditado = $state('');
+  /** Se está pidiendo el nombre de quien practicaba antes de que hubiera nadie más. */
+  let pidiendoNombre = $state(false);
   let borrando = $state<Perfil | null>(null);
   let error = $state('');
   let aviso = $state('');
@@ -47,12 +48,27 @@
       await onCrear(nuevo);
       aviso = `Perfil «${nuevo.trim()}» creado.`;
       nuevo = '';
+      pedirNombreDelPrimero();
     } catch (err) {
       error = mensaje(err);
     }
   }
 
+  /**
+   * El primer perfil se llama «Principal» sin que nadie lo haya elegido. Con otra persona
+   * al lado, al abrir se pregunta «¿Quién practica?», y quien ya practicaba no se reconoce
+   * en ese nombre: crea uno nuevo y parece que ha perdido lo suyo.
+   */
+  function pedirNombreDelPrimero(): void {
+    const primero = perfiles.find((p) => p.id === PERFIL_PRINCIPAL);
+    if (primero?.alias !== ALIAS_PRINCIPAL) return;
+    empezarEdicion(primero);
+    aliasEditado = '';
+    pidiendoNombre = true;
+  }
+
   function empezarEdicion(p: Perfil): void {
+    pidiendoNombre = false;
     editando = p.id;
     aliasEditado = p.alias;
     error = '';
@@ -99,16 +115,28 @@
       error = mensaje(err);
     }
   }
+  /** Escape contesta que no a la pregunta, y no cierra el panel. Ver `DatosYPersonas`. */
+  function alPulsar(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented || !borrando) return;
+    e.preventDefault();
+    cancelarBorrado();
+  }
 </script>
+
+<svelte:window onkeydown={alPulsar} />
 
 <section class="perfiles" aria-labelledby="perfiles-tit" bind:this={contenedor}>
   <h3 id="perfiles-tit">Quién practica en este equipo</h3>
-  <p class="nota">
-    Cada perfil lleva su propio progreso, sus teclas aprendidas y sus
-    lecciones. No tienen contraseña: cualquiera que use este equipo puede abrir
-    cualquier perfil y ver su progreso. El tamaño de la letra, el tema y los
-    demás ajustes son del equipo y valen para todos.
-  </p>
+  <div class="fila ayuda">
+    <p class="nota">Cada perfil lleva su progreso. No tienen contraseña: cualquiera puede abrir los demás.</p>
+    <details>
+      <summary>Más información</summary>
+      <p class="nota">
+        Cada perfil lleva también sus teclas aprendidas y sus lecciones. El tamaño de la
+        letra, el tema y los demás ajustes son del equipo y valen para todos.
+      </p>
+    </details>
+  </div>
 
   <ul class="lista">
     {#each perfiles as p (p.id)}
@@ -116,7 +144,11 @@
         {#if editando === p.id}
           <form class="fila" onsubmit={guardarEdicion}>
             <label class="sr-only" for="alias-editado">Nuevo nombre para {p.alias}</label>
-            <input id="alias-editado" bind:value={aliasEditado} maxlength={MAX_ALIAS} autocomplete="off" />
+            {#if pidiendoNombre}
+              <p class="pregunta" id="alias-pregunta">¿Y quién practicaba hasta ahora? Pon su nombre, para reconocerlo al abrir.</p>
+            {/if}
+            <input id="alias-editado" bind:value={aliasEditado} maxlength={MAX_ALIAS} autocomplete="off"
+              aria-describedby={pidiendoNombre ? 'alias-pregunta' : undefined} />
             <button type="submit">Guardar</button>
             <button type="button" onclick={() => { editando = null; void enfocar(`[data-perfil="${p.id}"] .renombrar`); }}>Cancelar</button>
           </form>
@@ -149,7 +181,7 @@
     <div class="confirmar-borrado" role="group" aria-labelledby="borrar-tit">
       <p id="borrar-tit">
         ¿Borrar el perfil «{borrando.alias}» y todo lo suyo? Se pierden sus
-        sesiones, sus teclas aprendidas y sus lecciones, y no se puede deshacer.
+        prácticas, sus teclas aprendidas y sus lecciones, y no se puede deshacer.
         Si quieres conservarlo, practica con ese perfil y exporta antes una
         copia de seguridad.
       </p>
@@ -179,15 +211,18 @@
 </section>
 
 <style>
-  /* Bloque del panel de progreso, separado de lo anterior por una línea. */
+  /* Bloque de «Este equipo», como los demás campos de Ajustes. */
   .perfiles {
     display: grid;
-    gap: var(--space-3);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--border);
+    gap: var(--space-2);
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--border);
   }
-  h3 { margin: 0; font-size: var(--text-lg); }
+  h3 { margin: 0; font-size: var(--text-base); font-weight: 700; }
   .nota { margin: 0; font-size: var(--text-sm); color: var(--fg-muted); }
+  /* Plegada comparte fila; abierta necesita el ancho entero. */
+  .ayuda details[open] { flex-basis: 100%; }
+  .ayuda { margin-block: calc(-1 * var(--space-2)); }
 
   .lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
   .lista li {
@@ -209,9 +244,10 @@
   }
   .activo .alias small { color: var(--fg); }
   .alias { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
-  .alias small { font-weight: 400; color: var(--fg-muted); }
+  .alias small { font-size: var(--text-sm); font-weight: 400; color: var(--fg-muted); }
   .botones, .fila { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
   label { font-weight: 700; }
+  .pregunta { flex-basis: 100%; margin: 0; }
   input { flex: 1 1 12rem; min-width: 0; }
 
   .confirmar-borrado {

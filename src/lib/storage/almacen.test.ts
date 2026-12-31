@@ -5,10 +5,11 @@ import {
   AlmacenMemoria,
   abrirAlmacen,
   parsearCopiaSeguridad,
+  resumirCopia,
   cargarDatos,
   type DbSql,
 } from "./almacen";
-import { LIMITES } from "../lecciones/personalizadas";
+import { crearLeccion, lapidaDe, LIMITES, serializarExportacion } from "../lecciones/personalizadas";
 import type { Sesion } from "./progreso";
 import type { EstadoTecla } from "../keyboard/dominio";
 
@@ -257,8 +258,24 @@ describe("parsearCopiaSeguridad", () => {
 
   it("valida que sesiones sea un array", () => {
     expect(() => parsearCopiaSeguridad(JSON.stringify({ sesiones: "no-array" }))).toThrow(
-      "Esta copia de seguridad no trae la lista de sesiones",
+      "Esta copia de seguridad no trae la lista de prácticas",
     );
+  });
+
+  it("un fichero de lecciones dice qué es y dónde se importa, y no toca nada", async () => {
+    const almacen = new AlmacenMemoria();
+    await almacen.guardar(sesionDemo());
+    const antes = await almacen.leerTodas();
+    const deLecciones = serializarExportacion(
+      [crearLeccion({ titulo: "Mía", descripcion: "", texto: "hola a todos" }, "2026-10-01T10:00:00.000Z")],
+      "2026-10-01T10:00:00.000Z",
+    );
+    const deOtraVersion = JSON.stringify({ ...JSON.parse(deLecciones), version: 99 });
+    for (const fichero of [deLecciones, deOtraVersion]) {
+      expect(() => resumirCopia(fichero)).toThrow(/trae lecciones.*«Tus lecciones»/);
+      await expect(almacen.importar(fichero)).rejects.toThrow("«Tus lecciones»");
+    }
+    expect(await almacen.leerTodas()).toEqual(antes);
   });
 
   it("valida campos requeridos en sesiones", () => {
@@ -266,7 +283,7 @@ describe("parsearCopiaSeguridad", () => {
       sesiones: [{ leccion: "reposo" }], // faltan ppm, escritos, etc.
     });
     expect(() => parsearCopiaSeguridad(invalido)).toThrow(
-      "Alguna sesión de esta copia de seguridad está dañada",
+      "Alguna práctica de esta copia de seguridad está dañada",
     );
   });
 
@@ -427,5 +444,108 @@ describe("importar sin sitio en localStorage", () => {
 
     await expect(almacen.importar(copia)).rejects.toThrow(/no cabe/);
     expect((await almacen.leerTodas()).map((s) => s.leccion)).toEqual(["mia"]);
+  });
+});
+
+describe("AlmacenLocal cuando el equipo no deja escribir", () => {
+  const SIN_SITIO = "No queda sitio para guardar en este equipo.";
+  const AHORA = "2026-11-04T10:00:00.000Z";
+  const propia = crearLeccion({ titulo: "Mía", descripcion: "", texto: "una frase" }, AHORA, "propia:mia");
+  const tecla: EstadoTecla = { intentos: 9, aciertos: 9, msTotal: 2700 };
+
+  const llenar = () => vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("Failed to execute 'setItem' on 'Storage'", "QuotaExceededError");
+  });
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  it("guardar y guardarTeclas lo dicen en español, y lo que había sigue ahí", async () => {
+    const almacen = new AlmacenLocal();
+    await almacen.guardar(sesionDemo());
+    await almacen.guardarTeclas(new Map([["KeyA", tecla]]));
+    llenar();
+    await expect(almacen.guardar(sesionDemo({ ppm: 50 }))).rejects.toThrow(SIN_SITIO);
+    await expect(almacen.guardarTeclas(new Map())).rejects.toThrow(SIN_SITIO);
+    await expect(almacen.guardarLeccion(propia)).rejects.toThrow(SIN_SITIO);
+    expect((await almacen.leerTodas()).map((s) => s.ppm)).toEqual([35]);
+    expect((await almacen.leerTeclas()).get("KeyA")).toEqual(tecla);
+  });
+
+  it("si no es falta de sitio no lo echa al sitio, y tampoco enseña la excepción", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Access is denied", "SecurityError");
+    });
+    await expect(new AlmacenLocal().guardar(sesionDemo())).rejects.toThrow("No se ha podido guardar en este equipo.");
+  });
+
+  it("borrarTodo rechaza si no se puede borrar", async () => {
+    const almacen = new AlmacenLocal();
+    await almacen.guardar(sesionDemo());
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new DOMException("no", "SecurityError"); });
+    await expect(almacen.borrarTodo()).rejects.toThrow("No se ha podido borrar lo guardado en este equipo.");
+    expect(await almacen.leerTodas()).toHaveLength(1);
+  });
+
+  it("borrarTodo sin lápidas no necesita escribir, así que funciona con el disco lleno", async () => {
+    const almacen = new AlmacenLocal();
+    await almacen.guardar(sesionDemo());
+    await almacen.guardarLeccion(propia);
+    llenar();
+    await almacen.borrarTodo();
+    expect(await almacen.leerTodas()).toEqual([]);
+    expect((await almacen.leerLecciones()).map((l) => l.id)).toEqual(["propia:mia"]);
+  });
+
+  it("leer nunca lanza, ni cuando no se puede ni mirar", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new DOMException("no", "SecurityError"); });
+    const almacen = new AlmacenLocal();
+    expect(await almacen.leerTodas()).toEqual([]);
+    expect((await almacen.leerTeclas()).size).toBe(0);
+    expect(await almacen.leerLecciones()).toEqual([]);
+    expect((await almacen.listarPerfiles()).map((p) => p.id)).toEqual([1]);
+  });
+});
+
+describe("resumirCopia", () => {
+  const AHORA = "2026-11-04T10:00:00.000Z";
+  const viva = crearLeccion({ titulo: "Mía", descripcion: "", texto: "una frase" }, AHORA, "propia:viva");
+  const copia = (parcial: Record<string, unknown> = {}): string => JSON.stringify({
+    version: 1, creadaEn: AHORA, alias: "Carmen", teclas: {},
+    sesiones: [
+      sesionDemo({ terminadaEn: "2026-09-02T12:00:00.000Z" }),
+      sesionDemo({ terminadaEn: "2026-10-05T12:00:00.000Z" }),
+      sesionDemo({ terminadaEn: "2026-09-01T12:00:00.000Z" }),
+    ],
+    lecciones: [viva, lapidaDe({ ...viva, id: "propia:borrada" }, AHORA)],
+    ...parcial,
+  });
+
+  it("dice de quién es, cuántas sesiones, la última y cuántas lecciones propias vivas", () => {
+    expect(resumirCopia(copia())).toEqual({
+      alias: "Carmen", sesiones: 3, ultimaSesion: "2026-10-05T12:00:00.000Z", leccionesPropias: 1,
+    });
+  });
+
+  it("resume lo que exporta el propio almacén", async () => {
+    const almacen = new AlmacenMemoria();
+    await almacen.guardar(sesionDemo());
+    expect(resumirCopia(await almacen.exportar())).toMatchObject({ alias: "Principal", sesiones: 1 });
+  });
+
+  it("una copia sin sesiones, alias ni lecciones es válida y lo dice", () => {
+    expect(resumirCopia(copia({ sesiones: [], alias: undefined, lecciones: undefined })))
+      .toEqual({ alias: null, sesiones: 0, ultimaSesion: null, leccionesPropias: 0 });
+  });
+
+  it.each([
+    ["JSON roto", "{ roto", /no es una copia de seguridad/],
+    ["una lista vacía", "[]", /no trae la lista de prácticas/],
+    ["un fichero vacío", "", /está vacío/],
+    ["un fichero con solo espacios", " \n", /está vacío/],
+    ["una versión más nueva", copia({ version: 2 }), /versión más nueva/],
+  ])("con %s lanza la misma frase que al importar", async (_, json, frase) => {
+    expect(() => resumirCopia(json)).toThrow(frase);
+    await expect(new AlmacenMemoria().importar(json)).rejects.toThrow(frase);
   });
 });

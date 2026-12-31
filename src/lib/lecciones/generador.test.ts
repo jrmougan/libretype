@@ -16,6 +16,19 @@ const SEMILLAS = Array.from({ length: 200 }, (_, i) => i * 7919 + 13);
 const generables = catalogo.lecciones.filter((l) => piezasDe(l.id) !== null);
 const generar = (l: Lesson, s: number, escala = 1): string => generarTextoLeccion(l.id, s, escala)!;
 
+/** Deshace un texto generado en las frases que lo componen. */
+function trocear(texto: string, frases: readonly string[]): string[] {
+  const piezas: string[] = [];
+  let resto = texto;
+  while (resto !== '') {
+    const f = frases.find((x) => resto === x || resto.startsWith(`${x} `));
+    if (f === undefined) throw new Error(`No es ninguna frase de la lección: «${resto}»`);
+    piezas.push(f);
+    resto = resto.slice(f.length + 1);
+  }
+  return piezas;
+}
+
 describe('texto nuevo en cada intento', () => {
   it('se generan todas las lecciones que estrenan letras y las que traen frases', () => {
     const ids = generables.map((l) => l.id);
@@ -117,6 +130,23 @@ describe('texto nuevo en cada intento', () => {
     }
   });
 
+  it('ninguna frase se repite mientras queden sin usar, ni sale dos veces seguidas', () => {
+    const semillas = Array.from({ length: 500 }, (_, i) => i * 7919 + 13);
+    const conFrases = generables.filter((l) => l.frases);
+    expect(conFrases.length).toBeGreaterThanOrEqual(5);
+    for (const l of conFrases) {
+      for (const escala of [1, 2]) {
+        for (const s of semillas) {
+          const piezas = trocear(generar(l, s, escala), l.frases!);
+          const veces = l.frases!.map((f) => piezas.filter((p) => p === f).length);
+          const donde = `«${l.title}» (${s}, x${escala}): ${piezas.join(' | ')}`;
+          expect(Math.max(...veces) - Math.min(...veces), donde).toBeLessThanOrEqual(1);
+          expect(piezas.some((p, i) => p === piezas[i - 1]), donde).toBe(false);
+        }
+      }
+    }
+  });
+
   it('tiene más o menos el largo del texto revisado a mano', () => {
     for (const l of generables) {
       const masLarga = Math.max(...piezasDe(l.id)!.map((p) => p.length));
@@ -149,6 +179,25 @@ describe('texto nuevo en cada intento', () => {
       expect(generarTextoLeccion('mayusculas', s)!).toMatch(/^[A-ZÁÉÍÓÚÑ]/);
       expect(generarTextoLeccion('puntuacion', s)!).toMatch(/[.?!]$/);
       expect(generarTextoLeccion('numeros', s)!).toMatch(/\d/);
+    }
+  });
+
+  it('las mayúsculas son nombres sueltos: ninguna semilla encadena oraciones sin punto', () => {
+    const vistas = new Set<string>();
+    for (const s of SEMILLAS) {
+      const texto = generarTextoLeccion('mayusculas', s)!;
+      for (const p of texto.split(' ')) expect(p, `(${s}) ${texto}`).toMatch(/^\p{Lu}\p{Ll}+$/u);
+      for (const ch of texto) vistas.add(ch);
+    }
+    // Las iniciales raras no caben en cada intento, pero se reparten y salen todas.
+    expect([...catalogo.leccion('mayusculas')!.nuevas].filter((ch) => !vistas.has(ch))).toEqual([]);
+  });
+
+  it('en unos pocos intentos salen todas las mayúsculas', () => {
+    const nuevas = [...catalogo.leccion('mayusculas')!.nuevas];
+    for (let i = 0; i + 15 <= SEMILLAS.length; i += 15) {
+      const junto = SEMILLAS.slice(i, i + 15).map((s) => generarTextoLeccion('mayusculas', s)!).join('');
+      expect(nuevas.filter((ch) => !junto.includes(ch)).length, `desde ${i}`).toBeLessThanOrEqual(1);
     }
   });
 
@@ -200,8 +249,20 @@ describe('con otros cursos y casos límite', () => {
     expect(generarTextoLeccion('nada', 1)).toBeNull();
   });
 
+  it('agotadas las frases vuelve a empezar, sin dos iguales seguidas', () => {
+    const frases = ['Voy ya.', 'Son dos.', 'Di algo.', 'No sé.', 'Ven aquí.', 'Es tarde.'];
+    for (const s of SEMILLAS) {
+      const piezas = trocear(construirTexto(frases, s, { largo: 200, agotar: true }), frases);
+      const veces = frases.map((f) => piezas.filter((p) => p === f).length);
+      expect(Math.min(...veces)).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...veces) - Math.min(...veces)).toBeLessThanOrEqual(1);
+      expect(piezas.some((p, i) => p === piezas[i - 1]), piezas.join(' | ')).toBe(false);
+    }
+  });
+
   it('con piezas vacías no se cuelga', () => {
     expect(construirTexto([], 1, { largo: 50 })).toBe('');
+    expect(construirTexto(['la'], 1, { largo: 20, agotar: true }).length).toBeGreaterThan(0);
     expect(construirTexto(['la'], 1, { largo: 20 }).length).toBeGreaterThan(0);
   });
 });

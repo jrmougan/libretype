@@ -20,15 +20,15 @@
  * inventadas: los genera `investigacion/generar_lecciones.py` y luego se
  * revisan a mano.
  */
-import type { Curso, Lesson } from '../tipos';
+import type { Curso, Lesson, ParteColocacion } from '../tipos';
 
 const LECCIONES: Lesson[] = [
   {
     id: 'reposo',
     title: 'Fila de reposo',
     focus:
-      'Los ocho dedos sobre asdf y jklñ. Busca con el dedo el relieve de la F y ' +
-      'la J: es lo que te deja volver a la posición sin mirar.',
+      'Cada dedo tiene su tecla, y a ella vuelve siempre. El relieve de la F y la J te ' +
+      'dice dónde estás sin mirar.',
     nuevas: 'asdfjklñ',
     cobertura: 5.5,
     // Pocas palabras caben en estas ocho teclas: «ka» (el nombre de la letra) es
@@ -41,8 +41,8 @@ const LECCIONES: Lesson[] = [
     id: 'vocales-1',
     title: 'Las vocales que mandan',
     focus:
-      'La E y la O son la primera y la tercera letra más usadas del español. ' +
-      'Con ellas y la fila de reposo ya escribes palabras de verdad.',
+      'Sube el dedo, pulsa y vuelve a su sitio. La E y la O están entre las letras más ' +
+      'usadas: con ellas ya escribes palabras de verdad.',
     nuevas: 'eo',
     cobertura: 18.8,
     text:
@@ -53,8 +53,8 @@ const LECCIONES: Lesson[] = [
     id: 'nasales',
     title: 'La N y la R',
     focus:
-      'La N y la R, dos de las consonantes más frecuentes. Con ellas ya salen ' +
-      'palabras tan comunes como no, en, nada o ser.',
+      'La R está encima de la F, y la N, debajo de la J: las dos son de los índices. Ya ' +
+      'salen palabras tan comunes como no, en, nada o ser.',
     nuevas: 'nr',
     cobertura: 25.7,
     text:
@@ -64,7 +64,9 @@ const LECCIONES: Lesson[] = [
   {
     id: 'vocales-2',
     title: 'Las cinco vocales',
-    focus: 'Con la I, la T y la U tienes ya las cinco vocales y casi cuatro de cada diez palabras.',
+    focus:
+      'La T y la U, con los índices; la I, con el corazón derecho. Ya tienes las cinco ' +
+      'vocales y casi cuatro de cada diez palabras.',
     nuevas: 'itu',
     cobertura: 39.1,
     text:
@@ -76,9 +78,8 @@ const LECCIONES: Lesson[] = [
     id: 'tildes',
     title: 'Tildes',
     focus:
-      'Son dos pulsaciones: primero la tecla del acento (´), que todavía no ' +
-      'escribe nada, y luego la vocal. Una de cada ocho palabras del español ' +
-      'lleva tilde, así que no es un extra: es el idioma.',
+      'Primero la tecla de la tilde, y no se ve nada; después la vocal, y sale la letra ' +
+      'entera. Una de cada ocho palabras lleva tilde, diéresis o eñe.',
     nuevas: 'áéíóú',
     cobertura: 43.4,
     text:
@@ -89,7 +90,9 @@ const LECCIONES: Lesson[] = [
   {
     id: 'oclusivas',
     title: 'La C, la M y la P',
-    focus: 'Con la C, la M y la P pasas de cuatro de cada diez palabras a casi siete.',
+    focus:
+      'La C y la M están debajo de la D y la J; la P, encima de la Ñ. Con ellas ya ' +
+      'escribes casi siete de cada diez palabras.',
     nuevas: 'cmp',
     cobertura: 67.7,
     text:
@@ -100,7 +103,9 @@ const LECCIONES: Lesson[] = [
   {
     id: 'consonantes',
     title: 'La B, la G y la V',
-    focus: 'Con la B, la G y la V ya puedes escribir ocho de cada diez palabras.',
+    focus:
+      'Las tres son del índice izquierdo: la G, al lado de la F; la V y la B, debajo. Con ' +
+      'ellas ya escribes ocho de cada diez palabras.',
     nuevas: 'bgv',
     cobertura: 81.6,
     text:
@@ -112,7 +117,8 @@ const LECCIONES: Lesson[] = [
     id: 'dificiles',
     title: 'La H, la Q y la Y',
     focus:
-      'La H, la Q y la Y salen poco, pero están en palabras muy comunes: que, hay, muy.',
+      'La H y la Y, con el índice derecho; la Q, con el meñique izquierdo. Salen poco, ' +
+      'pero están en palabras muy comunes: que, hay, muy.',
     nuevas: 'hqy',
     cobertura: 98.1,
     text:
@@ -124,8 +130,8 @@ const LECCIONES: Lesson[] = [
     id: 'raras',
     title: 'Las raras',
     focus:
-      'La Z, la X, la W y la diéresis (Ü). Entre las cuatro no llegan al 0,5% de ' +
-      'lo que se escribe, pero sin ellas no puedes escribir pingüino.',
+      'La Z, la X y la W, con el meñique y el anular izquierdos. La diéresis se escribe ' +
+      'como la tilde, pero con Mayús. Se usan poco: pingüino, taxi, zapato.',
     nuevas: 'zxwü',
     cobertura: 100,
     text:
@@ -137,36 +143,32 @@ const LECCIONES: Lesson[] = [
     id: 'mayusculas',
     title: 'Mayúsculas',
     focus:
-      'Pulsa Mayús con la mano contraria a la de la letra. Salen nombres propios ' +
-      'e inicios de frase.',
+      'Mantén Mayús con la mano contraria a la de la letra, pulsa la letra y suelta. ' +
+      'Practicas con nombres de personas y de lugares.',
     nuevas: 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZÁÉÍÓÚ',
     cobertura: 100,
-    // Sin puntuación a propósito: todavía no se ha enseñado.
+    // La puntuación llega en la lección siguiente, así que aquí no puede haber
+    // oraciones: pegadas y sin punto son español mal escrito. Son listas de nombres,
+    // que se leen bien sin ningún signo. Las iniciales raras (Ñ, W, X, Ú…) no caben
+    // todas en un texto que suene natural: se reparten entre los intentos siguientes.
     text:
-      'El sol brilla en Madrid y Ana pasea por el Retiro Carlos y Elena viajan a ' +
-      'Toledo Mañana sale el tren hacia Sevilla Pedro visita a Laura en Valencia ' +
-      'Beatriz y Diego viven en Bilbao Fernando e Irene estudian en Granada Hugo ' +
-      'viaja a Jaén y a Oviedo Nuria conoce Kenia Una prima de Quito llama a Úrsula ' +
-      'Óscar y Yolanda cenan en casa Ñoquis con salsa para Ángel e Íñigo Él y ' +
-      'Xavier saludan a Wendy en Zaragoza',
+      'Ana Luis Elena Hugo Marta Pedro Carmen Javier Rosa Diego Irene Nuria Beatriz ' +
+      'Óscar Teresa Ángel Fernando Sara Madrid Toledo Sevilla Valencia Granada Zaragoza Lugo',
     frases: [
-      'El sol brilla en Madrid y Ana pasea por el Retiro', 'Carlos y Elena viajan a Toledo',
-      'Mañana sale el tren hacia Sevilla', 'Pedro visita a Laura en Valencia',
-      'Beatriz y Diego viven en Bilbao', 'Fernando e Irene estudian en Granada',
-      'Hugo viaja a Jaén y a Oviedo', 'Nuria conoce Kenia', 'Una prima de Quito llama a Úrsula',
-      'Óscar y Yolanda cenan en casa', 'Ñoquis con salsa para Ángel e Íñigo',
-      'Él y Xavier saludan a Wendy en Zaragoza', 'Ana vive en Madrid', 'Mañana voy a Sevilla',
-      'Hoy cena Pedro en casa', 'El tren sale de Toledo', 'Laura estudia en Valencia',
-      'Mi hermano vive en Zaragoza', 'Ya llega el verano', 'Quiero ir a Granada',
-      'Juan come con Lucía', 'Óscar visita Málaga', 'Úrsula trabaja en Cádiz', 'Iván juega en Oviedo',
+      'Álvaro Quique Wendy', 'Úrsula Karina Tomás', 'Íñigo Yolanda Ximena', 'Édgar Olga Bruno',
+      'Xavier Érica Pablo', 'Ñuñoa Quito Lima', 'Ávila Cádiz Eibar', 'Kenia Egipto India',
+      'Walter Yago Clara', 'Óliver Julia Félix', 'Ícaro Zoe Damián', 'Málaga Oviedo Jaén',
+      'Lucía Iván Gloria', 'Bilbao Huelva Soria', 'París Roma Oslo', 'Japón Francia Uruguay',
+      'Sofía Raquel Noelia', 'Vigo Gijón Teruel', 'Ñuñoa Asunción Bogotá', 'Hungría Qatar Yemen',
+      'Mario Ester Víctor', 'Ágata Kiko Sandra', 'Nicolás Wanda Fermín', 'Úbeda Écija Ítaca',
     ],
   },
   {
     id: 'puntuacion',
     title: 'Puntuación',
     focus:
-      'El punto y la coma dan ritmo al texto. En español, las preguntas y las ' +
-      'exclamaciones llevan signo al abrir y al cerrar: ¿así? ¡Y así!',
+      'El punto y la coma se pulsan bajando un dedo de la mano derecha. En español, las ' +
+      'preguntas y las exclamaciones llevan signo al abrir y al cerrar: ¿así? ¡Y así!',
     nuevas: '.,¿?¡!',
     cobertura: 100,
     text:
@@ -186,8 +188,8 @@ const LECCIONES: Lesson[] = [
     id: 'numeros',
     title: 'Números',
     focus:
-      'La fila de arriba, del 1 al 0. Estira los dedos desde la fila de reposo ' +
-      'moviendo la muñeca lo menos posible, y vuelve a tu sitio después.',
+      'Estira el dedo hasta la fila de arriba, pulsa y vuelve a tu sitio, moviendo la ' +
+      'muñeca lo menos posible.',
     nuevas: '1234567890',
     cobertura: 100,
     // Sin años: una cifra como «el año 2024» envejece; estas no.
@@ -213,7 +215,8 @@ const LECCIONES: Lesson[] = [
     id: 'un-dia',
     title: 'Un día cualquiera',
     focus:
-      'Un texto seguido. Estrenas los signos : y ; que son Mayús con el punto y con la coma.',
+      'Los dos puntos son Mayús con el punto; el punto y coma, Mayús con la coma. El ' +
+      'texto es seguido: ve leyendo un poco por delante.',
     nuevas: ':;',
     cobertura: 100,
     text:
@@ -226,7 +229,8 @@ const LECCIONES: Lesson[] = [
     id: 'refranes',
     title: 'Refranes',
     focus:
-      'Refranes de siempre. Estrenas las comillas y los paréntesis: Mayús con el 2, el 8 y el 9.',
+      'Las comillas son Mayús con el 2; los paréntesis, Mayús con el 8 y con el 9. ' +
+      'Practicas con refranes de siempre.',
     nuevas: '"()',
     cobertura: 100,
     text:
@@ -249,19 +253,19 @@ const LECCIONES: Lesson[] = [
     id: 'numeros-2',
     title: 'Fechas y teléfonos',
     focus:
-      'Otra vuelta a la fila de números, ahora en fechas, horas y teléfonos. ' +
-      'Estrenas el guion, que está junto a la Mayús derecha, y la barra: Mayús con el 7.',
+      'El guion está junto a la Mayús derecha, y la barra es Mayús con el 7. Practicas ' +
+      'con fechas, horas y teléfonos.',
     nuevas: '-/',
     cobertura: 100,
     // Fechas sin año, como en «Números».
     text:
       'Nació el 3/10 y su hermana el 25/12. El teléfono del centro es 912-345-678. ' +
-      'La biblioteca abre de 9 a 14, de lunes a viernes; por la tarde, de 17-20. ' +
+      'La biblioteca abre de 9 a 14, de lunes a viernes; por la tarde, de 17 a 20. ' +
       'El tren Madrid-Toledo sale a las 10:30. Apunta la fecha: 6/4.',
     frases: [
       'Nació el 3/10.', 'La cita es el 14/02.', 'El teléfono es 912-345-678.',
       'El tren Madrid-Toledo sale a las 10:30.', 'Abre de 9 a 14, de lunes a viernes.',
-      'El horario de tarde es 17-20.', 'Mi número de socio es el 12-345.',
+      'El horario de tarde es de 17 a 20.', 'Mi número de socio es el 12-345.',
       'La reunión es el 25/11 a las 18:00.', 'Usa y/o según el caso.',
       'Lee las páginas 40-45.', 'Quedamos el 6/4, ¿te viene bien?', 'El partido acabó 3-2.',
       'Vuelo Sevilla-Bilbao, puerta 7.', 'Del 1/7 al 15/8 cerramos por vacaciones.',
@@ -271,8 +275,8 @@ const LECCIONES: Lesson[] = [
     id: 'simbolos',
     title: 'Correo, precios y porcentajes',
     focus:
-      'La arroba sale con AltGr y el 2; el euro, con AltGr y el 5; el tanto por ' +
-      'ciento, con Mayús y el 5. Con esto ya puedes escribir una dirección de correo.',
+      'La arroba es AltGr con el 2; el euro, AltGr con el 5; el tanto por ciento, Mayús ' +
+      'con el 5. Con esto ya escribes una dirección de correo.',
     nuevas: '@€%',
     cobertura: 100,
     text:
@@ -345,6 +349,44 @@ export const BIGRAMAS_FRECUENTES: readonly string[] = [
   'al', 'or', 'nt', 'st', 'ad', 'ci', 'to', 'ca', 'ie', 'io',
 ];
 
+/**
+ * La prueba «Busca tu punto de partida». Cada texto toca todo lo que estrenan sus
+ * lecciones: las letras, las cinco vocales con tilde, los signos, las diez cifras y
+ * doce mayúsculas repartidas entre las dos manos. Hasta la cuarta parte no se ha
+ * enseñado el punto, y por eso las tres primeras son una sola frase, sin signos.
+ */
+const COLOCACION: readonly ParteColocacion[] = [
+  {
+    titulo: 'Letras básicas',
+    hasta: 'vocales-2',
+    texto: 'los niños de la tienda dejan un kilo de fresas rojas junto a la fuente',
+  },
+  {
+    titulo: 'Tildes y consonantes',
+    hasta: 'consonantes',
+    texto: 'un sábado por la tarde mi vecina tomó café con algún amigo en el jardín',
+  },
+  {
+    titulo: 'Alfabeto completo',
+    hasta: 'raras',
+    texto: 'hoy hemos visto en la web a un pingüino muy feliz que explora el hielo',
+  },
+  {
+    titulo: 'Mayúsculas y puntuación',
+    hasta: 'puntuacion',
+    texto:
+      '¡Hola, Ana! ¿Vienen Luis, Marta y Pedro? Sí, con Javier, Nuria, Óscar, Elena, ' +
+      'Bruno y Diego.',
+  },
+  {
+    titulo: 'Números y símbolos',
+    hasta: 'simbolos',
+    texto:
+      'Mi correo es luis@ejemplo.org; mi teléfono, 912-345-678. Cartel: "Café a 1,50 € ' +
+      '(un 20% menos) hasta el 6/4".',
+  },
+];
+
 export const CURSO_ESPANOL: Curso = {
   id: 'espanol',
   titulo: 'Temario de español',
@@ -356,4 +398,10 @@ export const CURSO_ESPANOL: Curso = {
   bigramas: BIGRAMAS_FRECUENTES,
   // Hasta aquí llega el alfabeto; después solo se añaden mayúsculas y signos.
   finAlfabeto: 'raras',
+  etapas: [
+    { titulo: 'Las letras', desde: 'reposo' },
+    { titulo: 'Escribir de verdad', desde: 'mayusculas' },
+    { titulo: 'Para el día a día', desde: 'numeros-2' },
+  ],
+  colocacion: COLOCACION,
 };

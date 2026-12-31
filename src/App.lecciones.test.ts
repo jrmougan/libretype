@@ -8,6 +8,7 @@ import App from './App.svelte';
 import { catalogo } from './lib/lecciones/catalogo';
 import { crearLeccion, lapidaDe, type LeccionPropia } from './lib/lecciones/personalizadas';
 import { guardar, POR_DEFECTO } from './lib/preferencias';
+import { abrirEsteEquipo, boton, botonPausar, desdePausa, elegir, elegirPropia, estado, irAInicio, queToca, tituloPractica, saltarPresentacion } from './pruebas/navegar';
 
 const AHORA = '2026-11-04T10:00:00.000Z';
 const TEXTO = 'una frase para practicar';
@@ -27,23 +28,14 @@ async function abrir(lecciones: LeccionPropia[] = [], ultimaLeccion?: string, pr
   localStorage.setItem('libretype.sesiones', JSON.stringify(previas));
   guardar({ ...POR_DEFECTO, tono: 'sobrio', ultimaLeccion });
   app = mount(App, { target: document.body });
-  await vi.waitFor(() => expect(selector().disabled).toBe(false));
+  await vi.waitFor(() => expect(document.querySelector('.inicio, .cero')).not.toBeNull());
 }
 
-const selector = (): HTMLSelectElement => document.querySelector('header select')!;
-const titulo = (): string | null | undefined => document.querySelector('main h2')?.textContent;
-const boton = (texto: string): HTMLButtonElement =>
-  [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto)!;
+const titulo = tituloPractica;
 const porEtiqueta = (e: string): HTMLButtonElement => document.querySelector(`button[aria-label="${e}"]`)!;
 const prefs = () => JSON.parse(localStorage.getItem('libretype.preferencias')!);
 const sesiones = () => JSON.parse(localStorage.getItem('libretype.sesiones') ?? '[]');
 const teclas = () => JSON.parse(localStorage.getItem('libretype.teclas') ?? '[]');
-
-async function elegir(valor: string): Promise<void> {
-  selector().value = valor;
-  selector().dispatchEvent(new Event('change', { bubbles: true }));
-  await tick();
-}
 
 /** Lo que hay que teclear ahora: a partir del segundo intento el temario genera texto nuevo. */
 const textoMostrado = (): string => {
@@ -76,35 +68,58 @@ afterEach(async () => {
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
 });
 
-describe('el selector', () => {
-  it('agrupa: cada curso, la práctica libre y tus lecciones', async () => {
-    await abrir([propia()]);
-    const grupos = [...selector().querySelectorAll('optgroup')].map((g) => g.label);
-    expect(grupos).toEqual([...catalogo.cursos.map((c) => c.titulo), 'Práctica libre', 'Tus lecciones']);
-    const tuyas = selector().querySelector('optgroup[label="Tus lecciones"]')!;
-    expect(tuyas.querySelector('option[value="propia:mia"]')?.textContent).toContain('Mi lección');
-    expect(tuyas.querySelector('option[value="gestionar"]')).not.toBeNull();
+describe('el camino y tus lecciones', () => {
+  const COMPLETO = catalogo.lecciones.map((l) => ({ ...SESION, leccion: l.id, pctAcierto: 95 }));
+
+  // Por etapas: montar dieciséis prácticas en un solo test lo acercaba a su límite.
+  it.each(catalogo.etapas().map((e) => [e.titulo, e.lecciones] as const))(
+    'desde Inicio se llega en un clic a las lecciones de «%s»', async (_n, lecciones) => {
+      await abrir([], undefined, COMPLETO);
+      for (const l of lecciones) {
+        await elegir(l.id);
+        expect(titulo()).toBe(l.title);
+      }
+    }, 15_000);
+
+  it('y a los cuatro modos, a la lección cero y a la colocación', async () => {
+    await abrir();
+    for (const [modo, nombre] of [['continua', 'Repasar lo aprendido'], ['fluidez', 'Coger soltura']]) {
+      await elegir(modo);
+      expect(titulo()).toBe(nombre);
+    }
+    for (const [adonde, senal] of [['propio', '#texto-propio-input'], ['cero', '.cero'], ['colocacion', '.prueba'], ['gestionar', '#panel-dialogo']]) {
+      await elegir(adonde);
+      expect(document.querySelector(senal), adonde).not.toBeNull();
+    }
+    expect(document.querySelector('#selector-leccion')).toBeNull();
   });
 
-  it('gestionar abre el panel sin cambiar lo que se practica ni mover la vista', async () => {
+  it('gestionar abre el panel sobre Inicio, sin cambiar lo que toca', async () => {
     await abrir();
-    const antes = titulo();
+    const antes = queToca();
     await elegir('gestionar');
     expect(document.querySelector('dialog#panel-dialogo')?.getAttribute('aria-label')).toBe('Tus lecciones');
-    expect(titulo()).toBe(antes);
-    expect(selector().value).toBe(catalogo.primera.id);
+    expect(queToca()).toBe(antes);
   });
 
-  it('una lápida no sale en el selector', async () => {
-    await abrir([lapidaDe(propia(), AHORA)]);
-    expect(selector().querySelector('option[value="propia:mia"]')).toBeNull();
+  it('la lección propia de la última vez se ofrece al lado de lo que toca; una borrada no', async () => {
+    await abrir([propia()], 'propia:mia');
+    expect(queToca()).toBe(catalogo.primera.title);
+    boton('Volver a «Mi lección»').click();
+    await tick();
+    expect(titulo()).toBe('Mi lección');
+  });
+
+  it('una lápida no sale en ningún sitio de Inicio', async () => {
+    await abrir([lapidaDe(propia(), AHORA)], 'propia:mia');
+    expect(document.querySelector('.inicio')?.textContent).not.toContain('Mi lección');
   });
 });
 
 describe('practicar', () => {
   it('se elige, se teclea y guarda con su identificador', async () => {
     await abrir([propia()]);
-    await elegir('propia:mia');
+    await elegirPropia('Mi lección');
     expect(titulo()).toBe('Mi lección');
     expect(prefs().ultimaLeccion).toBe('propia:mia');
     await teclear(TEXTO);
@@ -114,19 +129,20 @@ describe('practicar', () => {
 
   it('no enseña objetivo, no ofrece lección siguiente y no desbloquea nada', async () => {
     await abrir([propia()]);
-    await elegir('propia:mia');
+    await elegirPropia('Mi lección');
     await teclear(TEXTO);
     await vi.waitFor(() => expect(document.querySelector('#dialogo-resultado')).not.toBeNull());
     const dialogo = document.querySelector('#dialogo-resultado')!.textContent!;
     expect(dialogo).not.toContain('Objetivo');
     expect(dialogo).not.toContain('Lección superada');
-    const segunda = catalogo.lecciones[1].id;
-    expect(selector().querySelector<HTMLOptionElement>(`option[value="${segunda}"]`)?.disabled).toBe(true);
+    boton('Inicio', document.querySelector('#dialogo-resultado')!).click();
+    await tick();
+    expect(estado(catalogo.lecciones[1].id)).toBe('Se abre al superar la anterior');
   });
 
   it('no alimenta el dominio de teclas', async () => {
     await abrir([propia()]);
-    await elegir('propia:mia');
+    await elegirPropia('Mi lección');
     await teclear(TEXTO);
     await vi.waitFor(() => expect(sesiones().at(-1).leccion).toBe('propia:mia'));
     await tick();
@@ -167,38 +183,31 @@ describe('practicar', () => {
 });
 
 describe('la última lección', () => {
-  it('vuelve a la personalizada al abrir', async () => {
-    await abrir([propia()], 'propia:mia');
-    expect(titulo()).toBe('Mi lección');
-    expect(selector().value).toBe('propia:mia');
-  });
-
   it('si se borró, cae a un sitio seguro y lo corrige en disco', async () => {
     await abrir([lapidaDe(propia(), AHORA)], 'propia:mia');
-    expect(titulo()).toBe(catalogo.primera.title);
+    expect(queToca()).toBe(catalogo.primera.title);
     await vi.waitFor(() => expect(prefs().ultimaLeccion).toBe(catalogo.primera.id));
   });
 
   it('si nunca existió, también', async () => {
     await abrir([], 'propia:fantasma');
-    expect(titulo()).toBe(catalogo.primera.title);
+    expect(queToca()).toBe(catalogo.primera.title);
   });
 });
 
 describe('cambiarla mientras está abierta', () => {
-  it('borrar la que se practica vuelve al temario sin cerrar el panel', async () => {
+  it('borrar la última practicada vuelve al temario sin cerrar el panel', async () => {
     await abrir([propia()], 'propia:mia');
     await elegir('gestionar');
     porEtiqueta('Borrar Mi lección').click();
     flushSync();
     boton('Sí, borrar').click();
-    await vi.waitFor(() => expect(titulo()).toBe(catalogo.primera.title));
+    await vi.waitFor(() => expect(prefs().ultimaLeccion).toBe(catalogo.primera.id));
     expect(document.querySelector('dialog#panel-dialogo')).not.toBeNull();
-    expect(prefs().ultimaLeccion).toBe(catalogo.primera.id);
-    expect(selector().querySelector('option[value="propia:mia"]')).toBeNull();
+    expect(document.querySelector('.inicio')?.textContent).not.toContain('Mi lección');
   });
 
-  it('editar la que se practica cambia lo que se teclea', async () => {
+  it('editar la última practicada cambia lo que se teclea', async () => {
     await abrir([propia()], 'propia:mia');
     await elegir('gestionar');
     porEtiqueta('Editar Mi lección').click();
@@ -207,7 +216,12 @@ describe('cambiarla mientras está abierta', () => {
     texto.value = 'un texto distinto del primero';
     texto.dispatchEvent(new Event('input', { bubbles: true }));
     document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(document.querySelector('dl.metricas')?.textContent).toContain('/29'));
+    await vi.waitFor(() => expect(document.querySelector('#propia-texto')).toBeNull());
+    boton('Cerrar').click();
+    await tick();
+    boton('Volver a «Mi lección»').click();
+    await tick();
+    expect(textoMostrado()).toBe('un texto distinto del primero');
   });
 
   it('practicar desde el panel lo cierra y abre la lección', async () => {
@@ -217,47 +231,48 @@ describe('cambiarla mientras está abierta', () => {
     await vi.waitFor(() => expect(titulo()).toBe('Mi lección'));
     expect(document.querySelector('dialog#panel-dialogo')).toBeNull();
   });
-
-  it('un identificador sin lección no se abre aunque llegue por el selector', async () => {
-    await abrir();
-    await elegir('propia:fantasma');
-    expect(titulo()).toBe(catalogo.primera.title);
-  });
 });
 
 describe('borrar el progreso', () => {
   it('conserva las lecciones vivas', async () => {
     await abrir([propia()]);
-    boton('Progreso').click();
-    await tick();
+    await abrirEsteEquipo();
     boton('Borrar progreso').click();
     flushSync();
-    expect(document.body.textContent).toContain('Tus lecciones se conservan');
+    expect(document.querySelector('.borrar .confirmacion')?.textContent).toContain('Las lecciones que hayas escrito se conservan');
     boton('Sí, borrar').click();
     await vi.waitFor(() => expect(sesiones()).toEqual([]));
     expect(JSON.parse(localStorage.getItem('libretype.lecciones')!).map((l: LeccionPropia) => l.id)).toEqual(['propia:mia']);
-    await vi.waitFor(() => expect(selector().querySelector('option[value="propia:mia"]')).not.toBeNull());
+    // Se queda en el panel, que es donde se dice, con el foco en su título.
+    await vi.waitFor(() => expect(document.querySelector('.borrar [role="status"]')?.textContent)
+      .toContain('Progreso borrado. Tus lecciones siguen aquí'));
+    expect(document.activeElement?.tagName).toBe('H2');
+    boton('Cerrar').click();
+    await tick();
+    // Debajo está Inicio, sin lección cero: ya se sabe dónde van las manos.
+    expect(document.querySelector('.inicio')).not.toBeNull();
+    await elegirPropia('Mi lección');
+    expect(titulo()).toBe('Mi lección');
   });
 });
 
 describe('restaurar una copia con la aplicación entera', () => {
   async function restaurar(): Promise<void> {
-    boton('Progreso').click();
-    await tick();
+    await abrirEsteEquipo();
     const copia = JSON.stringify({
       version: 1, creadaEn: AHORA, sesiones: [{ ...SESION, ppm: 77 }], teclas: {},
     });
     const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(input, 'files', { configurable: true, value: [new File([copia], 'c.json')] });
     input.dispatchEvent(new Event('change', { bubbles: true }));
-    await vi.waitFor(() => expect(boton('Sí, importar')).toBeDefined());
-    boton('Sí, importar').click();
+    await vi.waitFor(() => expect(boton('Sustituir lo que hay')).toBeDefined());
+    boton('Sustituir lo que hay').click();
   }
 
   it('el panel sigue abierto y dice que ha ido bien', async () => {
     await abrir();
     await restaurar();
-    await vi.waitFor(() => expect(document.querySelector('.progreso')?.textContent).toContain('importada con éxito'));
+    await vi.waitFor(() => expect(document.querySelector('.datos')?.textContent).toContain('importada con éxito'));
     expect(document.querySelector<HTMLDialogElement>('#panel-dialogo')?.open).toBe(true);
     expect(sesiones()[0].ppm).toBe(77);
   });
@@ -271,21 +286,20 @@ describe('restaurar una copia con la aplicación entera', () => {
     dialogo.dispatchEvent(new Event('cancel', { cancelable: true }));
     flushSync();
     expect(dialogo.open).toBe(true);
-    await vi.waitFor(() => expect(document.querySelector('.progreso')?.textContent).toContain('importada con éxito'));
+    await vi.waitFor(() => expect(document.querySelector('.datos')?.textContent).toContain('importada con éxito'));
     expect(boton('Cerrar').disabled).toBe(false);
   });
 
   it('una copia dañada se explica en español y no toca nada', async () => {
     await abrir();
-    boton('Progreso').click();
-    await tick();
+    await abrirEsteEquipo();
     const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(input, 'files', { configurable: true, value: [new File(['{"sesiones":[],"teclas":[1]}'], 'c.json')] });
     input.dispatchEvent(new Event('change', { bubbles: true }));
-    await vi.waitFor(() => expect(boton('Sí, importar')).toBeDefined());
-    boton('Sí, importar').click();
-    await vi.waitFor(() => expect(document.querySelector('[role="alert"].aviso')?.textContent).toContain('dañados'));
-    expect(document.querySelector('[role="alert"].aviso')?.textContent).not.toMatch(/iterable/);
+    await vi.waitFor(() => expect(document.querySelector('.copias [role="alert"]')?.textContent).toContain('dañados'));
+    expect(document.querySelector('.copias [role="alert"]')?.textContent).not.toMatch(/iterable/);
+    // Se sabe al elegirlo: no se llega a preguntar.
+    expect(document.querySelector('.copias .confirmacion')).toBeNull();
     expect(sesiones()).toHaveLength(1);
   });
 });
@@ -352,6 +366,7 @@ describe('reiniciar', () => {
     // texto (el revisado a mano) y los totales se puedan comparar.
     const otra = [{ ...SESION, leccion: 'practica-continua' }];
     await abrir([], undefined, otra);
+    await elegir(catalogo.primera.id);
     const limpio = await completarPrimera();
     await unmount(app!);
     app = null;
@@ -359,12 +374,79 @@ describe('reiniciar', () => {
     localStorage.removeItem('libretype.teclas');
 
     await abrir([], undefined, otra);
+    await elegir(catalogo.primera.id);
     // Los intentos van a la tecla del carácter objetivo, no a la `q` pulsada.
     await teclear('qqqq');
     expect(totalIntentos()).toBe(0); // Todavía nada en disco: el dominio se guarda al terminar.
-    porEtiqueta('Reiniciar esta lección').click();
-    await tick();
+    await desdePausa('Empezar de nuevo');
     expect(await completarPrimera()).toBe(limpio);
+  });
+});
+
+describe('perder un intento', () => {
+  const pausa = () => document.querySelector('.pausa-cartel');
+  const LARGO = 25;
+
+  it.each([
+    ['«Inicio»', () => boton('Inicio').click(), '¿Lo dejamos aquí?', 'Salir al inicio'],
+    ['«Empezar de nuevo»', () => void desdePausa('Empezar de nuevo'), '¿Empezamos de nuevo?', 'Empezar de nuevo'],
+  ])('con mucho escrito, %s pregunta con el foco en no perder nada', async (_n, pulsar, pregunta, confirmar) => {
+    await abrir();
+    await elegir(catalogo.primera.id);
+    const escrito = textoMostrado().slice(0, LARGO);
+    await teclear(escrito);
+    pulsar();
+    await vi.waitFor(() => expect(pausa()?.querySelector('h2')?.textContent?.trim()).toBe(pregunta));
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Seguir practicando'));
+
+    // Lo seguro devuelve al texto con todo lo escrito.
+    boton('Seguir practicando').click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('textarea.capture')));
+    expect(document.querySelector<HTMLTextAreaElement>('textarea.capture')!.value).toBe(escrito);
+
+    pulsar();
+    await vi.waitFor(() => expect(pausa()?.querySelector('h2')?.textContent?.trim()).toBe(pregunta));
+    boton(confirmar, pausa()!).click();
+    await tick();
+    expect(pausa()).toBeNull();
+    expect(document.querySelector('.inicio') !== null).toBe(confirmar === 'Salir al inicio');
+    expect(sesiones()).toHaveLength(1);
+  });
+
+  it('con poco escrito sale directo', async () => {
+    await abrir();
+    await elegir(catalogo.primera.id);
+    await teclear(textoMostrado().slice(0, 5));
+    boton('Inicio').click();
+    await tick();
+    expect(document.querySelector('.inicio')).not.toBeNull();
+  });
+
+  it('cambiar de ventana pausa con el foco en «Seguir», y no pisa una pregunta', async () => {
+    await abrir();
+    await elegir(catalogo.primera.id);
+    await teclear(textoMostrado().slice(0, LARGO));
+    window.dispatchEvent(new Event('blur'));
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Seguir'));
+    boton('Salir al inicio').click();
+    await tick();
+    window.dispatchEvent(new Event('blur'));
+    await tick();
+    expect(pausa()?.textContent).toContain('Esta práctica no se guardará.');
+  });
+
+  it('Esc en la tarjeta sigue, pero mantenido no: pausaría y seguiría sin parar', async () => {
+    await abrir();
+    await elegir(catalogo.primera.id);
+    botonPausar().click();
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Seguir'));
+    const esc = (repeat: boolean) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, repeat }));
+    esc(true);
+    await tick();
+    expect(pausa()).not.toBeNull();
+    esc(false);
+    await tick();
+    expect(pausa()).toBeNull();
   });
 });
 
@@ -396,7 +478,7 @@ describe('texto propio', () => {
     await abrir();
     await empezarCon('hola mundo');
     await teclear('ho');
-    porEtiqueta('Pausar lección').click();
+    botonPausar().click();
     await tick();
     boton('Cambiar texto').click();
     await tick();
@@ -410,7 +492,34 @@ describe('texto propio', () => {
     const campo = document.querySelector<HTMLTextAreaElement>('textarea.capture')!;
     expect(campo.disabled).toBe(false);
     expect(document.activeElement).toBe(campo);
-    expect(porEtiqueta('Pausar lección')).not.toBeNull();
+    expect(botonPausar().disabled).toBe(false);
+  });
+});
+
+describe('el último texto propio', () => {
+  it('sobrevive a cerrar la aplicación, y «Borrar progreso» se lo lleva', async () => {
+    await abrir();
+    await elegir('propio');
+    const editor = () => document.querySelector<HTMLTextAreaElement>('#texto-propio-input')!;
+    editor().value = 'querida Carmen';
+    editor().dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    await unmount(app!);
+    document.body.replaceChildren();
+
+    await abrir();
+    await elegir('propio');
+    expect(editor().value).toBe('querida Carmen');
+
+    await abrirEsteEquipo();
+    boton('Borrar progreso').click();
+    flushSync();
+    boton('Sí, borrar').click();
+    await vi.waitFor(() => expect(document.querySelector('.borrar [role="status"]')?.textContent).toContain('Progreso borrado'));
+    boton('Cerrar').click();
+    await tick();
+    await elegir('propio');
+    expect(editor().value).toBe('');
   });
 });
 
@@ -483,6 +592,21 @@ describe('repasar «Antes de empezar»', () => {
     await vi.waitFor(() => expect(titulo()).toBe('Mi lección'));
     expect(prefs().ultimaLeccion).toBe('propia:mia');
   });
+
+  it('si la última abierta ya está superada, lleva a la que toca, como dice Inicio', async () => {
+    const { lecciones } = catalogo.principal;
+    localStorage.setItem('libretype.sesiones', JSON.stringify(lecciones.slice(0, 6).map((l) => ({ ...SESION, leccion: l.id, pctAcierto: 95 }))));
+    guardar({ ...POR_DEFECTO, tono: 'sobrio', ultimaLeccion: lecciones[0].id });
+    app = mount(App, { target: document.body });
+    await vi.waitFor(() => expect(document.querySelector('.inicio')).not.toBeNull());
+    await elegir('cero');
+    for (let b; (b = boton('Siguiente') ?? boton('Saltar esta comprobación'));) { b.click(); await tick(); }
+    boton('Volver a tu lección').click();
+    // Es nueva: primero enseña sus teclas.
+    await vi.waitFor(() => expect(document.querySelector('.presentacion')).not.toBeNull());
+    await saltarPresentacion();
+    expect(titulo()).toBe(lecciones[6].title);
+  });
 });
 
 describe('datos dañados en disco', () => {
@@ -491,14 +615,16 @@ describe('datos dañados en disco', () => {
     ['libretype.sesiones', '{}'],
     ['libretype.sesiones', '[{}]'],
     ['libretype.teclas', '[["KeyA",null]]'],
-  ])('%s = %s: arranca y Progreso se abre', async (clave, valor) => {
+  ])('%s = %s: arranca y se puede traer una copia', async (clave, valor) => {
     guardar({ ...POR_DEFECTO, tono: 'sobrio' });
     localStorage.setItem(clave, valor);
     app = mount(App, { target: document.body });
-    await vi.waitFor(() => expect(selector().disabled).toBe(false));
-    boton('Progreso').click();
+    await vi.waitFor(() => expect(document.querySelector('.inicio, .cero')).not.toBeNull());
+    // Sin ninguna sesión legible, la primera vez: lección cero, y las copias por el enlace.
+    await irAInicio();
+    boton('Trae tu copia de seguridad').click();
     await tick();
-    expect(document.querySelector('.progreso')).not.toBeNull();
+    expect(document.querySelector('.datos')).not.toBeNull();
   });
 });
 
@@ -511,7 +637,7 @@ describe('«Gestionar» desde Progreso', () => {
     localStorage.setItem('libretype.lecciones', JSON.stringify([propia()]));
     guardar({ ...POR_DEFECTO, tono: 'sobrio' });
     app = mount(App, { target: document.body });
-    await vi.waitFor(() => expect(selector().disabled).toBe(false));
+    await vi.waitFor(() => expect(document.querySelector('.inicio, .cero')).not.toBeNull());
     boton('Progreso').click();
     flushSync();
     await vi.waitFor(() => expect(boton('Gestionar')).toBeTruthy());
@@ -524,19 +650,20 @@ describe('«Gestionar» desde Progreso', () => {
 });
 
 describe('refuerzo abandonado', () => {
-  it('al pasar a otro modo desaparece del selector en vez de quedar como opción muerta', async () => {
+  it('al pasar a otro modo no queda nada de él', async () => {
     localStorage.setItem('libretype.teclas', JSON.stringify([
       ['KeyA', { intentos: 30, aciertos: 10, msTotal: 30000 }],
       ['KeyS', { intentos: 30, aciertos: 12, msTotal: 30000 }],
     ]));
     await abrir();
     boton('Progreso').click();
-    await vi.waitFor(() => expect(boton('Practicar las teclas que más cuestan')).toBeTruthy());
-    boton('Practicar las teclas que más cuestan').click();
-    const opcion = (): Element | null => selector().querySelector('option[value="refuerzo"]');
-    await vi.waitFor(() => expect(opcion()).not.toBeNull());
+    await vi.waitFor(() => expect(boton('Practicar las que cuestan')).toBeTruthy());
+    boton('Practicar las que cuestan').click();
+    await vi.waitFor(() => expect(titulo()).toMatch(/^Practicar la/));
 
     await elegir('continua');
-    await vi.waitFor(() => expect(opcion()).toBeNull());
+    expect(titulo()).toBe('Repasar lo aprendido');
+    await elegir(catalogo.primera.id);
+    expect(titulo()).toBe(catalogo.primera.title);
   });
 });

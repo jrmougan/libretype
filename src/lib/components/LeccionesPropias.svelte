@@ -158,6 +158,16 @@
     void enfocar(`[data-borrar="${id}"]`);
   }
 
+  /**
+   * Con la pregunta de borrar abierta, Escape la cancela a ella y no cierra el panel.
+   * Cancelar la tecla es lo que evita que el diálogo se cierre también.
+   */
+  function alPulsar(e: KeyboardEvent): void {
+    if (e.key !== 'Escape' || e.defaultPrevented || confirmarBorrado === null) return;
+    e.preventDefault();
+    cancelarBorrado(confirmarBorrado);
+  }
+
   /** Sustituye en la lista completa, que incluye las lápidas. */
   function conCambios(cambiadas: readonly LeccionPropia[]): LeccionPropia[] {
     const ids = new Set(cambiadas.map((l) => l.id));
@@ -289,6 +299,8 @@
   }
 </script>
 
+<svelte:window onkeydown={alPulsar} />
+
 <div class="propias" bind:this={raiz}>
   <!-- Siempre en el DOM: un lector de pantalla solo anuncia cambios en una región
        que ya existía, no una que aparece de golpe. -->
@@ -303,7 +315,7 @@
   {#if modo === 'lista'}
     <p class="note">
       Lecciones con el texto que tú quieras. Son para practicar a tu ritmo: no
-      desbloquean el temario ni hacen que el teclado retire letras.
+      abren lecciones de tu camino ni quitan letras del teclado.
     </p>
 
     <div class="fila">
@@ -336,7 +348,7 @@
             <p class="note">
               {[
                 `${contar(l.texto)} caracteres`,
-                marca && `${marca.intentos} ${marca.intentos === 1 ? 'intento' : 'intentos'}`,
+                marca && `${marca.intentos} ${marca.intentos === 1 ? 'práctica' : 'prácticas'}`,
                 marca && marca.mejorPpm > 0 && `mejor ${marca.mejorPpm} ppm`,
               ].filter(Boolean).join(' · ')}
             </p>
@@ -346,7 +358,7 @@
             {/if}
             {#if confirmarBorrado === l.id}
               <div class="confirmar" role="group" aria-label={`Confirmar borrado de ${l.titulo}`}>
-                <p>¿Borrar «{l.titulo}»? Su texto se perderá. Tus intentos seguirán en Progreso, con este nombre, hasta que borres el progreso.</p>
+                <p>¿Borrar «{l.titulo}»? Su texto se perderá. Lo que has practicado con ella seguirá en Progreso, con este nombre, hasta que borres el progreso.</p>
                 <div class="fila">
                   <button class="peligro" onclick={() => borrar(l)}>Sí, borrar</button>
                   <button class="cancelar" onclick={() => cancelarBorrado(l.id)}>No, conservarla</button>

@@ -96,7 +96,7 @@ describe('Perfiles.svelte', () => {
     boton('Borrar', fila(2)).click();
     await tick();
     const confirmacion = document.querySelector('.confirmar-borrado')!;
-    expect(confirmacion.textContent).toMatch(/sesiones, sus teclas aprendidas y sus lecciones/);
+    expect(confirmacion.textContent).toMatch(/prácticas, sus teclas aprendidas y sus lecciones/);
     expect(confirmacion.textContent).toContain('no se puede deshacer');
     await vi.waitFor(() => expect(document.activeElement).toBe(boton('Cancelar', confirmacion)));
     expect(onBorrar).not.toHaveBeenCalled();
@@ -121,6 +121,30 @@ describe('Perfiles.svelte', () => {
     expect(document.querySelector<HTMLInputElement>('#alias-nuevo-perfil')?.value).toBe('');
   });
 
+  it('con otra persona al lado, pide el nombre de quien se llama «Principal»; al ya nombrado, no', async () => {
+    const { onRenombrar } = montar({ activo: 1 });
+    const anadir = async () => {
+      const campo = document.querySelector<HTMLInputElement>('#alias-nuevo-perfil')!;
+      escribir(campo, 'Luis');
+      enviar(campo.form!);
+      await vi.waitFor(() => expect(document.querySelector('[role="status"]')?.textContent).toBe('Perfil «Luis» creado.'));
+      await tick();
+    };
+    await anadir();
+    const suyo = document.querySelector<HTMLInputElement>('#alias-editado')!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(suyo));
+    expect(suyo.value).toBe('');
+    expect(document.getElementById(suyo.getAttribute('aria-describedby')!)?.textContent).toContain('quién practicaba hasta ahora');
+    escribir(suyo, 'Carmen');
+    enviar(suyo.form!);
+    await vi.waitFor(() => expect(onRenombrar).toHaveBeenCalledWith(1, 'Carmen'));
+
+    await unmount(componente!);
+    montar({ perfiles: [{ ...PERFILES[0], alias: 'Carmen' }, PERFILES[1]] });
+    await anadir();
+    expect(document.querySelector('#alias-editado')).toBeNull();
+  });
+
   it('si crear falla, lo dice y deja lo escrito', async () => {
     montar({ onCrear: vi.fn(async () => { throw new Error('Escribe un nombre o un alias para el perfil.'); }) });
     const campo = document.querySelector<HTMLInputElement>('#alias-nuevo-perfil')!;
@@ -141,7 +165,7 @@ describe('QuienPractica.svelte', () => {
   it('enseña un botón grande por perfil y el foco empieza en el primero', () => {
     montar();
     const botones = [...document.querySelectorAll<HTMLButtonElement>('button.perfil')];
-    expect(botones.map((b) => b.textContent)).toEqual(['Principal', 'Ana']);
+    expect(botones.map((b) => b.textContent)).toEqual(['Principal, quien ya practicaba en este equipo', 'Ana']);
     expect(document.activeElement).toBe(botones[0]);
   });
 

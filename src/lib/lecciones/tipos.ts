@@ -19,10 +19,41 @@ export interface Lesson {
   /**
    * Frases completas con las que componer los intentos siguientes, para las
    * lecciones en las que las palabras sueltas no sirven (mayúsculas, signos,
-   * cifras). Solo usan teclas ya enseñadas; `garantias.ts` lo comprueba. Sin
+   * cifras). Se pegan unas detrás de otras, así que cada una acaba en su signo o,
+   * donde la puntuación no se ha enseñado, es un grupo de nombres propios. Solo usan
+   * teclas ya enseñadas; `garantias.ts` comprueba las dos cosas. Sin
    * ellas, una lección que ya no estrena letras conserva siempre su texto.
    */
   frases?: readonly string[];
+}
+
+/**
+ * Un tramo del curso con nombre, para que el camino no sea una lista de dieciséis.
+ * Solo sirve para orientarse: no cambia el orden ni lo que se desbloquea.
+ */
+export interface Etapa {
+  titulo: string;
+  /**
+   * Identificador de su primera lección. Llega hasta donde empiece la etapa siguiente,
+   * así que una lección nueva al final del curso cae sola en la última.
+   */
+  desde: string;
+}
+
+/**
+ * Una parte de la prueba «Busca tu punto de partida». Su texto está escrito a mano:
+ * superarla da por superadas todas sus lecciones, así que tiene que tocar de verdad lo
+ * que enseñan. `garantias.ts` lo comprueba en cualquier curso.
+ */
+export interface ParteColocacion {
+  titulo: string;
+  /**
+   * Última lección que cubre. Empieza donde acaba la parte anterior, y la última parte
+   * llega al final del curso: al añadirle una lección hay que ampliarla.
+   */
+  hasta: string;
+  /** Frases o listas completas, de 12 a 18 palabras, solo con lo enseñado hasta ahí. */
+  texto: string;
 }
 
 /**
@@ -41,8 +72,8 @@ export interface Curso {
   /** Palabras extra para el refuerzo de teclas, aparte de las de las lecciones. */
   palabrasRefuerzo?: readonly string[];
   /**
-   * Las palabras más frecuentes del idioma, de más a menos, para las tandas de
-   * fluidez. Sin ellas, la fluidez usa el vocabulario acumulado.
+   * Las palabras más frecuentes del idioma, de más a menos, para coger
+   * soltura (`fluidez.ts`). Sin ellas, se usa el vocabulario de las lecciones.
    */
   frecuentes?: readonly string[];
   /** Pares de letras que más se encadenan; cada uno se practica con palabras de `frecuentes`. */
@@ -53,4 +84,8 @@ export interface Curso {
    * dos garantías se aplican a todo el curso.
    */
   finAlfabeto?: string;
+  /** Las etapas, en orden. Sin ellas, el camino enseña el curso seguido. */
+  etapas?: readonly Etapa[];
+  /** Las partes de la prueba de nivel, en orden. Sin ellas, hay una por lección. */
+  colocacion?: readonly ParteColocacion[];
 }

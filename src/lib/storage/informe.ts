@@ -8,7 +8,7 @@
  * Lo que se enseña y lo que no, a propósito:
  *
  * - **Evolución de cada uno contra sí mismo**: lecciones superadas, teclas que
- *   ya escribe sin mirar, constancia y precisión semana a semana.
+ *   ya le salen con soltura, constancia y precisión semana a semana.
  * - **Sin clasificaciones**: la tabla de la clase va por orden alfabético y no
  *   se puede ordenar por velocidad, ni lleva velocidad. Comparar alumnos por
  *   rapidez es la meta de rendimiento que el resto de la app evita.
@@ -18,11 +18,12 @@
  *   panel de progreso; tampoco los textos libres ni las tandas de fluidez. Sí
  *   cuentan como práctica: días, ejercicios y tiempo.
  */
-import { DOMINADA, mapaDeDominio, type EstadoTecla } from '../keyboard/dominio';
+import type { EstadoTecla } from '../keyboard/dominio';
 import { catalogo as catalogoApp, type Catalogo } from '../lecciones/catalogo';
 import { cuentaParaMarcaGlobal } from '../lecciones/ids';
 import { charDeCodigo } from '../refuerzo';
 import { combinarTeclas, mismoAlias, parsearCopiaSeguridad, sesionesQueFaltan } from './almacen';
+import { teclasConSoltura } from './comparacion';
 import { leccionesSuperadas } from './objetivos';
 import { lunesDe, type Sesion } from './progreso';
 
@@ -60,8 +61,8 @@ export interface InformeAlumno {
   cursos: CursoInforme[];
   superadas: number;
   totalLecciones: number;
-  /** Caracteres de las teclas que ya escribe sin mirar. */
-  teclasSinMirar: string[];
+  /** Caracteres de las teclas que ya le salen con soltura. */
+  teclasConSoltura: string[];
   semanas: SemanaInforme[];
 }
 
@@ -93,7 +94,6 @@ export function resumirAlumno(
 
   // Solo el catálogo: una lección propia con cien por cien no supera nada.
   const superadas = leccionesSuperadas(ordenadas, catalogo);
-  const dominio = mapaDeDominio(teclas);
 
   return {
     alias,
@@ -108,9 +108,8 @@ export function resumirAlumno(
     })),
     superadas: catalogo.lecciones.filter((l) => superadas.has(l.id)).length,
     totalLecciones: catalogo.lecciones.length,
-    teclasSinMirar: [...dominio]
-      .filter(([, d]) => d >= DOMINADA)
-      .map(([code]) => charDeCodigo(code))
+    teclasConSoltura: teclasConSoltura(teclas)
+      .map((code) => charDeCodigo(code))
       .sort((a, b) => a.localeCompare(b, 'es')),
     semanas: [...porSemana].sort(([a], [b]) => (a < b ? -1 : 1)).map(([semana, s]) => ({
       semana,

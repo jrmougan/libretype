@@ -7,9 +7,10 @@ import type { Layout } from '../keyboard/layouts';
 import type { EjercicioRefuerzo } from '../refuerzo';
 import { objetivoLeccion } from '../storage/objetivos';
 import { catalogo as catalogoApp, type Catalogo } from './catalogo';
-import { tramoDe } from './colocacion';
+import type { Parte } from './colocacion';
 import { explicacionFluidez } from './fluidez';
-import { esIdPropio, ID_FLUIDEZ, ID_PRACTICA_CONTINUA, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_TEXTO_PROPIO } from './ids';
+import { nombreModo } from './modos';
+import { esIdPropio, ID_CALENTAMIENTO, ID_COLOCACION, ID_FLUIDEZ, ID_PRACTICA_CONTINUA, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_TEXTO_PROPIO } from './ids';
 import { activas, problemasDeTexto, type LeccionPropia } from './personalizadas';
 
 export interface Ejercicio {
@@ -20,10 +21,6 @@ export interface Ejercicio {
   titulo: string;
   texto: string;
   explicacion: string;
-  /** Vacío si el dato no aplica: solo lo tiene lo que sigue el temario. */
-  cobertura: string;
-  /** El idioma al que se refiere la cobertura; vacío si no hay cobertura. */
-  idioma: string;
 }
 
 export type Seleccion =
@@ -33,17 +30,18 @@ export type Seleccion =
    * temario: una lección del alumno es siempre su texto.
    */
   | { tipo: 'leccion'; id: string; texto?: string | null; intento?: number }
+  /** Las teclas nuevas de esa lección, antes de su texto (`calentamiento.ts`). */
+  | { tipo: 'calentamiento'; id: string; texto: string }
   | { tipo: 'refuerzo'; ejercicio: EjercicioRefuerzo }
-  | { tipo: 'continua'; hasta: string; texto: string; intento: number }
-  /** Una tanda de fluidez. `referencia` es el ritmo de las tandas anteriores, o null. */
+  | { tipo: 'continua'; texto: string; intento: number }
+  /** Coger soltura. `referencia` es el ritmo de las prácticas anteriores, o null. */
   | { tipo: 'fluidez'; texto: string; intento: number; referencia: number | null }
-  /** Un tramo de la prueba de colocación: palabras de esa lección. `tramo` empieza en 1. */
-  | { tipo: 'colocacion'; id: string; tramo: number }
+  /** Una parte de «Busca tu punto de partida». `numero` empieza en 1. */
+  | { tipo: 'colocacion'; parte: Parte; numero: number; total: number; repetida: boolean }
   | { tipo: 'libre'; texto: string; intento: number };
 
-/** En español el separador decimal es la coma, no el punto. */
-export const formatearPct = (n: number): string =>
-  n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+/** El repaso lleva oraciones en cuanto se ha enseñado a acabarlas. */
+export const traeFrases = (texto: string): boolean => /[.?!]/.test(texto);
 
 const SIN_DESCRIPCION = 'Una lección tuya, para practicar a tu ritmo.';
 
@@ -60,53 +58,52 @@ export function ejercicioDe(
         titulo: s.ejercicio.titulo,
         texto: s.ejercicio.text,
         explicacion: s.ejercicio.focus,
-        cobertura: '',
-        idioma: '',
       };
-    case 'continua': {
-      const hasta = catalogo.leccion(s.hasta) ?? catalogo.primera;
+    case 'calentamiento':
+      return {
+        clave: `calentamiento:${s.id}:${s.texto}`,
+        idSesion: ID_CALENTAMIENTO,
+        titulo: (catalogo.leccion(s.id) ?? catalogo.primera).title,
+        texto: s.texto,
+        explicacion: 'Un calentamiento corto para que los dedos conozcan las teclas. Aquí no se mide nada.',
+      };
+    case 'continua':
       return {
         clave: `continua:${s.intento}`,
         idSesion: ID_PRACTICA_CONTINUA,
-        titulo: 'Práctica continua',
+        titulo: nombreModo('continua'),
         texto: s.texto,
-        explicacion: `Vocabulario acumulado hasta la lección ${catalogo.indiceEnCurso(hasta.id) + 1}: ${hasta.title}.`,
-        cobertura: formatearPct(hasta.cobertura),
-        idioma: catalogo.cursoDe(hasta.id)?.idioma ?? '',
+        // Antes de «Puntuación» no hay frases que repasar: se dice lo que trae este texto.
+        explicacion: traeFrases(s.texto)
+          ? 'Palabras y alguna frase entera, con lo que ya conoces.'
+          : 'Palabras mezcladas con las teclas que ya conoces.',
       };
-    }
     case 'fluidez':
       return {
         clave: `fluidez:${s.intento}`,
         idSesion: ID_FLUIDEZ,
-        titulo: 'Fluidez',
+        titulo: nombreModo('fluidez'),
         texto: s.texto,
         explicacion: explicacionFluidez(s.referencia),
-        cobertura: '',
-        idioma: '',
       };
-    case 'colocacion': {
-      const leccion = catalogo.leccion(s.id) ?? catalogo.primera;
+    case 'colocacion':
       return {
-        clave: `colocacion:${leccion.id}`,
-        // Una sesión normal de esa lección: es lo que la abre, sin mecanismo aparte.
-        idSesion: leccion.id,
-        titulo: `Prueba de colocación · ${leccion.title}`,
-        texto: tramoDe(leccion),
-        explicacion: `Tramo ${s.tramo}: palabras de la lección «${leccion.title}». Sin prisa: aquí no cuenta la velocidad.`,
-        cobertura: '',
-        idioma: '',
+        clave: `colocacion:${s.numero}:${s.repetida ? 2 : 1}`,
+        // No llega al histórico: al superarla se guarda una sesión por lección cubierta.
+        idSesion: ID_COLOCACION,
+        // En el título y no solo en la explicación, que con la letra grande se pliega.
+        // Con espacios duros: ahí parte en dos líneas, y «Parte» no se separa de su número.
+        titulo: `Busca tu punto de partida · Parte\u00a0${s.numero}\u00a0de\u00a0${s.total}`,
+        texto: s.parte.texto,
+        explicacion: `${s.parte.titulo}. Escribe sin prisa: aquí no cuenta la velocidad.`,
       };
-    }
     case 'libre':
       return {
         clave: `libre:${s.intento}`,
         idSesion: ID_TEXTO_PROPIO,
-        titulo: 'Texto propio',
+        titulo: nombreModo('propio'),
         texto: s.texto,
-        explicacion: 'Práctica libre con tu propio texto.',
-        cobertura: '',
-        idioma: '',
+        explicacion: 'Escribes tu propio texto, a tu ritmo.',
       };
     case 'leccion': {
       if (esIdPropio(s.id)) {
@@ -119,8 +116,6 @@ export function ejercicioDe(
             titulo: propia.titulo,
             texto: propia.texto,
             explicacion: propia.descripcion || SIN_DESCRIPCION,
-            cobertura: '',
-            idioma: '',
           };
         }
       }
@@ -132,8 +127,6 @@ export function ejercicioDe(
         titulo: leccion.title,
         texto: generado ?? leccion.text,
         explicacion: objetivoLeccion(leccion.focus),
-        cobertura: formatearPct(leccion.cobertura),
-        idioma: catalogo.cursoDe(leccion.id)?.idioma ?? '',
       };
     }
   }
@@ -147,6 +140,24 @@ export function propiaPracticable(
 ): boolean {
   const l = activas(propias).find((x) => x.id === id);
   return l !== undefined && problemasDeTexto(l.texto, layout).length === 0;
+}
+
+/**
+ * Hasta qué lección llegan «Repasar lo aprendido» y «Coger soltura»: la última que ya se
+ * ha hecho, no la que toca, que aún no ha enseñado sus teclas a nadie. La primera, si no
+ * hay ninguna. `practicadas` son las que tienen alguna sesión, superada o no.
+ */
+export function ultimaConocida(
+  practicadas: ReadonlySet<string>,
+  superadas: ReadonlySet<string>,
+  cursoId?: string,
+  catalogo: Catalogo = catalogoApp,
+): string {
+  const curso = catalogo.cursos.find((c) => c.id === cursoId) ?? catalogo.principal;
+  // Con un histórico antiguo puede haber alguna practicada y aún cerrada: no se ofrece.
+  return (curso.lecciones.findLast(
+    (l) => practicadas.has(l.id) && catalogo.estaDesbloqueada(l.id, superadas),
+  ) ?? curso.lecciones[0]).id;
 }
 
 /**

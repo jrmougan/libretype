@@ -8,8 +8,7 @@
    * `aria-hidden`: repetirlo sería anunciar cada pulsación dos veces.
    *
    * El color del dedo nunca va solo: el título lo nombra en texto, y en la
-   * tarjeta de manos la barra del dedo activo lleva además contorno y opacidad
-   * completa.
+   * tarjeta de manos el dedo activo lleva además contorno grueso.
    *
    * Orden de sacrificio dentro de la fila de pista (de lo primero que se va a
    * lo último), para que el teclado conserve su suelo al 200%:
@@ -23,7 +22,10 @@
    *    el teclado, y la región `aria-live` de Drill lo dice siempre.
    * 4. El título se queda siempre: nombra la tecla y el dedo.
    */
-  import { FINGER_NAMES, type Finger, type KeyStep } from '../keyboard/layouts';
+  import type { Finger, KeyStep } from '../keyboard/layouts';
+  import Manos, { dedosDeMano, type DedoMano } from './Manos.svelte';
+  import { modificadorDe, pistaDe } from '../keyboard/pista';
+  import RotuloTecla from './RotuloTecla.svelte';
 
   interface Props {
     /** Tecla que toca pulsar, o null si la lección ha terminado. */
@@ -33,83 +35,73 @@
      * vocal de la tilde). Se dibuja después de la flecha, en discontinuo.
      */
     despues?: KeyStep | null;
+    /** El carácter de la lección: en una tilde no es el de la tecla que toca. */
+    caracter?: string | null;
+    /** Caracteres equivocados seguidos aquí: cambia la frase, nunca el alto. */
+    seguidos?: number;
+    /** Bloq Mayús está puesto: hasta quitarlo no hay otra pista que dar. */
+    bloqMayus?: boolean;
     /** Poco alto disponible (letra grande): se pliega la tarjeta de manos. */
     compacta?: boolean;
   }
 
-  let { paso, despues = null, compacta = false }: Props = $props();
-
-  /** Las manos de izquierda a derecha, con la altura relativa de cada dedo. */
-  const MANOS: { dedo: Finger; alto: number }[] = [
-    { dedo: 'l-pinky', alto: 0.62 },
-    { dedo: 'l-ring', alto: 0.86 },
-    { dedo: 'l-middle', alto: 1 },
-    { dedo: 'l-index', alto: 0.9 },
-    { dedo: 'thumb', alto: 0.5 },
-    { dedo: 'r-index', alto: 0.9 },
-    { dedo: 'r-middle', alto: 1 },
-    { dedo: 'r-ring', alto: 0.86 },
-    { dedo: 'r-pinky', alto: 0.62 },
-  ];
+  let {
+    paso, despues = null, caracter = null, seguidos = 0, bloqMayus = false, compacta = false,
+  }: Props = $props();
 
   const dedoVar = (f: Finger) => `var(--finger-${f})`;
 
   const esEspacio = $derived(paso?.char === ' ');
   const teja = $derived(esEspacio ? 'Espacio' : (paso?.char ?? ''));
 
-  const titulo = $derived.by(() => {
-    if (!paso) return '';
-    const dedo = FINGER_NAMES[paso.finger];
-    if (paso.dead) return `Acento con el ${dedo}`;
-    if (esEspacio) return `Espacio con el ${dedo}`;
-    return `«${paso.char}» con el ${dedo}`;
-  });
-
-  const descripcion = $derived.by(() => {
-    if (!paso) return '';
-    const partes: string[] = [];
-    const mods = [paso.shift && 'Mayús', paso.altgr && 'AltGr'].filter(Boolean);
-    if (mods.length) {
-      partes.push(`Con ${mods.join(' y ')} ${mods.length > 1 ? 'pulsadas' : 'pulsada'}.`);
-    }
-    if (paso.dead) {
-      partes.push(despues
-        ? `Es un acento: no se verá nada hasta que pulses la ${despues.char}.`
-        : 'Es un acento: no se verá nada hasta la letra siguiente.');
-    }
-    return partes.join(' ');
-  });
+  const mod = $derived(paso && !bloqMayus ? modificadorDe(paso) : null);
+  const pista = $derived(pistaDe({ paso, despues, caracter, seguidos, bloqMayus, corta: compacta }));
+  /**
+   * Con poco ancho al 200%, «derecho» e «izquierdo» se abrevian antes que cortar la
+   * frase con puntos suspensivos, que se comía justo el dedo. Solo las largas.
+   */
+  const CORTO: Record<string, string> = { derecho: 'der.', izquierdo: 'izq.' };
+  const partes = $derived(pista.titulo.split(/(derecho|izquierdo)/));
+  const abreviable = $derived(compacta && (mod !== null || pista.titulo.length > 31));
+  /** Cuántas letras tiene que caber en la línea, enteras y con el lado abreviado. */
+  const largo = $derived(pista.titulo.length);
+  const largoCorto = $derived(abreviable
+    ? partes.reduce((n, p) => n + (CORTO[p] ?? p).length, 0) : largo);
+  /** El dedo de la letra y, si hay que mantener otra tecla, el que la mantiene. AltGr es
+      del pulgar derecho; el espacio, de cualquiera de los dos. */
+  const dedos = $derived<DedoMano[]>(
+    bloqMayus ? ['l-pinky']
+      : !paso ? []
+      : [...dedosDeMano(paso.finger), ...(!mod ? [] : mod.dedo === 'thumb' ? ['r-thumb' as const] : dedosDeMano(mod.dedo))],
+  );
 </script>
 
-<div class="pista" class:compacta aria-hidden="true">
+<div class={['pista', { compacta, 'con-modificador': mod !== null, bloqueada: bloqMayus }]} aria-hidden="true">
   {#if paso}
     <div class="tarjeta">
       <span class="tejas">
-        <span class="teja" class:larga={esEspacio} style:--dedo={dedoVar(paso.finger)}>{teja}</span>
-        {#if paso.dead && despues}
+        {#if bloqMayus}
+          <span class="teja larga" style:--dedo={dedoVar('l-pinky')}>Bloq Mayús</span>
+        {:else}
+          {#if mod}
+            <span class="teja larga" style:--dedo={dedoVar(mod.dedo)}>{mod.rotulo}</span>
+            <span class="flecha">+</span>
+          {/if}
+          <span class={['teja', { larga: esEspacio }]} style:--dedo={dedoVar(paso.finger)}><RotuloTecla texto={teja} /></span>
+        {/if}
+        {#if paso.dead && despues && !bloqMayus}
           <span class="flecha">→</span>
           <span class="teja despues" style:--dedo={dedoVar(despues.finger)}>{despues.char}</span>
         {/if}
       </span>
       <span class="textos">
-        <strong class="titulo">{titulo}</strong>
-        {#if descripcion}<span class="descripcion">{descripcion}</span>{/if}
+        <strong class={['titulo', { abreviable }]} style:--largo={largo} style:--largo-corto={largoCorto}>{#each partes as parte, n (n)}{#if CORTO[parte]}<span class="lado" data-corto={CORTO[parte]}>{parte}</span>{:else}{parte}{/if}{/each}</strong>
+        {#if pista.descripcion}<span class="descripcion">{pista.descripcion}</span>{/if}
       </span>
     </div>
 
     <div class="tarjeta manos">
-      <span class="barras">
-        {#each MANOS as m (m.dedo)}
-          <span
-            class="barra"
-            class:pulgar={m.dedo === 'thumb'}
-            class:activa={m.dedo === paso.finger}
-            data-dedo={m.dedo}
-            style:--dedo={dedoVar(m.dedo)}
-            style:--alto={m.alto}
-          ></span>
-        {/each}
-      </span>
+      <span class="dibujo"><Manos {dedos} encuadre="-38 -16 679 184" /></span>
       <span class="leyenda"><span>Izquierda</span><span>Derecha</span></span>
     </div>
   {:else}
@@ -125,12 +117,15 @@
     align-items: stretch;
     min-width: 0;
   }
+  /* Alto fijo, 68px a escala 100%: la frase cambia con cada tecla y con cada fallo,
+     y si la fila creciera el teclado saltaría. Lo que no ocupa se lo lleva él. */
+  .pista:not(.compacta) { height: calc(4.25rem * var(--ui-scale)); }
 
   .tarjeta {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-3);
     display: flex;
     align-items: center;
     gap: var(--space-3);
@@ -139,9 +134,10 @@
 
   .tejas { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 
-  /* 60px a escala 100%. */
+  /* 48px a escala 100%. */
   .teja {
-    --lado: calc(3.75rem * var(--ui-scale));
+    --lado: calc(3rem * var(--ui-scale));
+    --ajuste-acento: 0.8;
     min-width: var(--lado);
     height: var(--lado);
     padding: 0 var(--space-2);
@@ -152,14 +148,14 @@
     color: var(--on-finger);
     border-radius: var(--radius);
     font-family: var(--font-key);
-    font-size: calc(1.75rem * var(--ui-scale));
+    font-size: calc(1.625rem * var(--ui-scale));
     font-weight: 700;
     line-height: 1;
     /* El canto, del color del dedo oscurecido: el velo de --scrim va encima
        del color y funciona igual en claro que en oscuro. */
     box-shadow: 0 3px 0 var(--scrim), 0 3px 0 var(--dedo);
   }
-  .teja.larga { font-size: var(--text-base); }
+  .teja.larga { font-size: calc(1rem * var(--ui-scale)); }
 
   /* La vocal que completa la tilde: todavía no toca, así que va en hueco. */
   .teja.despues {
@@ -171,43 +167,23 @@
 
   .flecha { font-size: var(--text-lg); color: var(--fg-muted); }
 
-  .textos { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-  .titulo { font-size: calc(1.1875rem * var(--ui-scale)); line-height: 1.25; color: var(--fg); }
-  .descripcion { font-size: var(--text-base); line-height: 1.35; color: var(--fg-muted); }
+  .textos { display: flex; flex-direction: column; min-width: 0; }
+  .titulo { font-size: var(--text-md); line-height: 1.2; color: var(--fg); }
+  .descripcion { font-size: var(--text-sm); line-height: 1.25; color: var(--fg-muted); }
 
-  .manos { flex-direction: column; justify-content: flex-end; gap: var(--space-1); }
-
-  .barras {
-    display: flex;
-    align-items: flex-end;
-    gap: calc(0.25rem * var(--ui-scale));
-    /* 64px a escala 100%: la altura del dedo más largo. */
-    height: calc(4rem * var(--ui-scale));
-  }
-  .barra {
-    width: calc(1.125rem * var(--ui-scale));
-    height: calc(var(--alto) * 4rem * var(--ui-scale));
-    background: var(--dedo);
-    border-radius: var(--radius-chip);
-    opacity: 0.28;
-    box-sizing: border-box;
-  }
-  .barra.pulgar { width: calc(1.875rem * var(--ui-scale)); }
-  /* El dedo activo no se distingue solo por el color: opacidad completa y
-     contorno. */
-  .barra.activa {
-    opacity: 1;
-    outline: 3px solid var(--fg);
-    outline-offset: 1px;
-  }
-
+  /* El dibujo se lleva lo que deja la leyenda, y se corta por la palma: lo que importa
+     son los dedos. */
+  .manos { flex-direction: column; justify-content: flex-start; gap: 0; padding-block: calc(var(--space-1) / 2) 0; }
+  .dibujo { height: calc(3rem * var(--ui-scale)); width: calc(3rem * 679 / 184 * var(--ui-scale)); }
   .leyenda {
+    align-self: stretch;
     display: flex;
     justify-content: space-between;
-    gap: var(--space-2);
     font-size: var(--text-xs);
+    line-height: 1.2;
     color: var(--fg-muted);
   }
+  .leyenda span { flex: 0 0 38%; text-align: center; }
 
   .fin { margin: 0; font-size: var(--text-lg); color: var(--fg-muted); }
 
@@ -223,10 +199,11 @@
   .compacta .tarjeta { padding: 0 var(--space-3); gap: var(--space-2); }
   .compacta .teja {
     --lado: calc(var(--target-min) - 6px);
+    --ajuste-acento: 0.65;
     font-size: calc(1.125rem * var(--ui-scale));
     box-shadow: 0 2px 0 var(--scrim), 0 2px 0 var(--dedo);
   }
-  .compacta .teja.larga { font-size: var(--text-sm); }
+  .compacta .teja.larga { font-size: calc(0.875rem * var(--ui-scale)); padding: 0 var(--space-1); }
   /* Las dos tejas seguidas ya se leen como «primero esta, luego esa»; la
      flecha le quitaba al título el ancho que le falta a 1024 de ventana. */
   .compacta .flecha { display: none; }
@@ -244,16 +221,35 @@
     gap: var(--target-min) var(--space-2);
     max-height: calc(1.2 * var(--text-base));
     overflow: hidden;
+    container-type: inline-size;
   }
+  /* Si la frase no cabe, baja de cuerpo antes que perder el nombre del dedo, hasta lo que
+     mide la letra normal al 100%. */
   .compacta .titulo {
+    --caben: var(--largo);
+    --cuerpo: max(1rem * var(--factor-fuente), min(var(--text-base), 100cqi / (var(--caben) * var(--avance-negrita))));
     max-width: 100%;
-    font-size: var(--text-base);
+    font-size: var(--cuerpo);
     line-height: 1.2;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .compacta .descripcion { font-size: var(--text-sm); line-height: 1.2; white-space: nowrap; }
+
+  /* Letra grande y ventana estrecha (medido a 1024x640 al 200%): se abrevia el lado de
+     la mano y salen las tejas que menos dicen. */
+  @media (max-width: 1180px) {
+    .compacta .titulo { --caben: var(--largo-corto); }
+    .compacta .abreviable .lado { font-size: 0; }
+    .compacta .abreviable .lado::after { content: attr(data-corto); font-size: var(--cuerpo); }
+    .compacta.con-modificador .despues, .compacta.bloqueada .tejas { display: none; }
+  }
+
+  /* A 960 al 200% no caben las dos tejas y el dedo: la de Mayús ya se ve en el teclado. */
+  @media (max-width: 1000px) {
+    .compacta.con-modificador .teja.larga { display: none; }
+  }
 
   /* Con poco ancho, la tarjeta de manos también es lo primero que se va. */
   @media (max-width: 40rem) {
@@ -262,8 +258,8 @@
   }
 
   /* En alto contraste del sistema los fondos se pierden: el borde es lo que
-     deja ver la teja y las barras (la activa conserva además su contorno). */
+     deja ver la teja. */
   @media (forced-colors: active) {
-    .teja, .barra { border: 2px solid CanvasText; }
+    .teja { border: 2px solid CanvasText; }
   }
 </style>

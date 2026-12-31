@@ -232,7 +232,7 @@ describe('duplicar y borrar', () => {
     montar([leccion()]);
     porEtiqueta('Borrar Primera').click();
     flushSync();
-    expect(document.body.textContent).toContain('Tus intentos seguirán en Progreso');
+    expect(document.body.textContent).toContain('Lo que has practicado con ella seguirá en Progreso');
     expect(onBorrada).not.toHaveBeenCalled();
 
     boton('No, conservarla').click();
@@ -378,6 +378,26 @@ describe('importar y exportar', () => {
       expect(document.activeElement).toBe(porEtiqueta('Borrar Primera'));
     });
 
+    it('Escape cancela la pregunta de borrar, y nada más', async () => {
+      montar([leccion()]);
+      const escape = () => {
+        const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        document.activeElement!.dispatchEvent(e);
+        return e.defaultPrevented;
+      };
+      // Sin pregunta, la tecla es del panel, que se cierra.
+      expect(escape()).toBe(false);
+      porEtiqueta('Borrar Primera').click();
+      await tick();
+      await tick();
+      expect(escape()).toBe(true);
+      await tick();
+      await tick();
+      expect(document.querySelector('.confirmar')).toBeNull();
+      expect(document.activeElement).toBe(porEtiqueta('Borrar Primera'));
+      expect(onBorrada).not.toHaveBeenCalled();
+    });
+
     it('cancelar una edición vuelve a su botón', async () => {
       montar([leccion()]);
       porEtiqueta('Editar Primera').click();
@@ -405,6 +425,6 @@ describe('importar y exportar', () => {
     montar([l], {
       porLeccion: new Map([[l.id, { leccion: l.id, intentos: 2, mejorPpm: 30, mejorPct: 95, ultimaPpm: 30, ultimaPct: 95, ultimaEn: AHORA }]]),
     });
-    expect(document.querySelector('.lista .note')?.textContent).toMatch(/\d+ caracteres · 2 intentos · mejor 30 ppm/);
+    expect(document.querySelector('.lista .note')?.textContent).toMatch(/\d+ caracteres · 2 prácticas · mejor 30 ppm/);
   });
 });

@@ -3,6 +3,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import App from './App.svelte';
 import { LESSONS } from './lib/lessons';
 import { abrirAlmacen } from './lib/storage/almacen';
+import { abrirPanel, elegir, irAInicio, queToca, saltarPresentacion, seguir, tituloPractica } from './pruebas/navegar';
 
 let app: ReturnType<typeof App>;
 
@@ -63,17 +64,15 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
     await vi.waitFor(() => expect(document.querySelector('.cero')).not.toBeNull());
     expect(document.querySelector('.cero h2')?.textContent).toBeTruthy();
 
-    // 4. Desde la lección cero, el usuario pasa al ejercicio usando el selector superior
-    const selectorLeccion = document.querySelector('header select') as HTMLSelectElement;
-    expect(selectorLeccion).not.toBeNull();
-    selectorLeccion.value = LESSONS[0].id;
-    selectorLeccion.dispatchEvent(new Event('change', { bubbles: true }));
-    await tick();
-    flushSync();
+    // 4. Desde la lección cero se puede salir a Inicio, que propone la primera lección
+    await irAInicio();
+    expect(queToca()).toBe(LESSONS[0].title);
+    expect(document.activeElement?.textContent?.trim()).toBe('Empezar');
+    await seguir();
 
     // 5. Verifica que la primera lección está activa y lista para teclear
     await vi.waitFor(() => expect(document.querySelector('.drill')).not.toBeNull());
-    expect(document.querySelector('h2')?.textContent).toBe(LESSONS[0].title);
+    expect(tituloPractica()).toBe(LESSONS[0].title);
 
     const campo = campoCaptura();
     expect(campo).not.toBeNull();
@@ -90,10 +89,10 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
     flushSync();
     await tick();
 
-    // Métricas en vivo actualizadas
+    // Las métricas ya miden: hay más de veinte caracteres escritos
     const dlMetricas = document.querySelector('dl.metricas');
     expect(dlMetricas).not.toBeNull();
-    expect(dlMetricas?.textContent).toContain(`${mitad}/${target.length}`);
+    expect(dlMetricas?.textContent).toContain('100%');
 
     // Teclea hasta completar la lección
     campo.value = target;
@@ -110,12 +109,12 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
 
     const resultadoTitulo = document.getElementById('resultado-titulo');
     expect(resultadoTitulo?.textContent).toBeTruthy();
-    // En tono 'juego' debe incluir felicitación y la estrella de récord. La
-    // estrella va en su chip, con la palabra: el récord no se dice solo con color.
-    expect(resultadoTitulo?.textContent).toContain('¡Nunca habías ido tan rápido en esta lección!');
-    const chipRecord = document.querySelector('#dialogo-resultado .chip-record');
-    expect(chipRecord?.textContent).toContain('★');
-    expect(chipRecord?.textContent).toContain('Récord');
+    // La primera vez se celebra haberla superado, con las teclas aprendidas dibujadas.
+    // No es un récord: no había ninguna marca que mejorar.
+    expect(resultadoTitulo?.textContent).toBe('¡Lección superada!');
+    expect(document.querySelector('#dialogo-resultado .chip-record')).toBeNull();
+    expect([...document.querySelectorAll('#dialogo-resultado .tecla')].map((t) => t.textContent))
+      .toEqual([...LESSONS[0].nuevas.toUpperCase()]);
     // La franja con los colores de los dedos es del tono con celebración.
     expect(document.querySelector('#dialogo-resultado .franja')?.getAttribute('aria-hidden')).toBe('true');
 
@@ -140,10 +139,11 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
     await tick();
     flushSync();
 
-    // 10. Verifica que el resultado se ha cerrado y la lección 2 está activa
+    // 10. El resultado se ha cerrado, se presentan las teclas y la lección 2 está activa
     expect(document.querySelector('#dialogo-resultado')).toBeNull();
-    expect(selectorLeccion.value).toBe(LESSONS[1].id);
-    expect(document.querySelector('h2')?.textContent).toBe(LESSONS[1].title);
+    expect(document.querySelector('.presentacion h2')?.textContent).toBe('Teclas nuevas: E y O');
+    await saltarPresentacion();
+    expect(tituloPractica()).toBe(LESSONS[1].title);
 
     const campoNuevo = campoCaptura();
     expect(campoNuevo).not.toBeNull();
@@ -156,7 +156,9 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
     campoNuevo.dispatchEvent(new InputEvent('input', { bubbles: true }));
     flushSync();
     await tick();
-    expect(document.querySelector('dl.metricas')?.textContent).toContain(`3/${LESSONS[1].text.length}`);
+    // Con tres letras una velocidad no dice nada: raya, y nada de cifras.
+    expect(document.querySelector('dl.metricas')?.textContent).toContain('–');
+    expect(document.querySelector('dl.metricas')?.textContent).not.toMatch(/\d/);
   });
 
   it('permite repetir la lección terminada reiniciando el campo y las métricas', async () => {
@@ -164,12 +166,8 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
     localStorage.setItem('libretype.preferencias', JSON.stringify({ tono: 'sobrio' }));
     app = mount(App, { target: document.body });
 
-    await vi.waitFor(() => expect(document.querySelector('select')?.disabled).toBe(false));
-    const selector = document.querySelector('select')!;
-    selector.value = LESSONS[0].id;
-    selector.dispatchEvent(new Event('change', { bubbles: true }));
-    await tick();
-    flushSync();
+    await vi.waitFor(() => expect(document.querySelector('.cero')).not.toBeNull());
+    await elegir(LESSONS[0].id);
 
     const campo = campoCaptura();
     campo.value = LESSONS[0].text;
@@ -190,7 +188,7 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
     flushSync();
 
     expect(document.querySelector('#dialogo-resultado')).toBeNull();
-    expect(document.querySelector('h2')?.textContent).toBe(LESSONS[0].title);
+    expect(tituloPractica()).toBe(LESSONS[0].title);
     expect(campoCaptura().value).toBe('');
     expect(document.activeElement).toBe(campoCaptura());
   });
@@ -199,12 +197,8 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
     localStorage.setItem('libretype.preferencias', JSON.stringify({ tono: 'sobrio' }));
     app = mount(App, { target: document.body });
 
-    await vi.waitFor(() => expect(document.querySelector('select')?.disabled).toBe(false));
-    const selector = document.querySelector('select')!;
-    selector.value = LESSONS[0].id;
-    selector.dispatchEvent(new Event('change', { bubbles: true }));
-    await tick();
-    flushSync();
+    await vi.waitFor(() => expect(document.querySelector('.cero')).not.toBeNull());
+    await elegir(LESSONS[0].id);
 
     // Completa la lección
     campoCaptura().value = LESSONS[0].text;
@@ -219,10 +213,7 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
     flushSync();
 
     // Abre el panel de progreso
-    const botonProgreso = botonPorTexto('Progreso')!;
-    botonProgreso.click();
-    await tick();
-    flushSync();
+    await abrirPanel('Progreso');
 
     const dialogoProgreso = document.querySelector('dialog#panel-dialogo');
     expect(dialogoProgreso).not.toBeNull();
@@ -236,6 +227,7 @@ describe('Prueba end-to-end / integración de la aplicación real (Issue #42)', 
     flushSync();
 
     expect(document.querySelector('dialog#panel-dialogo')).toBeNull();
-    expect(document.activeElement).toBe(campoCaptura());
+    // El foco vuelve a Inicio, a lo que toca.
+    expect(document.querySelector('.inicio')).not.toBeNull();
   });
 });

@@ -100,8 +100,31 @@ mover la posición de la lección**. Los sellos de tiempo van sobre `committed`.
 `input` con el texto final llega *antes* del `compositionend` y si no la lección
 se queda clavada en la letra acentuada.
 
+**El cursor espera** (`keyboard/avance.ts`). Ante un carácter equivocado la posición
+no avanza: se anota el fallo y se sigue al acertar, sin obligar a borrar. Antes se
+comparaba posición a posición, y una letra de más dejaba en rojo el resto de la
+lección. Reglas:
+
+- Es una función pura de `committed` frente al objetivo. **El valor del campo no se
+  toca**: conserva también lo equivocado, y por eso Retroceso funciona solo.
+- **Un fallo por posición y por intento**, y manda el primer intento: diez teclas mal
+  son un fallo, y borrar y repetir ni suma aciertos ni los quita. Precisión =
+  posiciones a la primera entre posiciones intentadas; `Stats.typed` son posiciones
+  completadas y nunca pasa del total. La lección termina al acertar la última.
+- `onTecla` avisa una vez por posición, con cada tecla del carácter y el carácter mismo;
+  al corregir, nada.
+- **Bloq Mayús** no es un fallo: se detecta con `getModifierState` y, de respaldo, con
+  dos letras seguidas que solo difieren en la caja. Una sola queda en duda hasta la
+  siguiente. Mientras está puesto se avisa y se señala su tecla.
+- **La pausa no se resta de los sellos**: el tope de 2 s por hueco de `computeStats` ya
+  la descuenta. Hacerlo dos veces regalaba récords.
+
 Otras piezas:
 
+- `pista.ts` — las frases de la pista, en un solo sitio para la vista (`PistaDedo`) y la
+  región viva (`Drill`). La Mayús que se señala es solo la de la mano contraria a la
+  letra, aunque al teclear valga cualquiera. Tras un fallo nombra la salida, no el
+  error. La región viva son dos nodos que se turnan, o una frase repetida quedaría muda.
 - `layouts.ts` — tabla ES-ISO con `code`, modificadores, dedo y fila de reposo,
   más `compose` (los acentos son dos pulsaciones). `buildIndex()` da el índice
   inverso carácter → pasos de tecla.
@@ -114,7 +137,14 @@ Otras piezas:
 
 El campo de captura es invisible, así que perder el foco no se notaba. `.aviso-foco`
 lo enseña solo con CSS (`:has(.capture:not(:focus, :disabled))`): no toca el campo,
-no ocupa sitio y deja pasar el clic a la etiqueta, que es quien devuelve el foco.
+no ocupa sitio y deja pasar el clic a la etiqueta, que es quien devuelve el foco. Lleva
+`z-index` porque WebKit pinta encima la caja del texto cuando se desplaza.
+
+**El ratón devuelve el foco; nada más lo hace** (`alBajarRaton` y `alClicar`, en `App`).
+Con la práctica activa, pulsar fuera de un control enfoca el campo; Tab y Mayús+Tab salen
+de él y nadie lo recupera solo, o no se podría llegar a los demás controles. El segundo
+clic de un doble clic no cuenta si cae en otro botón que el primero: pulsaba lo que
+acababa de aparecer debajo. En el mismo botón sí, que es como se agranda la letra deprisa.
 
 ## Todo cabe en la ventana, sin scroll
 
@@ -127,21 +157,32 @@ Cómo se sostiene:
 - `.app` ocupa `100dvh` con `overflow: clip`, **no `hidden`**: una caja con
   `hidden` se sigue desplazando por programa, y enfocar un campo de captura fuera
   de vista movía la aplicación entera (al 200% la lección cero quedaba en blanco).
-  La barra de arriba lleva el selector de lección, las métricas en vivo y los
-  botones; sustituyó a diez botones que ocupaban dos filas.
+  La barra de arriba lleva Inicio, el título, dos cifras discretas y Pausar.
 - **El teclado absorbe la diferencia**: es lo último de la rejilla y se lleva el
   espacio que sobra. El SVG escala solo, así que encoger no lo rompe.
 - **Ajustes y progreso son paneles superpuestos**, no bloques en el flujo:
   abrirlos no puede mover el teclado de sitio.
 
+**La práctica es una columna centrada** (`--ancho-practica` en `tokens.css`): el texto, la
+pista y el teclado comparten bordes. A 1280 es todo el ancho; en ventanas grandes crece con
+el alto, que es lo que le falta al teclado para llenarla, y se para antes de los 65
+caracteres por línea. Lo que sobra se lo lleva la letra del ejercicio (`--letra-practica`).
+La explicación de la lección va al lado de su botón y no en una fila propia: al plegarse con
+la primera letra, el teclado no se mueve. Mientras se escribe, el contorno del foco pasa a
+`--foco-suave`, que sigue midiendo 3:1.
+
 Con la letra al 200% no cabe todo a tamaño completo, así que hay un **orden de
 sacrificio explícito** y conviene respetarlo:
 
 1. Se pliega la explicación de la lección (`espacioJusto`).
+   La pista mide siempre 68px (por `--ui-scale`): ni un fallo ni una mayúscula pueden
+   cambiarla de alto, porque saltaría el teclado.
    Con el mismo `espacioJusto`, la pista (`PistaDedo.svelte`) pliega la
    tarjeta de manos, encoge la teja y pasa a una sola línea de alto fijo: el
-   título no se va nunca, y la descripción solo sigue si cabe a su lado. Si la
-   fila pudiera crecer, el teclado saltaría con cada tilde o mayúscula.
+   título no se va nunca, y la descripción solo sigue si cabe a su lado. Las frases
+   de esa línea son más cortas («d · corazón izquierdo») y, por debajo de 1180px, abrevian
+   «der.» e «izq.». Si aun así no caben, bajan de cuerpo hasta los 16px (`--largo` son las
+   letras de la frase): **el nombre del dedo no se recorta nunca**. Si la fila pudiera crecer, el teclado saltaría con cada tilde o mayúscula.
 2. El texto se desplaza dentro de su caja (`max-height: 30vh`).
 3. El teclado se encoge, **pero nunca por debajo de `min(34vh, 230px)`**: un
    teclado ilegible es peor que uno al que haya que desplazarse. Ese suelo se
@@ -152,16 +193,17 @@ sacrificio explícito** y conviene respetarlo:
    nadie lo encuentre es peor.
 
 A partir del 140% (`espacioJusto`) hay **modo compacto** en la barra, la lección y
-la lección cero: cada fila cuesta el doble, así que se aparta de la vista lo que
-se repite (la marca, las etiquetas de métricas con unidad, el título que ya está
-en el selector) sin sacarlo del árbol de accesibilidad, y la barra son siempre dos
-filas: si dependiera de lo que cabe, pasar de 100% a 99% de precisión la cambiaría
-de altura a mitad de lección. Medido con Chromium y WebKit: la práctica cabe sin
+la lección cero: cada fila cuesta el doble, así que se aparta de la vista lo que se
+repite (las etiquetas de métricas con unidad, la marca si hay aviso) sin sacarlo del
+árbol de accesibilidad, y la barra es siempre una sola fila: si dependiera de lo que
+cabe, pasar de 100% a 99% de precisión la cambiaría de altura a mitad de lección. Lo
+que cede es el título, que parte en dos líneas y se recorta. Medido con Chromium y WebKit: la práctica cabe sin
 desplazarse a 1280x800 y 1024x640, también al 200%. Con la barra extra de práctica
-continua o texto propio, a 1024x640 al 200% sobran unos 50px y actúa el paso 4.
+continua, a 1024x640 al 200% sobran 17px y actúa el paso 4.
 
-Las pantallas de entrada (tono y «¿Quién practica?») también tienen modo compacto: el
-título del tamaño va al lado de sus botones y los nombres en tres columnas. Caben a
+Las pantallas de entrada (tono y «¿Quién practica?») también tienen modo compacto: la
+pregunta del tamaño va al lado de sus botones y los nombres en tres columnas. La primera
+dice qué es LibreType antes de pedir nada. Caben a
 1280x800 al 200%; a 1024x640 al 200%, o con OpenDyslexic, se desplazan.
 
 Los paneles miden en función de `--ui-scale`, como la letra; fijos, al 200% cabían
@@ -174,7 +216,52 @@ interlineado baja a 1,35 para que en el mismo alto quepa también la línea sigu
 del texto sigue siendo una línea: subirlo a dos le quita alto al teclado, y eso no
 se decide sin medir las cuatro vistas.
 
-Al tocar esta zona, comprobar las cuatro vistas al 100% y al 200%.
+Al tocar esta zona, pasar `herramientas/recorrido.mjs`: abre todas las pantallas a cuatro
+tamaños, al 100% y al 200% y con OpenDyslexic, y dice qué se desplaza, qué se recorta, qué
+botón es pequeño y qué ve axe. Con `--paleta` recorre los dos tonos en claro, oscuro y alto
+contraste. Playwright no es dependencia ni entra en CI; el fichero dice cómo instalarlo.
+Entero son unos dos minutos: con `--filtro` se pide solo lo que se ha tocado.
+
+## Inicio, el camino y la barra
+
+`components/Inicio.svelte` es a donde se llega al abrir y a donde se vuelve de todo.
+Sustituye a un `<select>` de 22 opciones que servía para elegir, no para orientarse:
+con dos lecciones superadas se reabría la segunda y nadie decía qué tocaba. **Esta
+pantalla sí se desplaza**; la práctica no.
+
+- **Un solo botón principal**, con lo que toca (`catalogo.queToca()`: la última lección
+  si está abierta y sin superar; si no, la más avanzada disponible), y recibe el foco.
+- `Camino.svelte` pinta las lecciones por etapas. Las cerradas **no van desactivadas**:
+  se enfocan, se leen y al pulsarlas dicen qué falta. El estado va en icono y en texto.
+- El avance se dice en lecciones. Ni rachas, ni puntos, ni velocidad, ni el umbral.
+- El alias, con varios perfiles, se dice aquí y no en la barra.
+- Los nombres de los modos salen de `lecciones/modos.ts`: el botón de Inicio y el título
+  de la práctica tienen que ser el mismo.
+- «Progreso» no está en la barra hasta que hay sesiones, y por eso Inicio lleva entonces
+  un enlace para traer una copia, que abre Ajustes en «Este equipo» con el foco en el
+  botón de importar.
+
+**La barra de práctica** (`BarraSuperior.svelte`) solo lleva Inicio, el título (único, y
+el `h1`), velocidad y precisión —una raya hasta 20 caracteres— y Pausar. Empezar de
+nuevo, Ajustes y salir están en `TarjetaPausa.svelte`, sobre el texto y sin mover nada.
+**Un intento con más de 20 caracteres no se tira sin preguntar**, tampoco al cambiar de
+texto en el repaso o en el texto propio, y el foco va siempre a
+lo que no pierde nada. El aviso de actualización no sale durante la práctica: reiniciar
+se saltaría esa pregunta. Sigue al volver a Inicio.
+
+Pedir y confirmar son dos botones: el de fuera (`salir`, `pedirOtroTexto`, `reiniciar`)
+solo abre la pregunta, y solo contesta el de la tarjeta (`confirmar`). Cuando era el mismo,
+un doble clic en «Inicio» preguntaba y se contestaba que sí.
+
+`intento.svelte.ts` es el único sitio que descarta o guarda un intento. Cada forma de
+salir llevaba su copia y alguna olvidaba quitar la pausa.
+
+Lo que se recuerda de una persona y no es progreso (la lección cero y su último texto
+propio) está en `recuerdos.ts`, por perfil y en localStorage. Se va con el perfil;
+«Borrar progreso» se lleva el texto, pero no devuelve a nadie a la lección cero.
+
+La escena va en un `<svelte:boundary>`: si no se puede pintar, sale `EscenaRota.svelte`
+en lugar de una ventana en blanco.
 
 ## Tono y preferencias
 
@@ -197,6 +284,18 @@ apagado) y el último perfil que practicó en el equipo. El tamaño tiene ademá
 valores fijos y los atajos Ctrl+, Ctrl− y Ctrl+0 (`tamano.ts`), que mueven
 `--ui-scale` y no el zoom del motor, y se puede cambiar ya en la primera pantalla.
 
+**Ajustes son cuatro secciones con pestañas** (`PanelAjustes.svelte`): «Ver mejor»,
+«Practicar», «Sonido y tono» y «Este equipo».
+
+- Una a la vista, y ninguna pasa de 1,5 pantallas a 1280x800: antes eran trece grupos
+  seguidos. Las cuatro están montadas y se esconden con `hidden`, para no perder una
+  copia a medio importar por mirar otra. Al lado se recorren con arriba y abajo; desde
+  el 140% van encima, con izquierda y derecha.
+- **Una línea de ayuda por ajuste**; el resto, en «Más información» (`<details>`).
+- Lo automático se llama «Igual que el ordenador», no «Sistema».
+- Las rutas de «teclas de rebote» salen solo para el sistema que diga el `userAgent`;
+  sin reconocerlo, todas. La distribución es un texto mientras haya una sola.
+
 **El tono** responde a un problema real de este público doble. La investigación
 de usabilidad con personas mayores le llama *design disqualification*: la
 sensación de quedarse fuera al ver una interfaz hecha para gente joven. Un tutor
@@ -206,7 +305,10 @@ engancha a un niño.
 Reglas del tono, que no son negociables sin rehacer el razonamiento:
 
 - **Cambia cómo se ve y cómo habla, nunca cuánto se ve.** El tamaño lo necesitan
-  los dos y vive en `--ui-scale`, en sus propios ajustes.
+  los dos y vive en `--ui-scale`, en sus propios ajustes. El de juego tiene paleta propia
+  en `tokens.css` (`:root[data-tono="juego"]`), más canto en las teclas y las tarjetas del
+  camino teñidas del dedo que se estrena: solo colores, relieve y tinte, y las cajas miden
+  y están donde en el tranquilo. Hay test.
 - **Se pregunta por preferencia, jamás por edad.** «¿Eres niño o mayor?» sería
   cometer justo el error que la pantalla evita. El selector enseña una muestra
   real de cada opción en vez de describirla.
@@ -227,6 +329,63 @@ Reglas del tono, que no son negociables sin rehacer el razonamiento:
   convertiría cada lección en un examen. Lo vigilan `objetivos.test.ts`, que
   recorre `src/` buscando quién interpola el umbral, y los tests de `App` y
   `Progreso` que recorren el DOM montado.
+
+## Glosario
+
+Una cosa, un nombre. Lo mismo se llamaba texto, tanda, tramo, sesión, intento o ejercicio
+según la pantalla. En lo que lee la persona:
+
+| Se dice | Qué es | No se dice |
+|---|---|---|
+| lección | cada paso del camino, y las que escribe la persona | ejercicio, nivel |
+| práctica | cada vez que se hace algo | tanda, tramo, sesión, intento |
+| superada | la lección terminada con buena precisión | aprobada, completada, desbloqueada |
+| se abre al superar la anterior | lo que le falta a una cerrada | bloqueada, desbloquear |
+| con soltura | la tecla que ya sale bien y a buen ritmo | dominada, sin mirar |
+| repasar | volver sobre lo que ya se conoce | vocabulario acumulado, refuerzo |
+
+«Texto» es solo lo que se teclea. En el código y en los identificadores guardados siguen
+los nombres de siempre (`sesion`, `refuerzo`, `fluidez`): cambiarlos rompería el histórico.
+Practicar unas teclas se titula igual que el botón que lleva allí («Practicar la E y la
+J»), y la explicación no lo repite.
+
+`glosario.test.ts` recorre el código sin comentarios buscando los términos retirados, y
+mira además el marcado y las cadenas de todos los componentes, las dos voces, el resultado,
+los objetivos, el informe, los avisos de las copias y los títulos y explicaciones de cada
+forma de practicar. Un componente nuevo queda vigilado sin añadirlo a ninguna lista.
+
+## El resultado
+
+`src/lib/resultado.ts` decide qué se dice al acabar y qué se ofrece; `ResultadoLeccion.svelte`
+solo lo pinta y `App` traduce cada botón a lo que hace. Es una función pura porque cada
+pieza por su lado era correcta y juntas decían «0% de precisión» y «Lección superada».
+
+- **Un caso, un mensaje principal y, como mucho, uno secundario**: el logro, las teclas que
+  costaron o, si no hay nada de eso, la invitación a repasar. Una tecla no sale nunca en los dos (`Intento.balance` la quita), y con un solo
+  fallo no se nombra.
+- **Si ha costado algo que estrena la lección, eso va antes que el logro**, también en los
+  cierres del alfabeto y del temario, y con su botón para practicarlo.
+- Lo que costó se dice por su nombre (`nombreClave` de `fallos.ts`), y el botón y el título
+  del refuerzo dicen lo mismo. Las mayúsculas y los signos no son «la tecla que más costó».
+- «Lección superada» es solo de la primera vez. Repetida por debajo del objetivo, ni elogio
+  ni reproche: ya la tiene superada. Sin superar, primero algo cierto y bueno; «Has acertado
+  más que las otras veces», solo si es verdad.
+- **Un récord necesita una marca anterior válida** (`esRecord`): el primer intento no lo es.
+- El logro dice lo que se mide y lo que se verá en el teclado. La aplicación no sabe si
+  alguien mira: «sin mirar» no se afirma aquí.
+- El botón principal nombra a dónde va. Por debajo del objetivo es repetir, y **a partir del
+  segundo intento seguido sin llegar**, un refuerzo corto con esas teclas. De
+  un refuerzo se vuelve a donde se estaba (la lección, el modo o, desde Progreso, la que
+  toca), y el botón lo dice (`volverA`).
+- **Durante 700 ms, y mientras siga pulsada la última tecla, Espacio e Intro no hacen nada**:
+  quien teclea va lanzado y cerraba el resultado sin verlo. El foco va primero al título y
+  luego al principal. Hay un tope de 5 s por si el sistema se come el `keyup`.
+- Los botones van fuera de lo que se desplaza: es lo único que no puede quedar escondido.
+- La celebración (las teclas ganadas saltan, `--celebra-salto` y `--celebra-reparto`) dura
+  menos de 1,2 s y no esconde nada mientras tanto. En los dos tonos hay lo mismo que leer.
+
+**El descanso** (`descanso.svelte.ts`) se cuenta al practicar y se sugiere en el siguiente
+resultado o en la tarjeta de pausa. Nunca sobre la práctica: tapaba la tecla que tocaba.
 
 ## Retirada de la ayuda visual
 
@@ -249,6 +408,16 @@ Reglas que están ahí por algo y no son parámetros que tocar a ojo:
 
 El dominio se persiste al terminar cada lección, no en cada pulsación.
 
+**Las teclas se cuentan en un solo sitio** (`teclasConSoltura()` de
+`storage/comparacion.ts`), con el criterio con el que el teclado quita la letra:
+Progreso, Ajustes y el informe dicen la misma cifra. Y se dice «con soltura», nunca
+«sin mirar»: la aplicación sabe si se acierta y a qué ritmo, no dónde mira nadie.
+
+`grupoDeTecla()` (`refuerzo.ts`) reparte las practicadas en tres: con soltura, en camino
+y conviene repasar. **Repasar es solo para fallos de verdad**, con 8 intentos o más y por
+debajo del 90%. Tener pocos intentos o ir despacio es estar en camino: marcar para
+reforzar una tecla al 100% era reñir a quien empieza.
+
 **El dominio mira lo reciente** (`VENTANA`): al llegar a dos ventanas de
 intentos, intentos, aciertos y milisegundos se reescalan a una en la misma
 proporción. Es una media que olvida sin tocar el esquema, que guarda enteros.
@@ -257,38 +426,73 @@ dominada hace meses vuelve a enseñar su letra si hoy se falla.
 
 `fallos.ts` lleva aparte la cuenta de lo fallado **en el intento en curso**, para
 decir al terminar qué teclas costaron y ofrecer un refuerzo con ellas. El dominio es
-una media de semanas; esto es solo el intento que acaba.
+una media de semanas; esto es solo el intento que acaba. Cuenta por **clave** (`claveDe`):
+las letras por su tecla, las mayúsculas todas juntas, y cada signo y cada cifra por sí
+mismos. Por tecla, quien fallaba las comillas leía «el 2». El dominio sigue por tecla.
+
+**El refuerzo** (`refuerzo.ts`) solo usa lecciones **practicadas**: una abierta y sin hacer
+aún no ha enseñado nada. Las letras se practican con palabras limpias, sin signo pegado; las
+mayúsculas, los signos y las cifras, con frases enteras (las `frases` o, si no hay, las
+oraciones del texto), porque un signo arrancado de su frase enseña a escribir mal. Si no hay
+seis distintas se completa con el gesto del dedo («j7j», «¡ñ!») y va como `suelto`, que no
+cuenta para el dominio. Lo comprueba un test para cada carácter en cada nivel.
 
 Los intentos se atribuyen a la tecla del carácter **objetivo**, no al `keydown`:
 los spikes demostraron que no se puede emparejar un carácter confirmado con la
-tecla que lo produjo. En una vocal con tilde cuentan las dos teclas —el acento y
-la vocal— con el mismo resultado; es una aproximación deliberada.
+tecla que lo produjo. Cuenta solo el primer intento de cada posición. **Las mayúsculas no cuentan para el
+dominio**: fallar la Mayús no es no saber dónde está la letra, y Progreso mandaba repasar
+letras que ya salían con soltura. En una vocal
+con tilde cuentan las dos teclas —el acento y la vocal— con el mismo resultado; es una
+aproximación deliberada.
 
 ## Lección cero
 
 `src/lib/components/LeccionCero.svelte`, con el contenido en
-`src/lib/leccion-cero.ts` para poder probarlo. Es la pantalla de colocación de
-manos: postura, la fila de reposo, los relieves de la F y la J, y el espacio con
-el pulgar. Los pasos 3 y 4 comprueban de verdad la pulsación leyendo `code`.
+`src/lib/leccion-cero.ts` para poder probarlo. **Una idea y una acción por pantalla**, en
+ocho pasos: sentarse (dos), la fila de reposo, los relieves de la F y la J, el espacio,
+«Si te equivocas», mirar la pantalla y el rato de cada día. El título es la frase corta que,
+con el dibujo, basta por sí sola; el texto completo va debajo.
 
-Tres cosas deliberadas que no hay que "optimizar":
+Cuatro cosas deliberadas que no hay que "optimizar":
 
-- **No mide nada.** Ni velocidad ni puntuación. Aquí se coloca a la persona, no
-  se la evalúa.
+- **No mide nada.** Ni velocidad ni puntuación, tampoco en «Si te equivocas», donde se
+  falla a propósito para ver que el cursor espera. Aquí se coloca a la persona, no se la
+  evalúa.
 - **El texto es largo a propósito.** Al contrario que el tópico del onboarding,
-  las personas mayores sí leen las instrucciones, y son buena parte del público.
-- **Se llega sola la primera vez** (cuando no hay ninguna sesión guardada) pero
-  sigue accesible desde la navegación, porque la investigación dice que hay que
-  poder volver a las instrucciones, no solo verlas una vez.
+  las personas mayores sí leen las instrucciones, y son buena parte del público. Si no
+  cabe, se reparte en más pasos: no se recorta.
+- **Se llega sola la primera vez**, y solo hasta terminarla o irse a Inicio, que cuenta
+  como saltársela. Dejada a medias, se vuelve al mismo paso. Sigue accesible desde el
+  camino, porque la investigación dice que hay que poder volver a las instrucciones, no
+  solo verlas una vez. Al acabarla se vuelve a lo último abierto o, si ya está superado, a
+  la lección que toca.
+- **Mientras falte algo por pulsar, el botón de seguir se llama «Saltar esta
+  comprobación»**: uno solo y en el mismo sitio, por si una tecla no responde. Las ocho de
+  la fila de reposo se piden de una en una, pero valen en cualquier orden.
 
-Cada paso interactivo tiene salida (*Saltar esta comprobación*) por si una tecla
-no responde: nunca se puede quedar nadie encallado.
+Teclado y foco:
+
+- `esRespuesta()` deja pasar sin mensaje los modificadores, Tab, Esc y todo lo que lleve
+  Ctrl, Alt o Meta. Mayús+Tab contestaba «Esa no es» y Ctrl y + no agrandaba la letra.
+- Al cambiar de paso el foco va al campo o, si no hay, al título, sin desplazar y con el
+  texto arriba. Con la comprobación hecha, Intro sigue.
+
+Los dibujos son SVG propios, de línea y con tokens, y **decorativos**: lo que enseñan está
+escrito al lado. `Postura.svelte` no tiene rasgos ni edad a propósito. `Manos.svelte` pone
+las puntas a la distancia de dos teclas, y la lección cero las coloca sobre la fila de
+reposo leyendo las medidas del teclado ya pintado, no copiándolas. Es también la tarjeta de
+manos de la pista. En `forced-colors` lo señalado va en Highlight.
+
+Cabe entero, también con la comprobación hecha, a 1280x800 (100% y 200%) y a 1024x640 al
+100%. A 1024x640 al 200% se desplaza el texto, no el teclado: la caja se puede enfocar, y
+«Sigue más abajo» está a la vista mientras quede algo. Con el foco en el campo la mueven
+las flechas y las páginas. Al alargar una frase hay que volver a medir.
 
 El suelo del teclado también vale aquí, y aquí lo que limita es el ancho: la
 columna pide `min(34vh, 230px)` pasado a ancho con `--teclado-proporcion`, y por
 debajo de 1120px se apila antes que dejar al texto en una columna de cuatro
-palabras. Quien vuelve a repasar esta pantalla regresa a su lección, no a la
-primera, y sin perder `ultimaLeccion`.
+palabras. Su alto es fijo: si dependiera del texto, saltaría al acertar. Quien vuelve a
+repasar esta pantalla regresa a su lección, no a la primera, y sin perder `ultimaLeccion`.
 
 ## Las lecciones (no reordenar a ojo)
 
@@ -329,13 +533,46 @@ eso «Números» tampoco se partió en dos. Hay test.
 uno fijo, al tercer intento se recita de memoria. Mientras se estrena el alfabeto
 salen palabras del vocabulario ya enseñado, con más peso para las teclas nuevas;
 después, las `frases` de la lección, que pasan por las mismas garantías que su
-texto. Una lección sin frases y fuera del alfabeto conserva su texto. Es
+texto. Una frase no se repite mientras quede otra sin usar: dos veces la misma parece un
+error. Una lección sin frases y fuera del alfabeto conserva su texto. Es
 determinista con la semilla, y el identificador de sesión no cambia.
 
 El público incluye menores y el corpus son subtítulos, con tacos entre las
 palabras frecuentes: `lecciones/contenido.test.ts` tiene una lista de exclusión
 para lecciones, vocabulario y prosa, y vigila que toda pregunta o exclamación abra
-y cierre. `mayusculas` no lleva puntuación porque todavía no se ha enseñado.
+y cierre.
+
+`mayusculas` no lleva puntuación porque todavía no se ha enseñado, y por eso son
+**listas de nombres propios, no oraciones**: pegadas y sin punto son español mal
+escrito. `garantias.ts` lo exige a las `frases` de cualquier curso (acaban en signo o son
+una lista de nombres). Sus 33 iniciales no caben en un texto de largo normal: las raras
+se reparten entre los intentos, y la garantía es que salgan en el texto o en las frases.
+
+El `focus` de una lección empieza por el gesto, en una frase llana; la frecuencia, si va,
+es el remate. Una estadística no le dice a nadie qué hacer con los dedos.
+
+### Las teclas se presentan antes de pedirlas
+
+La primera vez que un perfil abre una lección del temario (tiene `nuevas` y ninguna
+sesión) pasa por `etapaLeccion`, en `App.svelte`: `presentacion`, `calentamiento`,
+`conocidas` y `texto`. Con una sesión guardada se entra directo al texto, y «Ver las
+teclas» vuelve a la presentación. Si había texto a medias no se tira: se queda montado
+debajo, y desde ahí no se ofrece el calentamiento, que sí lo perdería.
+
+- `lecciones/tecnica.ts` **deduce** la frase de cada tecla de `layouts.ts` (dedo, tecla de
+  reposo y hacia dónde se mueve). No escribas una tabla a mano: acabaría diciendo otra
+  cosa que el teclado de al lado. Nunca más de cinco frases; con más teclas, se agrupan.
+- `lecciones/calentamiento.ts` es puro y determinista, de unas 20-30 pulsaciones. **Nunca
+  lleva un acento suelto** (hallazgo 2 de los spikes) y los signos dobles salen abriendo y
+  cerrando.
+- **El calentamiento no cuenta para nada**: ni sesión, ni dominio, ni «las que más
+  costaron», ni cifras en la barra, ni resultado. Son sílabas, no destreza.
+- Cada paso se hace con Intro y tiene su salida a la vista. Cabe sin desplazarse en las
+  cuatro vistas; la más justa es «Puntuación» a 1024x640 al 200%, donde el teclado baja a
+  176px. Si se alarga una frase, hay que volver a medir. Con OpenDyslexic, esa misma
+  lección y a ese tamaño es la única que no cabe: el teclado tiene suelo, se desplaza la
+  escena y los botones se quedan a la vista. Las frases van a 24px, o a 20 en una ventana
+  baja, y el teclado no pasa de 68rem: aquí ilustra la frase.
 
 ### Cómo está montado el temario
 
@@ -355,8 +592,9 @@ y cierre. `mayusculas` no lleva puntuación porque todavía no se ha enseñado.
 **Añadir una lección:** añade el objeto a su curso. Los identificadores no se
 reordenan ni se renombran sin entrada en `equivalencias.ts`.
 
-**Añadir un curso:** crea `cursos/mi-curso.ts` (con su `idioma`, que es lo que dice
-la cifra de cobertura), ponlo en `cursos/index.ts`, y ya está: el selector le da un grupo, el progreso le da filas y `catalogo.test.ts` lo
+**Añadir un curso:** (con `etapas` si es largo: título y lección en la que empieza;
+sin ellas, el camino lo muestra seguido) crea `cursos/mi-curso.ts` (con su `idioma`, que es lo que dice
+la cifra de cobertura), ponlo en `cursos/index.ts`, y ya está: el camino lo pinta, el progreso le da filas y `catalogo.test.ts` lo
 somete a `comprobarCurso()` sin escribir ningún test. Cada curso se desbloquea por
 su cuenta y acumula su propio alfabeto, y el refuerzo solo pide palabras del curso
 que se está siguiendo. Los identificadores de lección son únicos
@@ -368,14 +606,36 @@ si se repiten o si usan uno reservado.
 Todas entran por `lecciones/ejercicio.ts` como un tipo más de `Seleccion`, para que
 `App` siga teniendo un solo `<Drill>`:
 
-- **Fluidez** (`lecciones/fluidez.ts`): tandas de las palabras y bigramas más
-  frecuentes del curso (datos del curso: `frecuentes`, `bigramas`). La meta es el
-  ritmo propio —la mediana de las últimas tandas limpias—, nunca una cifra fija ni a
-  costa de la precisión. No fija marca global: sus textos no se comparan con nada.
-- **Prueba de colocación** (`lecciones/colocacion.ts`): para quien ya escribe algo.
-  Tramos cortos, uno por lección, que se guardan como **sesiones normales de esa
-  lección**; es el catálogo de siempre quien la abre. Se ofrece desde el selector,
-  nunca por edad, y no enseña cifras.
+- **Fluidez** (`lecciones/fluidez.ts`): las palabras y bigramas más frecuentes del
+  curso (datos del curso: `frecuentes`, `bigramas`). La meta es el ritmo propio —la
+  mediana de las últimas veces con buena precisión—, nunca una cifra fija ni a costa de
+  la precisión. No fija marca global: sus textos no se comparan con nada.
+- **Repasar lo aprendido** (`catalogo.textoPractica`): palabras sueltas y, en cuanto las hay,
+  dos o tres frases enteras entre ellas, que es donde se repasan los signos.
+- Las dos llegan por defecto hasta la última lección ya hecha (`ultimaConocida`), no hasta
+  la que toca, que aún no ha enseñado sus teclas. En el selector esa también está.
+- **«Busca tu punto de partida»** (`lecciones/colocacion.ts`), la prueba de colocación
+  para quien ya escribe algo. Se ofrece desde Inicio, nunca por edad.
+
+Cómo funciona la prueba:
+
+- **Son partes con texto escrito a mano** (`Curso.colocacion`), cinco en español. Cortar
+  palabras de cada lección daba por superados «Números» con cinco cifras y «Mayúsculas»
+  con cuatro letras. `garantias.ts` exige a cada parte que solo use lo enseñado y que
+  toque **todo** lo que estrenan sus lecciones (de las mayúsculas, doce, entre las dos
+  manos). Un curso sin partes tiene una por lección (`tramoDe`).
+- **Al añadir una lección al final del curso hay que ampliar la última parte** (`hasta` y
+  su texto): si no, la garantía falla.
+- Superar una parte guarda **una sesión normal por cada lección que cubre y no estaba
+  superada**; quien abre es el catálogo de siempre. Caracteres y tiempo se **reparten**
+  (`repartirSesion`), y la velocidad y la precisión son las de la parte entera.
+- Coste asumido: esas sesiones no se anuncian como récord, pero quedan como marca de su
+  lección y cuentan para la mejor marca. Excluirlas pide una columna que diga de dónde
+  viene cada fila; guardar velocidad cero sería mentir en el dato.
+- **Una parte que cuesta no guarda nada.** Se puede repetir una vez; a la segunda se para
+  y dice por qué lección seguir. «Parte 2 de 5» va en el título, porque la explicación se
+  pliega con la letra grande. Ni cifras, ni umbral, ni qué se falló.
+- El foco va al título de cada tarjeta, no al botón: quien teclea va lanzado.
 
 ### Lecciones personalizadas
 
@@ -470,8 +730,8 @@ Reglas que están ahí por algo:
   actualizaciones» y está esperando respuesta. Sin red no puede aparecer un
   aviso que nadie pidió.
 - **El aviso de la barra no añade altura.** Está medido a 1280 y 1024 de ancho, al
-  100% y al 200%: por debajo de 1100px la marca y el detalle del `<small>` salen
-  de la vista y le dejan el hueco, y al 200% el `<small>` tampoco se ve, aunque
+  100% y al 200%: por debajo de 1100px el detalle del `<small>` sale de la vista, y al
+  200% también la marca, y le dejan el hueco; al 200% el `<small>` tampoco se ve, aunque
   sigue para el lector de pantalla. Si se le añade texto hay que volver a medirlo, porque el orden de
   sacrificio de la ventana no se negocia.
 - **La comprobación es la única petición de red de la aplicación**, y por eso
@@ -536,6 +796,12 @@ Rust y pnpm ahí convertiría un job de un minuto en uno de diez.
 
 ## Persistencia
 
+**Progreso enseña cómo se avanza; las gestiones van en Ajustes → «Este equipo»**
+(`DatosYPersonas.svelte`: personas, copias, borrado e informe). La primera vista de
+Progreso —una frase, el mapa de teclas, tres cifras y un botón— cabe sin desplazarse a
+1280x800; las tablas van plegadas y solo con lo practicado. La nota del objetivo va
+encima de la tabla de lecciones.
+
 El progreso vive en SQLite local (`tauri-plugin-sql`), en el directorio de datos
 de la app. No hay cuentas ni servidor: con menores de por medio, lo que no se
 recoge no hay que protegerlo.
@@ -581,6 +847,9 @@ El almacén trabaja sobre un perfil activo (`usarPerfil`). Reglas:
   interfaz lo dice tal cual.
 - Todo lo que había antes de los perfiles es del primero, «Principal», que **no se
   puede borrar**. En localStorage usa las claves de siempre, así no hay nada que mover.
+- Al añadir a otra persona se pide el nombre de la primera si sigue en «Principal», que no
+  es el de nadie: quien no se reconocía creaba otro y creía haber perdido lo suyo. Mientras
+  no se cambie, «¿Quién practica?» dice quién es.
 - Con más de un perfil se pregunta «¿Quién practica?» al abrir. **La barra no muestra
   el perfil activo**; lo dice el título del panel de progreso.
 - La copia de seguridad es **del perfil activo** y lleva su alias. Al importarla entra
@@ -593,6 +862,16 @@ de otro equipo con lo que hay, y es idempotente: las sesiones se reconocen por t
 sus campos y **de cada tecla se queda el estado con más intentos, sin sumar**. Sumar
 duplicaría el dominio al importar dos veces lo mismo; quedarse corto es el lado
 seguro, porque una letra visible de más no perjudica a nadie.
+
+**El fichero se mira al elegirlo** (`resumirCopia`), antes de preguntar nada: si no vale
+se dice, y si vale se enseña de quién es, cuántas sesiones trae y de cuándo. «Combinar»
+es la primaria porque no pierde nada. Un fichero vacío también es una respuesta: no
+compruebes el contenido por la veracidad de la cadena.
+
+**Borrar deja a la persona en el panel**, con el resultado en una región de estado y el
+foco en el título; si el almacén rechaza, se dice y no se afirma lo contrario. En estas
+preguntas Escape cancela solo la pregunta (`preventDefault` en la ventana, o el
+`<dialog>` se cerraría también).
 
 **El respaldo se traspasa.** En el escritorio localStorage solo es respaldo, así que
 si SQLite vuelve a abrir y ahí hay algo, es práctica hecha durante un fallo:
@@ -640,7 +919,7 @@ Reglas que aplican a cualquier UI nueva:
   `::backdrop`; tarjetas con `--radius-card`; cifras en tarjetas hundidas
   (`--surface-sunken`), y las pantallas de entrada como tarjeta centrada. Un par de
   color nuevo (texto sobre fondo) se añade a `accesibilidad.test.ts`, que lo mide en
-  las paletas normales y en las de alto contraste.
+  las paletas de los dos tonos y en las de alto contraste.
 - Si el botón pulsado desaparece (pedir confirmación, cancelar, borrar), hay que
   decir adónde va el foco; si no, se va al documento. Al pedir confirmación, a la
   salida segura.
@@ -652,7 +931,8 @@ Reglas que aplican a cualquier UI nueva:
 - `--border` es para separadores y tarjetas que no se pulsan; el contorno de
   cualquier control o tecla va con `--border-strong`, que es el que llega a 3:1.
 - El alto contraste propio (`data-contrast="alto"`, o `prefers-contrast: more` con la
-  preferencia en «Sistema») va al final de `tokens.css` para ganarle al tono de juego.
+  preferencia en «Igual que el ordenador») va al final de `tokens.css` para ganarle al tono de juego.
+  Los bloques del tono van antes y no pueden llevar más de dos atributos en el selector.
   Sus paletas se miden en `accesibilidad.test.ts` leyéndolas del propio fichero.
 - `forced-colors` (el alto contraste de Windows) va al final de `tokens.css` y en
   `:root` solo pone Canvas y CanvasText: el navegador respeta los colores del sistema
@@ -660,19 +940,27 @@ Reglas que aplican a cualquier UI nueva:
   Highlight en el HTML deja el texto invisible. Highlight va dentro del SVG (teclado,
   gráfica) o con `forced-color-adjust: none`. Hay test.
 - OpenDyslexic va incluida (`src/assets/fonts/`, OFL). El teclado en pantalla se
-  queda en la monoespaciada (`--font-key`): su geometría está medida con ella.
+  queda en la monoespaciada (`--font-key`): su geometría está medida con ella. Ocupa casi
+  el doble que la otra, y lo compensa `--factor-fuente`, no `size-adjust`, que falta en
+  WebKit antiguos: **un tamaño de texto nuevo sale de un `--text-*`**, porque un
+  `calc(1rem * var(--ui-scale))` suelto se salta el factor.
 - vitest sustituye el CSS por una cadena vacía: un error de sintaxis en `tokens.css`
   solo lo ve `pnpm build`.
 - Ningún estado se comunica solo por color. El error lleva fondo, subrayado
   doble y color; la tecla objetivo lleva triángulo además del contorno.
-- Todo tamaño de texto se deriva de `--ui-scale` (100–200%).
-- Objetivo de pulsación mínimo `--target-min` (48px; WCAG 2.2 pide 44).
+- Todo tamaño de texto se deriva de `--ui-scale` (100–200%). Al 100% nada que haya que leer
+  baja de 16px (`--text-sm`); de 14 (`--text-xs`), solo los rótulos que acompañan a una
+  cifra o a una tecla.
+- Objetivo de pulsación mínimo `--target-min` (48px; WCAG 2.2 AA pide 24, y 44 en AAA).
 - Recorrer una lista con el teclado no puede cambiar de contexto (WCAG 3.2.2): un
   `<select>` cuya elección abandona el intento va en `SelectConfirmado`, donde las
   flechas con la lista cerrada solo marcan e Intro confirma.
 - El bucle de práctica es visual y motor, así que el lector de pantalla importa
   sobre todo en el *chrome* (menús, ajustes, progreso) y el feedback de audio es
   más portante aquí que en una app normal.
+- Lo que se cumple y lo que no está en `docs/accesibilidad.md`, enlazado desde Ajustes: si un
+  cambio lo altera, se corrige allí. En el escritorio un enlace no abre el navegador, así que
+  «Acerca de» enseña la dirección y la copia.
 - EN 301 549 (España: RD 1112/2018) aplica a software de escritorio, no solo a
   web. Si esto lo adopta un colegio público, obliga a operabilidad completa por
   teclado y a un árbol de accesibilidad real.
@@ -692,7 +980,10 @@ avise. Los dos bugs que ha tenido el motor están fijados como tests con nombre.
 `App.roadmap.test.ts`, `App.perfiles.test.ts` y `App.respaldo.test.ts` comprueban,
 con la aplicación montada, que cada pieza de las fases 0 a 3 del `ROADMAP.md` está
 conectada. Tecleando en una lección ya practicada hay que escribir el texto que se
-enseña, no `leccion.text`: a partir del segundo intento es uno nuevo.
+enseña, no `leccion.text`: a partir del segundo intento es uno nuevo. Para terminar una
+lección con fallos, `conFallos()` de `src/pruebas/teclear.ts`: como el cursor espera,
+`'x'.repeat(n)` no acaba nunca. Para moverse por la aplicación montada,
+`src/pruebas/navegar.ts`, que pulsa los botones de verdad.
 
 `progreso.test.ts` cubre la agregación y los dos almacenes; el caso que más
 importa es que un intento rápido y lleno de fallos no fije récord.
@@ -708,7 +999,14 @@ Los dos bugs encontrados hasta ahora **compilaban limpios y pasaban
 `svelte-check` sin errores**. Eran de orden y de estado de composición, y solo
 aparecieron ejecutando la app.
 
-`Esc` para pausar y el filtro de rebote se escuchan en el propio `<textarea>` y no
+En el campo se cancelan Intro (si no toca un salto de línea), las flechas, Inicio, Fin,
+las páginas y la autorrepetición de las teclas de un carácter: movían un cursor que no
+se ve o metían letras de más. También deshacer y rehacer (`historyUndo`, `historyRedo` y sus
+teclas): en WebKit, Ctrl+Z vaciaba el campo entero. No se tocan Retroceso, las teclas
+muertas, Tab ni los demás atajos. El Intro que cierra el resultado puede llegar sin `keydown`, y por eso se corta
+también en `beforeinput`.
+
+Eso, `Esc` para pausar y el filtro de rebote se escuchan en el propio `<textarea>` y no
 tocan una composición a medias (`isComposing`, `keyCode` 229, o una entrada de
 composición): ahí la tecla es del método de entrada. Hay tests con las trazas reales,
 pero es justo lo que hay que probar a mano.

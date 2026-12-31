@@ -2,8 +2,7 @@
  * Progreso comparado con uno mismo.
  *
  * Seis métricas sueltas no dicen si vas bien. Lo que motiva sin presionar es
- * verse avanzar respecto a uno mismo: «teclas que ya escribes sin mirar: 18 de
- * 33», «al empezar te costaban 6 intentos; ahora, 2». Reglas que no son
+ * verse avanzar respecto a uno mismo: «ya te salen 18 teclas con soltura», «al empezar te costaban 6 intentos; ahora, 2». Reglas que no son
  * decoración:
  *
  * - **Nunca contra la última sesión.** Una mala tarde contra una buena da una
@@ -35,32 +34,22 @@ export function teclasHasta(hasta: string, layout: Layout, catalogo: Catalogo = 
   return codigos;
 }
 
-export interface SinMirar {
-  /** Teclas de lo ya abierto que han perdido la letra. */
-  dominadas: number;
-  /** Teclas que pide lo ya abierto. */
-  total: number;
-}
-
 /**
- * «Teclas que ya escribes sin mirar: X de N». Usa el mismo criterio que retira
- * la ayuda visual (`dominio.ts`), sin tocarlo: lo que aquí cuenta como «sin
- * mirar» es exactamente lo que el teclado en pantalla ya no enseña.
+ * Las teclas (por `code`) que ya salen con soltura. Es el único recuento: Progreso,
+ * Ajustes y el informe del docente lo piden aquí, y por eso no pueden decir cifras
+ * distintas de la misma persona.
+ *
+ * Usa el criterio que retira la ayuda visual (`dominio.ts`), sin tocarlo: son
+ * exactamente las que el teclado en pantalla deja de enseñar, estén o no en lo que
+ * hay abierto. Se dice «con soltura» y no «sin mirar» porque la aplicación sabe si se
+ * aciertan y a qué ritmo, no dónde tiene nadie los ojos.
  */
-export function teclasSinMirar(
-  teclas: ReadonlyMap<string, EstadoTecla>,
-  hasta: string,
-  layout: Layout,
-  catalogo: Catalogo = catalogoApp,
-): SinMirar {
-  const necesarias = teclasHasta(hasta, layout, catalogo);
-  let dominadas = 0;
-  for (const code of necesarias) if (dominioDe(teclas.get(code)) >= DOMINADA) dominadas++;
-  return { dominadas, total: necesarias.size };
+export function teclasConSoltura(teclas: ReadonlyMap<string, EstadoTecla>): string[] {
+  return [...teclas].filter(([, e]) => dominioDe(e) >= DOMINADA).map(([code]) => code);
 }
 
 /**
- * Teclas (por `code`) que acaban de pasar a escribirse sin mirar entre dos
+ * Teclas (por `code`) que acaban de pasar a salir con soltura entre dos
  * momentos. Es un logro y se cuenta al terminar el ejercicio.
  */
 export function recienDominadas(
@@ -139,8 +128,8 @@ export function comparacionPropia(
     const ahora = Math.round(media(costes.slice(-2)));
     if (ahora < antes) {
       frases.push(
-        `Las primeras lecciones te costaron de media ${antes} intentos; las dos últimas, ` +
-        `${ahora === 1 ? 'uno' : ahora}.`,
+        `Las primeras lecciones te costaron de media ${antes} prácticas; las dos últimas, ` +
+        `${ahora === 1 ? 'una' : ahora}.`,
       );
     }
   }
@@ -150,24 +139,19 @@ export function comparacionPropia(
 export interface DatosResumen {
   superadas: number;
   lecciones: number;
-  sinMirar: SinMirar;
-  diasEstaSemana: number;
+  conSoltura: number;
 }
 
-/** El resumen en una frase que encabeza el panel de progreso. */
+/** El resumen en una frase que encabeza el panel de progreso. Los días y el tiempo van en sus cifras. */
 export function fraseResumen(d: DatosResumen): string {
   const lecciones = d.superadas === 0
     ? 'Todavía no has superado ninguna lección, y no hay prisa'
     : `Has superado ${d.superadas} de ${d.lecciones} ${d.lecciones === 1 ? 'lección' : 'lecciones'}`;
-  const teclas = d.sinMirar.dominadas === 0
-    ? ''
-    : ` y ya escribes ${d.sinMirar.dominadas} de ${d.sinMirar.total} teclas sin mirar`;
-  const semana = d.diasEstaSemana === 0
-    ? ''
-    : d.diasEstaSemana === 1
-      ? '. Esta semana has practicado un día'
-      : `. Esta semana has practicado ${d.diasEstaSemana} días`;
-  return `${lecciones}${teclas}${semana}.`;
+  if (d.conSoltura === 0) return `${lecciones}.`;
+  const teclas = d.conSoltura === 1 ? 'te sale una tecla' : `te salen ${d.conSoltura} teclas`;
+  return d.superadas === 0
+    ? `${lecciones}: ya ${teclas} con soltura.`
+    : `${lecciones} y ya ${teclas} con soltura.`;
 }
 
 /**

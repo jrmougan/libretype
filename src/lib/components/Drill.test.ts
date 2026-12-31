@@ -1,8 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
+import { SvelteSet } from 'svelte/reactivity';
 import Drill from './Drill.svelte';
 import { ES_ISO } from '../keyboard/layouts';
 import { replay, MACOS_ACUTE_A, LINUX_ACUTE_A } from '../keyboard/traces';
+import { conFallos } from '../../pruebas/teclear';
+import type { Stats } from '../keyboard/engine';
 
 let componente: ReturnType<typeof Drill> | undefined;
 
@@ -21,20 +24,6 @@ function montar() {
   flushSync();
   return document.querySelector('textarea')!;
 }
-
-describe('la cifra de cobertura', () => {
-  it('habla del idioma del curso, no siempre del español', () => {
-    componente = mount(Drill, {
-      target: document.body,
-      props: { layout: ES_ISO, target: 'ás', titulo: 'T', cobertura: '45', idioma: 'inglés' },
-    });
-    flushSync();
-    const chapa = document.querySelector('.cobertura')!;
-    expect(chapa.textContent).toContain('45% del inglés');
-    expect(chapa.getAttribute('aria-label')).toContain('se escriben en inglés');
-    expect(document.body.textContent).not.toContain('español');
-  });
-});
 
 describe('texto largo dentro de su caja', () => {
   const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
@@ -216,9 +205,10 @@ describe('precisión y retroceso (issue #3)', () => {
     await tick();
 
     expect(estadisticasFinales).not.toBeNull();
-    expect(estadisticasFinales.correct).toBe(2);
-    expect(estadisticasFinales.typed).toBe(3); // 2 correctos + 1 error corregido
-    expect(estadisticasFinales.accuracy).toBe(67);
+    // Dos posiciones completadas, una de ellas a la primera: corregir no la hace buena.
+    expect(estadisticasFinales.correct).toBe(1);
+    expect(estadisticasFinales.typed).toBe(2);
+    expect(estadisticasFinales.accuracy).toBe(50);
   });
 });
 
@@ -318,7 +308,7 @@ describe('reiniciar y pausar lección (issue #24)', () => {
 
     const cartel = document.querySelector('.pausa-cartel');
     expect(cartel).not.toBeNull();
-    expect(cartel?.textContent).toContain('Ejercicio pausado');
+    expect(cartel?.textContent).toContain('Práctica en pausa');
   });
 });
 
@@ -467,5 +457,319 @@ describe('filtro de temblor en el campo', () => {
         expect(ev.defaultPrevented, inputType).toBe(false);
       }
     }
+  });
+});
+
+/** Una lección montada y lo que cuenta hacia fuera. */
+function leccion(target: string, props: Record<string, unknown> = {}) {
+  const teclas: [string, boolean, number][] = [];
+  const estado: { fin: Stats | null; vivo: Stats | null } = { fin: null, vivo: null };
+  componente = mount(Drill, {
+    target: document.body,
+    props: {
+      layout: ES_ISO, target, titulo: 'Prueba',
+      onDone: (s: Stats) => { estado.fin = s; },
+      onStats: (s: Stats) => { estado.vivo = s; },
+      onTecla: (code: string, acierto: boolean, ms: number) => { teclas.push([code, acierto, ms]); },
+      ...props,
+    },
+  });
+  flushSync();
+  const campo = document.querySelector('textarea')!;
+  /** Pone el campo como lo dejaría el navegador; `t`, el sello del evento. */
+  const poner = (valor: string, t?: number): void => {
+    const ev = new InputEvent('input', { bubbles: true });
+    if (t !== undefined) Object.defineProperty(ev, 'timeStamp', { value: t });
+    campo.value = valor;
+    campo.dispatchEvent(ev);
+    flushSync();
+  };
+  /** Pulsa una tecla con su `keydown` y, si nadie la cancela, la escribe. */
+  const pulsar = (key: string, init: KeyboardEventInit = {}): boolean => {
+    const ev = new KeyboardEvent('keydown', {
+      key, code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key, bubbles: true, cancelable: true, ...init,
+    });
+    campo.dispatchEvent(ev);
+    flushSync();
+    if (!ev.defaultPrevented && [...key].length === 1) poner(campo.value + key);
+    return ev.defaultPrevented;
+  };
+  const vivo = (): string => document.querySelector('.sr-only[aria-live]')!.textContent!;
+  const pista = (): string | null | undefined => document.querySelector('.hint .titulo')?.textContent;
+  const resaltadas = (): (string | undefined)[] =>
+    [...document.querySelectorAll<SVGGElement>('g.key.next, g.key.mod')].map((g) => g.dataset.code).sort();
+  return { campo, poner, pulsar, vivo, pista, resaltadas, teclas, estado };
+}
+
+describe('el cursor espera', () => {
+  it('con una letra repetida la lección termina, con un solo fallo', async () => {
+    const l = leccion('la casa');
+    l.poner('la caasa');
+    await tick();
+    expect(l.estado.fin).toMatchObject({ typed: 7, correct: 6, accuracy: 86 });
+    // Un aviso por tecla y posición: la s falló una vez y corregirla no la apunta.
+    expect(l.teclas.filter(([c]) => c === 'KeyS').map(([, ok]) => ok)).toEqual([false]);
+    expect(l.teclas).toHaveLength(7);
+  });
+
+  it('con todo fallado a la primera también termina', async () => {
+    const l = leccion('casa');
+    l.poner(conFallos('casa'));
+    await tick();
+    expect(l.estado.fin).toMatchObject({ typed: 4, correct: 0, accuracy: 0 });
+  });
+
+  it('avisa del carácter que se pedía y de qué pulsación suya es', () => {
+    const avisos: unknown[][] = [];
+    const l = leccion('Áa', { onTecla: (code: string, ok: boolean, _ms: number, ch: string, paso: number) => avisos.push([code, ok, ch, paso]) });
+    l.poner('x');
+    l.poner('xÁa');
+    expect(avisos).toEqual([['Quote', false, 'Á', 0], ['KeyA', false, 'Á', 1], ['KeyA', true, 'a', 0]]);
+  });
+
+  it('no termina hasta acertar la última', async () => {
+    const l = leccion('as');
+    l.poner('ax');
+    await tick();
+    expect(l.estado.fin).toBeNull();
+    expect(l.estado.vivo).toMatchObject({ typed: 1, accuracy: 50 });
+    l.poner('axs');
+    await tick();
+    expect(l.estado.fin).toMatchObject({ typed: 2, correct: 1 });
+  });
+
+  it('la posición fallada se ve como cursor y como fallo; superada, con su marca y sin rojo', () => {
+    const l = leccion('a b');
+    l.poner('ax');
+    const cursor = document.querySelector('.ch.current')!;
+    expect(cursor.classList.contains('wrong')).toBe(true);
+    // El espacio fallado lleva la clase que le dibuja el signo.
+    expect(cursor.classList.contains('espacio')).toBe(true);
+    l.poner('ax ');
+    expect(cursor.className).toMatch(/\bcorrected\b/);
+    expect(document.querySelector('.ch.wrong')).toBeNull();
+    expect(document.querySelector('.ch.current')?.textContent).toBe('b');
+  });
+
+  it('la pista cambia al fallar y a la tercera espera, y la región viva dice lo mismo', () => {
+    const l = leccion('sa');
+    l.poner('s');
+    l.poner('sx');
+    expect(l.pista()).toBe('Aquí va la A, con el meñique izquierdo');
+    expect(l.vivo()).toBe(l.pista());
+    l.poner('sxx');
+    l.poner('sxxx');
+    expect(l.pista()).toBe('Te espero aquí: la A, con el meñique izquierdo');
+    expect(l.vivo()).toBe(l.pista());
+  });
+
+  it('la región viva no se queda muda: ni al repetir un fallo ni en la letra doble', () => {
+    const l = leccion('lla');
+    const nodos = [...document.querySelectorAll('.sr-only[aria-live] span')];
+    const conTexto = (): number => nodos.findIndex((n) => n.textContent !== '');
+    l.poner('l');
+    expect(l.vivo()).toBe('Otra vez l, con el anular derecho');
+    l.poner('lx');
+    const antes = conTexto();
+    l.poner('lxx'); // La misma frase: tiene que entrar por el otro nodo.
+    expect(l.vivo()).toBe('Aquí va la L, con el anular derecho');
+    expect(conTexto()).not.toBe(antes);
+  });
+});
+
+describe('teclas que se cancelan en el campo', () => {
+  it('Intro, flechas, Inicio, Fin y páginas no hacen nada', () => {
+    const l = leccion('la casa');
+    l.poner('la');
+    for (const k of ['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']) {
+      expect(l.pulsar(k), k).toBe(true);
+    }
+    expect(l.campo.value).toBe('la');
+  });
+
+  it('el salto de línea tampoco entra si llega sin su keydown', () => {
+    const l = leccion('la');
+    const ev = new InputEvent('beforeinput', { inputType: 'insertLineBreak', bubbles: true, cancelable: true });
+    l.campo.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+  });
+
+  it('una letra mantenida entra una vez; Retroceso sí repite', () => {
+    const l = leccion('la');
+    expect(l.pulsar('l')).toBe(false);
+    for (let i = 0; i < 5; i++) expect(l.pulsar('l', { repeat: true })).toBe(true);
+    expect(l.campo.value).toBe('l');
+    expect(l.pulsar('Backspace', { repeat: true })).toBe(false);
+    expect(l.pulsar('Dead', { repeat: true })).toBe(false);
+  });
+
+  it('Tab, Esc sin pausa, Retroceso y los atajos siguen siendo del sistema', () => {
+    const l = leccion('la');
+    for (const [k, init] of [
+      ['Tab', {}], ['Tab', { shiftKey: true }], ['Escape', {}], ['Backspace', {}],
+      ['+', { ctrlKey: true }], ['+', { ctrlKey: true, repeat: true }],
+      ['ArrowLeft', { altKey: true }], ['c', { metaKey: true }],
+    ] as [string, KeyboardEventInit][]) {
+      const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
+      l.campo.dispatchEvent(ev);
+      expect(ev.defaultPrevented, k).toBe(false);
+    }
+  });
+
+  it('deshacer y rehacer se cancelan, por el teclado y por el menú', () => {
+    // En WebKit, Ctrl+Z vaciaba el campo entero.
+    const l = leccion('la casa');
+    l.poner('la');
+    for (const init of [
+      { key: 'z', ctrlKey: true }, { key: 'z', metaKey: true }, { key: 'Z', ctrlKey: true, shiftKey: true },
+      { key: 'Z', metaKey: true, shiftKey: true }, { key: 'y', ctrlKey: true },
+    ]) expect(l.pulsar(init.key, init), JSON.stringify(init)).toBe(true);
+    for (const inputType of ['historyUndo', 'historyRedo']) {
+      const ev = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true });
+      l.campo.dispatchEvent(ev);
+      expect(ev.defaultPrevented, inputType).toBe(true);
+    }
+    expect(l.campo.value).toBe('la');
+    // Sin Ctrl son letras.
+    expect(l.pulsar('z')).toBe(false);
+  });
+
+  it('durante una composición tampoco se toca deshacer', () => {
+    const l = leccion('á');
+    const historia = (init: InputEventInit = {}): boolean => {
+      const ev = new InputEvent('beforeinput', { inputType: 'historyUndo', bubbles: true, cancelable: true, ...init });
+      l.campo.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    expect(historia({ isComposing: true })).toBe(false);
+    expect(l.pulsar('z', { ctrlKey: true, isComposing: true })).toBe(false);
+    expect(l.pulsar('z', { ctrlKey: true, keyCode: 229 })).toBe(false);
+    l.campo.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    flushSync();
+    expect(historia()).toBe(false);
+    expect(l.pulsar('z', { ctrlKey: true })).toBe(false);
+  });
+
+  it('durante una composición no se cancela nada', () => {
+    const l = leccion('á');
+    for (const k of ['Enter', 'ArrowLeft', 'Home']) {
+      expect(l.pulsar(k, { isComposing: true })).toBe(false);
+      expect(l.pulsar(k, { keyCode: 229 })).toBe(false);
+    }
+    l.campo.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    flushSync();
+    expect(l.pulsar('Enter')).toBe(false);
+    expect(l.pulsar('ArrowLeft')).toBe(false);
+    const ev = new InputEvent('beforeinput', { inputType: 'insertLineBreak', bubbles: true, cancelable: true });
+    l.campo.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+  });
+});
+
+describe('Bloq Mayús', () => {
+  const AVISO = 'Bloq Mayús está puesto: púlsala una vez para quitarla';
+
+  it('avisa, señala la tecla, no baja la precisión y se va al quitarlo', () => {
+    const l = leccion('la casa');
+    for (const k of 'LA CASA') l.pulsar(k, { modifierCapsLock: true });
+    expect(l.pista()).toBe(AVISO);
+    expect(l.vivo()).toBe(AVISO);
+    expect(l.resaltadas()).toEqual(['CapsLock']);
+    expect(l.estado.vivo).toMatchObject({ typed: 0, accuracy: 100 });
+    expect(document.querySelector('.ch.wrong')).toBeNull();
+    expect(l.teclas).toEqual([]);
+
+    // Linux aún lo da por puesto en la propia tecla que lo quita.
+    l.pulsar('CapsLock', { modifierCapsLock: true });
+    expect(l.pista()).toBe('«l» con el anular derecho');
+    l.pulsar('l');
+    l.pulsar('a');
+    expect(l.estado.vivo).toMatchObject({ typed: 2, correct: 2, accuracy: 100 });
+  });
+
+  it('si el evento no lo dice, dos letras que solo difieren en la caja bastan', () => {
+    const l = leccion('la casa');
+    l.poner('L');
+    expect(l.pista()).not.toBe(AVISO);
+    l.poner('LA');
+    expect(l.pista()).toBe(AVISO);
+    expect(l.estado.vivo?.accuracy).toBe(100);
+    l.poner('LAl');
+    expect(l.pista()).toBe('«a» con el meñique izquierdo');
+    expect(l.estado.vivo).toMatchObject({ typed: 1, accuracy: 100 });
+  });
+
+  it('en macOS se quita con el keyup, que es lo único que llega', () => {
+    const l = leccion('la');
+    l.pulsar('L', { modifierCapsLock: true });
+    expect(l.pista()).toBe(AVISO);
+    l.campo.dispatchEvent(new KeyboardEvent('keyup', { key: 'CapsLock', code: 'CapsLock', bubbles: true }));
+    flushSync();
+    expect(l.pista()).toBe('«l» con el anular derecho');
+  });
+});
+
+describe('mayúsculas', () => {
+  it.each([['E', ['KeyE', 'ShiftRight']], ['L', ['KeyL', 'ShiftLeft']]] as const)(
+    'la %s señala solo la Mayús de la otra mano y nombra los dos dedos', (letra, teclas) => {
+      const l = leccion(letra);
+      expect(l.resaltadas()).toEqual(teclas);
+      expect(l.pista()).toMatch(/^Mayús con el meñique (izquierdo|derecho) y [EL] con el \S+ (izquierdo|derecho)$/);
+      expect(l.vivo()).toBe(l.pista());
+    });
+});
+
+describe('la pausa no falsea la velocidad', () => {
+  const TEXTO = 'la casa sala';
+  let ahora = 0;
+  beforeEach(() => { vi.spyOn(performance, 'now').mockImplementation(() => ahora); });
+
+  /** Teclea a 100 ms por letra, parando 6 s antes de las posiciones de `pausas`. */
+  async function correr(pausas: number[]): Promise<Stats> {
+    ahora = 1000;
+    // Un fichero `.test.ts` no compila runas: el conjunto reactivo hace de prop.
+    const pausado = new SvelteSet<'si'>();
+    let fin: Stats | null = null;
+    componente = mount(Drill, {
+      target: document.body,
+      props: {
+        layout: ES_ISO, target: TEXTO, titulo: 'Pausa', onDone: (s: Stats) => { fin = s; },
+        get pausado() { return pausado.has('si'); },
+      },
+    });
+    flushSync();
+    const campo = document.querySelector('textarea')!;
+    for (let i = 0; i < TEXTO.length; i++) {
+      if (pausas.includes(i)) {
+        pausado.add('si');
+        flushSync();
+        ahora += 6000;
+        pausado.clear();
+        flushSync();
+      }
+      ahora += 100;
+      const ev = new InputEvent('input', { bubbles: true });
+      Object.defineProperty(ev, 'timeStamp', { value: ahora });
+      campo.value = TEXTO.slice(0, i + 1);
+      campo.dispatchEvent(ev);
+      flushSync();
+    }
+    await tick();
+    await unmount(componente!);
+    componente = undefined;
+    return fin!;
+  }
+
+  it.each([
+    ['antes de la primera letra', [0], 0],
+    ['a mitad', [5], 1],
+    ['dos veces', [3, 8], 2],
+  ] as const)('%s: ni un milisegundo de menos, y como mucho 2 s de más', async (_n, pausas, contadas) => {
+    const sin = await correr([]);
+    const con = await correr([...pausas]);
+    expect(sin.elapsedMs).toBe(1100);
+    expect(con.elapsedMs).toBeGreaterThanOrEqual(sin.elapsedMs);
+    expect(con.elapsedMs - sin.elapsedMs).toBeLessThanOrEqual(2000 * contadas);
+    expect(con.wpm).toBeLessThanOrEqual(sin.wpm);
   });
 });

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Maestro de la marca: una tecla terracota con canto y la rayita en relieve de la
+       F y la J. Los colores son los del tema claro de src/styles/tokens.css. -->
+  <rect x="14" y="14" width="484" height="484" rx="112" fill="#f6f3ec" stroke="#ddd5c6" stroke-width="4"/>
+  <rect x="92" y="88" width="328" height="344" rx="68" fill="#8a3518"/>
+  <rect x="92" y="88" width="328" height="296" rx="68" fill="#c0532f"/>
+  <rect x="192" y="292" width="128" height="32" rx="16" fill="#8a3518"/>
+  <rect x="192" y="282" width="128" height="32" rx="16" fill="#f6f3ec"/>
+</svg>

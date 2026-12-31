@@ -107,25 +107,33 @@ describe('histórico de versiones anteriores', () => {
 });
 
 describe('récords', () => {
-  it('el primer intento limpio es récord', () => {
-    expect(esRecord(undefined, sesion({ ppm: 15 }))).toBe(true);
+  /** Una marca anterior válida en esa lección. */
+  const marca = (leccion = 'reposo', ppm = 10) => resumirLecciones([sesion({ leccion, ppm })]).get(leccion);
+
+  it('el primer intento no mejora nada, por limpio que sea', () => {
+    expect(esRecord(undefined, sesion({ ppm: 15 }))).toBe(false);
   });
 
-  it('a 0 ppm no hay marca, ni siquiera la primera', () => {
-    expect(esRecord(undefined, sesion({ ppm: 0, pctAcierto: 100 }))).toBe(false);
+  it('tampoco si los anteriores no llegaron al acierto mínimo: no había marca', () => {
+    const previo = resumirLecciones([sesion({ ppm: 40, pctAcierto: 60 })]).get('reposo');
+    expect(esRecord(previo, sesion({ ppm: 15 }))).toBe(false);
+  });
+
+  it('a 0 ppm no hay marca que mejorar', () => {
+    expect(esRecord(marca('reposo', 0), sesion({ ppm: 5, pctAcierto: 100 }))).toBe(false);
   });
 
   it('el texto libre no tiene récord: cada vez es un texto distinto', () => {
     const r = sesion({ leccion: 'texto-propio', ppm: 90, pctAcierto: 100 });
-    expect(esRecord(undefined, r)).toBe(false);
-    expect(esRecord(undefined, { ...r, leccion: 'refuerzo-suelto' })).toBe(false);
-    expect(esRecord(undefined, { ...r, leccion: 'refuerzo' })).toBe(false);
-    expect(esRecord(undefined, { ...r, leccion: 'practica-continua' })).toBe(false);
-    expect(esRecord(undefined, { ...r, leccion: 'propia:mia' })).toBe(true);
+    expect(esRecord(marca('texto-propio'), r)).toBe(false);
+    expect(esRecord(marca('refuerzo-suelto'), { ...r, leccion: 'refuerzo-suelto' })).toBe(false);
+    expect(esRecord(marca('refuerzo'), { ...r, leccion: 'refuerzo' })).toBe(false);
+    expect(esRecord(marca('practica-continua'), { ...r, leccion: 'practica-continua' })).toBe(false);
+    expect(esRecord(marca('propia:mia'), { ...r, leccion: 'propia:mia' })).toBe(true);
   });
 
-  it('un primer intento sucio no lo es', () => {
-    expect(esRecord(undefined, sesion({ ppm: 80, pctAcierto: 40 }))).toBe(false);
+  it('un intento sucio no lo es, por rápido que sea', () => {
+    expect(esRecord(marca(), sesion({ ppm: 80, pctAcierto: 40 }))).toBe(false);
   });
 
   it('hay que superar la marca, no igualarla', () => {
@@ -136,8 +144,8 @@ describe('récords', () => {
   });
 
   it('justo en el umbral de acierto sí cuenta', () => {
-    expect(esRecord(undefined, sesion({ pctAcierto: PCT_MINIMO_PARA_RECORD }))).toBe(true);
-    expect(esRecord(undefined, sesion({ pctAcierto: PCT_MINIMO_PARA_RECORD - 1 }))).toBe(false);
+    expect(esRecord(marca(), sesion({ pctAcierto: PCT_MINIMO_PARA_RECORD, ppm: 11 }))).toBe(true);
+    expect(esRecord(marca(), sesion({ pctAcierto: PCT_MINIMO_PARA_RECORD - 1, ppm: 11 }))).toBe(false);
   });
 });
 

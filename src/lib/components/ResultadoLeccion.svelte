@@ -1,61 +1,108 @@
 <script lang="ts">
   /**
-   * El diálogo de fin de lección. Su trabajo es dejar claro el siguiente paso, así
-   * que siempre hay una acción principal, va la primera y es la que recibe el foco:
-   * Intro sigue adelante sin tener que buscar nada. Y siempre hay salida, también
-   * donde no hay «lección siguiente».
+   * El diálogo de fin de lección. Pinta lo que ha decidido `resultado.ts`: un mensaje
+   * principal, el paso siguiente y, en segundo plano, lo demás.
+   *
+   * Los botones van fuera de lo que se desplaza: con la letra al 200% en una ventana
+   * baja puede no caber todo, y lo que no puede quedar escondido es cómo seguir.
    */
+  import { untrack } from 'svelte';
   import type { Stats } from '../keyboard/engine';
-  import { alcanzaObjetivo } from '../storage/objetivos';
-  import { PRECISION_ALTA, type Voz } from '../voz';
-
-  export interface Accion {
-    texto: string;
-    onclick: () => void;
-  }
+  import type { Destino, VistaResultado } from '../resultado';
+  import RecordatorioPausa from './RecordatorioPausa.svelte';
+  import TeclasGanadas from './TeclasGanadas.svelte';
 
   interface Props {
+    vista: VistaResultado;
     stats: Stats;
-    record: boolean;
-    celebra: boolean;
-    /** Tono con celebración: el diálogo lleva la franja con los colores de los dedos. */
-    franja?: boolean;
-    voz: Voz;
-    /** La forma de seguir adelante que tenga este ejercicio. */
-    avance: Accion | null;
-    onRepetir: () => void;
-    /** Frase sobre el objetivo de la lección; ya viene redactada desde `objetivos`. */
-    nota?: string | null;
+    /** Tono con celebración: la franja de los dedos y el salto de las teclas ganadas. */
+    celebra?: boolean;
     errorGuardado?: boolean;
-    /** Si hay teclas que piden repaso, cómo ir a practicarlas. */
-    repaso?: Accion | null;
-    /** Las teclas que más costaron en este intento, ya enumeradas («la P y la tilde»). */
-    costaron?: string;
-    /** Cómo practicar justo esas teclas, si se puede con lo que ya ha visto. */
-    refuerzoTeclas?: Accion | null;
-    /** Teclas que acaban de dejar de necesitar la letra en pantalla, ya enumeradas. */
-    logro?: string;
+    /** Toca sugerir un descanso. */
+    descanso?: boolean;
+    /** La tecla con la que se ha acabado, si aún no se ha soltado (`code`). */
+    teclaPulsada?: string | null;
+    onAccion: (destino: Destino) => void;
   }
 
   let {
-    stats, record, celebra, franja = false, voz, avance, onRepetir,
-    nota = null, errorGuardado = false, repaso = null, costaron = '', refuerzoTeclas = null, logro = '',
+    vista, stats, celebra = false, errorGuardado = false, descanso = false, teclaPulsada = null, onAccion,
   }: Props = $props();
 
-  /** Por debajo del objetivo lo natural es repetir; por encima, seguir. */
-  const repetirPrimero = $derived(!alcanzaObjetivo(stats.accuracy) || !avance);
-  const animo = $derived(
-    !alcanzaObjetivo(stats.accuracy) ? voz.animoBajo
-      : stats.accuracy >= PRECISION_ALTA ? voz.animoAlto
-      : voz.animoMedio,
-  );
+  /** La franja celebra algo que se acaba de conseguir: sin superar la lección no toca. */
+  const conFranja = $derived(celebra && vista.caso !== 'pendiente' && vista.caso !== 'ya-superada');
+
+  let titulo: HTMLHeadingElement;
+  let principal: HTMLButtonElement;
+  let cuerpo: HTMLDivElement;
+  /** No cabe todo: el cuerpo se desplaza y tiene que poder hacerlo con el teclado. */
+  let desborda = $state(false);
+
+  /**
+   * Quien teclea va lanzado: el espacio o el Intro de después de la última letra
+   * llegaban al botón y el resultado se cerraba sin haberlo visto.
+   */
+  const ESPERA_MS = 700;
+  /** Si el sistema se come el `keyup`, nadie puede quedarse encerrado en el diálogo. */
+  const TOPE_MS = 5000;
+  let listo = false;
+  /** Pulsadas cuando aún no tocaba: al soltarlas tampoco activan nada. */
+  const frenadas = new Set<string>();
+
+  const activa = (e: KeyboardEvent): boolean => e.key === ' ' || e.key === 'Enter';
+
+  function alPulsar(e: KeyboardEvent): void {
+    if (!activa(e)) return;
+    if (listo && !e.repeat) { frenadas.delete(e.code); return; }
+    e.preventDefault();
+    frenadas.add(e.code);
+  }
+  // Espacio activa el botón al soltarlo, no al pulsarlo.
+  function alSoltar(e: KeyboardEvent): void {
+    if (activa(e) && frenadas.delete(e.code)) e.preventDefault();
+  }
 
   // El diálogo nativo mantiene Tab dentro y hace inerte el fondo. Al cerrarlo
   // restaura el foco de quien lo abrió.
   function abrir(dialogo: HTMLDialogElement): { destroy: () => void } {
+    let pulsada = untrack(() => teclaPulsada);
+    let pasada = false;
+
+    /** El foco empieza en el título y pasa al botón cuando el botón ya responde. */
+    function revisar(): void {
+      if (listo || !pasada || pulsada) return;
+      listo = true;
+      if (!dialogo.contains(document.activeElement) || document.activeElement === titulo) principal.focus();
+    }
+    function soltar(e?: Event): void {
+      if (e instanceof KeyboardEvent && e.code !== pulsada) return;
+      pulsada = null;
+      revisar();
+    }
+
     dialogo.showModal();
-    dialogo.querySelector<HTMLElement>('.primario')?.focus();
-    return { destroy: () => dialogo.close() };
+    titulo.focus();
+    const espera = setTimeout(() => { pasada = true; revisar(); }, ESPERA_MS);
+    const tope = setTimeout(() => soltar(), TOPE_MS);
+    // En la ventana: al soltarla, el campo donde se pulsó ya está desactivado.
+    window.addEventListener('keyup', soltar);
+    window.addEventListener('blur', soltar);
+
+    const medir = (): void => { desborda = cuerpo.scrollHeight > cuerpo.clientHeight + 1; };
+    medir();
+    const observador = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(medir);
+    observador?.observe(cuerpo);
+
+    return {
+      destroy: () => {
+        clearTimeout(espera);
+        clearTimeout(tope);
+        window.removeEventListener('keyup', soltar);
+        window.removeEventListener('blur', soltar);
+        observador?.disconnect();
+        dialogo.close();
+      },
+    };
   }
 </script>
 
@@ -67,70 +114,51 @@
   use:abrir
   aria-labelledby="resultado-titulo"
   aria-describedby="resultado-desc"
-  oncancel={(e) => { e.preventDefault(); onRepetir(); }}
+  onkeydowncapture={alPulsar}
+  onkeyupcapture={alSoltar}
+  oncancel={(e) => { e.preventDefault(); onAccion('repetir'); }}
 >
   <!-- Una sola región viva en todo el diálogo: anidar otra (en el <dialog> o en
        el aviso de guardado) hacía que el lector anunciase lo mismo dos veces. -->
-  <div class="resultado" class:record class:celebra aria-live="polite">
+  <div class="resultado" class:celebra={celebra && vista.record} class:cierre={vista.cierre}
+       data-caso={vista.caso} aria-live="polite">
     <!-- La franja con los colores de los dedos es del tono con celebración: en
-         el tranquilo, el resultado no se adorna. -->
-    {#if franja}<div class="franja" aria-hidden="true"></div>{/if}
-    <div class="res-cuerpo">
+         el tranquilo, el resultado no se adorna; y sin superar la lección, tampoco. -->
+    {#if conFranja}<div class="franja" aria-hidden="true"></div>{/if}
+    <!-- Se puede enfocar solo cuando hay que desplazarlo: es la única manera de leerlo
+         entero con el teclado. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="res-cuerpo" bind:this={cuerpo} tabindex={desborda ? 0 : undefined}>
       <div class="res-cab">
         <!-- El récord se dice con la estrella y la palabra, no solo con el color. -->
-        {#if record}<span class="chip celebra chip-record">★ Récord</span>{/if}
-        <h2 id="resultado-titulo">{record ? voz.record : voz.terminada}</h2>
+        {#if vista.record}<span class="chip celebra chip-record">★ Récord</span>{/if}
+        <h2 id="resultado-titulo" bind:this={titulo} tabindex="-1">{vista.titulo}</h2>
       </div>
       <div id="resultado-desc">
-        <div class="cifras">
-          <p class="cifra">
-            <span class="cifra-valor">{stats.wpm}</span>
-            <span class="cifra-eti">palabras por minuto<span class="sr-only">,</span></span>
-          </p>
-          <!-- El fondo de acierto solo cuando lo es: por debajo del objetivo la
-               tarjeta queda neutra, sin rojo ni reproche. -->
-          <p class="cifra" class:cifra-ok={alcanzaObjetivo(stats.accuracy)}>
-            <span class="cifra-valor">{stats.accuracy}%</span>
-            <span class="cifra-eti">de precisión<span class="sr-only">.</span></span>
-          </p>
-        </div>
-        <p class="animo">{animo}</p>
+        {#each vista.detalle as frase (frase)}<p class="detalle">{frase}</p>{/each}
+        {#if vista.objetivo}<p class="note objetivo">{vista.objetivo}</p>{/if}
+        {#if vista.teclas.length > 0}<TeclasGanadas teclas={vista.teclas} salta={celebra} costaron={vista.costoLoNuevo} />{/if}
+        <!-- En pequeño y en una frase: informa a quien la busca y no pone nota. -->
+        <p class="note cifras">
+          <span>{stats.accuracy}% de precisión,</span>
+          <span>{stats.wpm} {stats.wpm === 1 ? 'palabra' : 'palabras'} por minuto.</span>
+        </p>
       </div>
-      <!-- Un logro medido con uno mismo: es lo que el teclado en pantalla deja de enseñar. -->
-      {#if logro}<p class="logro">Ya escribes sin mirar {logro}.</p>{/if}
-      {#if nota}<p class="note">{nota}</p>{/if}
+      {#if vista.secundario}<p class="secundario {vista.secundario.tipo}">{vista.secundario.texto}</p>{/if}
       {#if errorGuardado}
-        <p class="note">No se ha podido guardar el resultado. Este intento solo contará hasta que cierres la aplicación.</p>
+        <p class="note error-guardado">No se ha podido guardar el resultado. Esta práctica solo contará hasta que cierres la aplicación.</p>
       {/if}
-      <!-- El principal va el primero y se lleva el ancho. -->
-      <div class="botones">
-        {#if repetirPrimero}
-          <button class="primario" onclick={onRepetir}>{voz.repetir}</button>
-          {#if avance}<button onclick={avance.onclick}>{avance.texto}</button>{/if}
-        {:else if avance}
-          <button class="primario" onclick={avance.onclick}>{avance.texto}</button>
-          <button onclick={onRepetir}>{voz.repetir}</button>
-        {/if}
-      </div>
+      {#if descanso}<RecordatorioPausa />{/if}
     </div>
-    {#if costaron || repaso}
-      <div class="res-pie">
-        <!-- «86 %» no dice qué hacer después; «las que más costaron: la P» sí. El
-             sujeto son las teclas, nunca la persona. -->
-        {#if costaron}
-          <div class="repaso costaron">
-            <p class="note">{voz.costaron} {costaron}. {voz.costaronAnimo}</p>
-            {#if refuerzoTeclas}<button class="suave" onclick={refuerzoTeclas.onclick}>{refuerzoTeclas.texto}</button>{/if}
-          </div>
-        {/if}
-        {#if repaso}
-          <div class="repaso">
-            <p class="note">{voz.repaso} Puedes practicar a tu ritmo con vocabulario conocido.</p>
-            <button class="suave" onclick={repaso.onclick}>{repaso.texto}</button>
-          </div>
-        {/if}
-      </div>
-    {/if}
+    <!-- El principal va el primero y se lleva el ancho. -->
+    <div class="botones">
+      <button class="primario" bind:this={principal}
+              onclick={() => onAccion(vista.principal.destino)}>{vista.principal.texto}</button>
+      {#each vista.otros as b (b.destino)}
+        <button class:suave={b.destino === 'refuerzo' || b.destino === 'continua'}
+                onclick={() => onAccion(b.destino)}>{b.texto}</button>
+      {/each}
+    </div>
   </div>
 </dialog>
 
@@ -149,23 +177,28 @@
     position: fixed; inset: 0;
     width: 100%; height: 100%;
     display: grid; place-items: center;
+    /* Con la altura de la ventana y no la del contenido: si no, la caja no encoge. */
+    grid-template-rows: minmax(0, 1fr);
     background: var(--scrim);
     padding: var(--space-4);
   }
   .resultado {
-    width: min(calc(36.25rem * var(--ui-scale)), 100%);
-    display: grid;
+    width: min(calc(40rem * var(--ui-scale)), 100%);
+    display: flex;
+    flex-direction: column;
     min-height: 0;
     max-height: 100%;
-    overflow-y: auto;
+    overflow: hidden;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-panel);
     box-shadow: var(--shadow-panel);
   }
+  .cierre { width: min(calc(46rem * var(--ui-scale)), 100%); }
   /* Los nueve colores de los dedos, en el orden del teclado. Decorativa: no
      dice nada que no diga el texto. */
   .franja {
+    flex: none;
     height: calc(var(--space-2) + var(--space-1) / 2);
     background: linear-gradient(90deg,
       var(--finger-l-pinky) 0 11.11%, var(--finger-l-ring) 0 22.22%,
@@ -175,70 +208,67 @@
       var(--finger-r-pinky) 0 100%);
   }
   .res-cuerpo {
+    /* También es la referencia de los `.sr-only`: colgando del diálogo, lo desplazaban. */
+    position: relative;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     display: grid;
-    gap: var(--space-3);
-    padding: var(--space-6);
+    gap: var(--space-4);
+    padding: var(--space-6) var(--space-6) var(--space-4);
   }
+  .res-cuerpo:focus-visible { outline-offset: -3px; }
   .res-cab { display: grid; gap: var(--space-2); justify-items: start; }
   h2 { margin: 0; font-size: var(--text-xl); line-height: 1.2; overflow-wrap: anywhere; }
-  #resultado-desc { display: grid; gap: var(--space-3); }
-  .cifras {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(12rem * var(--ui-scale))), 1fr));
-    gap: var(--space-3);
-  }
-  .cifra {
-    margin: 0;
-    display: grid;
+  .cierre h2 { font-size: var(--text-2xl); }
+  /* El foco pasa por el título para que se lea, pero no es un control. */
+  h2:focus { outline: none; }
+  p { margin: 0; }
+  #resultado-desc { display: grid; gap: var(--space-4); }
+  .detalle { font-size: var(--text-md); line-height: 1.45; }
+  .cierre .detalle { font-size: var(--text-lg); }
+  .detalle + .objetivo { margin-top: calc(-1 * var(--space-2)); }
+  .note { font-size: var(--text-base); line-height: 1.4; color: var(--fg-muted); }
+  /* Es lo que hay que leer, no una nota: en tinta normal y junto a la precisión. */
+  .objetivo { color: var(--fg); }
+  .objetivo + .cifras { margin-top: calc(-1 * var(--space-3)); }
+  .cifras { display: flex; flex-wrap: wrap; gap: 0 0.35em; }
+  .secundario {
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-card);
     background: var(--surface-sunken);
+    font-size: var(--text-base);
+    line-height: 1.4;
   }
-  .cifra-valor {
-    font-size: var(--text-cifra-grande);
-    font-weight: 700;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-  }
-  .cifra-eti { font-size: var(--text-sm); color: var(--fg-muted); }
-  /* El acierto se dice con la cifra y el texto; el fondo verde acompaña. */
-  .cifra-ok { background: var(--ok-bg); }
-  .cifra-ok .cifra-valor { color: var(--ok); }
-  .cifra-ok .cifra-eti { color: var(--fg); }
-  .animo { margin: 0; font-size: var(--text-lg); font-weight: 700; }
-  .note { margin: 0; font-size: var(--text-sm); color: var(--fg-muted); }
-  /* El logro se distingue por el texto y el borde, no solo por el color. */
-  .logro {
-    margin: 0;
-    font-weight: 700;
-    border-left: 4px solid var(--ok);
-    padding-left: var(--space-2);
-  }
-  .botones { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); }
-  .botones button { min-height: var(--target-primario); }
-  .botones .primario { flex: 1 1 auto; }
+  .error-guardado { border-left: 4px solid var(--border-strong); padding-left: var(--space-3); }
 
-  .res-pie {
-    display: grid;
-    gap: var(--space-3);
-    padding: var(--space-4) var(--space-6);
-    border-top: 1px solid var(--border);
-  }
-  .repaso {
+  .botones {
+    flex: none;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
     flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-6) var(--space-6);
   }
-  .repaso .note { flex: 1 1 calc(14rem * var(--ui-scale)); }
+  .botones button { min-height: var(--target-primario); }
+  /* Fila propia para el principal: lleva dentro el nombre de la lección, y a su lado
+     los demás competirían con él. */
+  .botones .primario { flex: 1 0 100%; font-size: var(--text-md); }
 
   /* Con la letra grande cada fila cuesta el doble: menos aire, mismas piezas. */
-  :global(.compacta) .capa { padding: var(--space-2); }
-  :global(.compacta) .res-cuerpo { padding: var(--space-4); gap: var(--space-2); }
-  :global(.compacta) .res-pie { padding: var(--space-3) var(--space-4); }
-  :global(.compacta) .cifra { padding: var(--space-2) var(--space-3); }
-  :global(.compacta) .cifra-valor { font-size: calc(1.75rem * var(--ui-scale)); }
+  :global(.compacta) .capa { padding: var(--space-1); }
+  :global(.compacta) .resultado { width: min(calc(46rem * var(--ui-scale)), 100%); }
+  :global(.compacta) .res-cuerpo { padding: var(--space-3) var(--space-4) var(--space-2); gap: var(--space-2); }
+  :global(.compacta) #resultado-desc { gap: var(--space-2); }
+  :global(.compacta) h2 { font-size: var(--text-panel); }
+  :global(.compacta) .cierre h2 { font-size: var(--text-xl); }
+  :global(.compacta) .detalle, :global(.compacta) .cierre .detalle { font-size: var(--text-base); line-height: 1.3; }
+  :global(.compacta) .note, :global(.compacta) .secundario { font-size: var(--text-sm); line-height: 1.3; }
+  :global(.compacta) .detalle + .objetivo { margin-top: 0; }
+  :global(.compacta) .objetivo + .cifras { margin-top: calc(-1 * var(--space-2)); }
+  :global(.compacta) .secundario { padding: var(--space-2) var(--space-3); }
+  :global(.compacta) .botones { padding: var(--space-1) var(--space-4) var(--space-3); }
+  :global(.compacta) .botones button { padding: var(--space-1) var(--space-3); line-height: 1.2; }
+  :global(.compacta) .botones .primario { flex: 1 1 auto; font-size: var(--text-base); }
 
   /* El récord se distingue por el chip y su texto, no solo por un color. */
   .resultado.celebra {
@@ -252,7 +282,7 @@
   }
   @media (forced-colors: active) {
     .resultado { border-color: CanvasText; }
-    .cifra { border: 1px solid CanvasText; }
+    .secundario { border: 1px solid CanvasText; }
     .franja { display: none; }
   }
 </style>

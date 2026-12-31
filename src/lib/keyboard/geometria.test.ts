@@ -59,8 +59,10 @@
  * avance crece ×1,11 en el peor caso (la fuente avanza 0,632 em por carácter,
  * frente a 0,600 de la anterior, y su caja lateral es algo más ancha). El
  * ascendente se deja como estaba, que ya era el peor de los dos; descendente y
- * avance suben en lo medido más su margen. Con eso el tope de 1,25 sigue
- * cabiendo (el máximo sale 1,276, y lo que ata sigue siendo el borde superior).
+ * avance suben en lo medido más su margen.
+ *
+ * Al agrandar los rótulos base (que ninguno baje de 9px reales a 1024x640) el tope
+ * pasó de 1,25 a 1,13: aun así, al 200% las letras salen más grandes que antes.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -73,6 +75,7 @@ import { LAYOUTS } from './layouts';
 import teclado from '../components/Keyboard.svelte?raw';
 import drill from '../components/Drill.svelte?raw';
 import leccionCero from '../components/LeccionCero.svelte?raw';
+import presentacion from '../components/Presentacion.svelte?raw';
 
 const tokens = (() => {
   try {
@@ -94,7 +97,7 @@ const AVANCE_EM = 0.68;
 /**
  * Holgura mínima que le exigimos a cada lado de una etiqueta larga dentro de su
  * tecla. No es estética: sin ella el texto toca el borde y parece un fallo de
- * dibujo. Medido con `Bloq Mayús` al tope: sobran 10,97 unidades.
+ * dibujo.
  */
 const HOLGURA_HORIZONTAL_MIN = 4;
 
@@ -163,7 +166,7 @@ const H = Number(capturar(teclado, /const H = (\d+)/, 'el alto de tecla `H`'));
 const BASE_SUP = Number(
   capturar(
     teclado,
-    /\{#if k\.shift\}\s*<text[^>]*y=\{k\.y \+ (\d+)\}/,
+    /\{#if k\.shift && k\.shift !== impresa\(k\)\}\s*<text[^>]*y=\{k\.y \+ (\d+)\}/,
     'la línea base de la etiqueta de Mayús',
   ),
 );
@@ -223,13 +226,12 @@ describe('presupuesto geométrico de las etiquetas del teclado', () => {
 
   it('el factor está topado y el tope es menor que el presupuesto geométrico', () => {
     const maximo = factorMaximo();
-    // Con la geometría de hoy (tecla de 58, Mayús en y+19, principal en y+41,
-    // barra del dedo en y+51) y una subida de 20u por unidad de factor, el
-    // máximo sale 1,276 y lo que ata es el BORDE SUPERIOR de la tecla: la
-    // etiqueta de Mayús se sale por arriba antes de chocar con la principal,
-    // precisamente porque `.sup` la va subiendo. Con el tope en 1,25 el cálculo
-    // deja 0,80u contra el borde y 0,63u contra la principal; medido en Chrome
-    // son 0,91u y 1,52u (las constantes de arriba son a propósito pesimistas).
+    // Con la geometría de hoy (tecla de 62, Mayús en y+21, principal en y+47,
+    // barra del dedo en y+55) y una subida de 22u por unidad de factor, con el
+    // tope en 1,13 el cálculo deja 1,6u contra el borde superior y 0,4u entre
+    // la etiqueta de Mayús y la principal. A lo ancho ata antes «Opción», la
+    // etiqueta de AltGr en macOS (test de más abajo).
+    // Las constantes de arriba son a propósito pesimistas.
     expect(TOPE).toBeLessThanOrEqual(maximo);
     expect(TOPE).toBeGreaterThan(1); // si no, la palanca no hace nada
   });
@@ -259,7 +261,9 @@ describe('presupuesto geométrico de las etiquetas del teclado', () => {
         for (const k of fila) {
           if (!k.label) continue;
           const ancho = (k.width ?? 1) * U + ((k.width ?? 1) - 1) * GAP;
-          const texto = k.label.length * AVANCE_EM * PX_SMALL * TOPE;
+          // Un rótulo de dos palabras va en dos líneas: manda la más larga.
+          const letras = Math.max(...k.label.split(' ').map((p) => p.length));
+          const texto = letras * AVANCE_EM * PX_SMALL * TOPE;
           const holgura = (ancho - texto) / 2;
           expect(
             holgura,
@@ -268,6 +272,22 @@ describe('presupuesto geométrico de las etiquetas del teclado', () => {
         }
       }
     }
+  });
+});
+
+describe('los rótulos de dos líneas', () => {
+  const [medio, paso] = (() => {
+    const m = teclado.match(/y=\{k\.y \+ H \/ 2 \+ (\d+) \+ \(n \* 2 - lineas\.length \+ 1\) \* (\d+)\}/);
+    if (!m) throw new Error('No encuentro las líneas base de los rótulos de control en Keyboard.svelte.');
+    return [H / 2 + Number(m[1]), Number(m[2])];
+  })();
+
+  it('al tope no se pisan, ni se salen, ni tapan la barra del dedo', () => {
+    const alto = PX_SMALL * TOPE;
+    const [primera, segunda] = [medio - paso, medio + paso];
+    expect(primera - ASCENDENTE_EM * alto).toBeGreaterThan(0);
+    expect(segunda - ASCENDENTE_EM * alto).toBeGreaterThan(primera + DESCENDENTE_EM * alto);
+    expect(segunda + DESCENDENTE_EM * alto).toBeLessThan(BARRA_DEDO);
   });
 });
 
@@ -336,6 +356,20 @@ describe('las dos palancas siguen enchufadas', () => {
         fila.reduce((s, k) => s + (k.width ?? 1) * U + ((k.width ?? 1) - 1) * GAP + GAP, 0))) - GAP;
       const alto = layout.rows.length * (H + GAP) - GAP + MARGEN_ARRIBA;
       expect(proporcion, layout.id).toBeGreaterThanOrEqual(ancho / alto);
+    }
+  });
+});
+
+describe('la fila del teclado en la presentación', () => {
+  it('da el alto entero del dibujo a su ancho: si se queda corta, lo encoge', () => {
+    const proporcion = Number(capturar(presentacion, /--proporcion:\s*([\d.]+);/, '`--proporcion`'));
+    const margen = (n: string) => Number(capturar(teclado, new RegExp(`const ${n} = ANILLO_FUERA \\+ (\\d+)`), n)) + 7;
+    for (const layout of LAYOUTS) {
+      const ancho = Math.max(...layout.rows.map((fila) =>
+        fila.reduce((s, k) => s + (k.width ?? 1) * U + ((k.width ?? 1) - 1) * GAP + GAP, 0))) - GAP + 2 * margen('MARGEN_LADO');
+      const alto = layout.rows.length * (H + GAP) - GAP + margen('MARGEN_ARRIBA') + margen('MARGEN_ABAJO');
+      expect(proporcion, layout.id).toBeLessThanOrEqual(ancho / alto);
+      expect(proporcion, layout.id).toBeGreaterThan(0.95 * (ancho / alto));
     }
   });
 });

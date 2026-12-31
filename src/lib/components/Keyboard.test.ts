@@ -108,7 +108,7 @@ describe('Keyboard.svelte (Issue #36)', () => {
       const grupoF = document.querySelector('g.key.next');
       expect(grupoF).not.toBeNull();
       const texto = grupoF?.querySelector('text.main');
-      expect(texto?.textContent).toBe('f');
+      expect(texto?.textContent).toBe('F');
 
       // Rellena del color del dedo y con la letra en el token que contrasta.
       expect(grupoF?.querySelector('rect.cap')?.getAttribute('fill')).toBe('var(--finger-l-index)');
@@ -136,7 +136,7 @@ describe('Keyboard.svelte (Issue #36)', () => {
       montar({ held: new Set(['KeyJ']) });
       const grupoJ = document.querySelector('g.key.pressed');
       expect(grupoJ).not.toBeNull();
-      expect(grupoJ?.querySelector('text.main')?.textContent).toBe('j');
+      expect(grupoJ?.querySelector('text.main')?.textContent).toBe('J');
 
       const rect = grupoJ?.querySelector('rect.cap');
       expect(rect?.getAttribute('fill')).toBe('var(--accent)');
@@ -155,22 +155,14 @@ describe('Keyboard.svelte (Issue #36)', () => {
   });
 
   describe('modificadores (Shift y AltGr)', () => {
-    it('resalta las dos teclas Shift cuando next requiere shift', () => {
-      const pasoMayusA: KeyStep = {
-        code: 'KeyA',
-        char: 'A',
-        finger: 'l-pinky',
-        shift: true,
-        altgr: false,
-        dead: false,
-      };
-      montar({ next: pasoMayusA });
+    it.each([
+      ['E', 'KeyE', 'l-middle', 'ShiftRight'],
+      ['L', 'KeyL', 'r-ring', 'ShiftLeft'],
+    ] as const)('para «%s» resalta solo la Mayús de la mano contraria', (char, code, finger, esperada) => {
+      montar({ next: { code, char, finger, shift: true, altgr: false, dead: false } });
 
-      const gruposMod = document.querySelectorAll('g.key.mod');
-      expect(gruposMod.length).toBeGreaterThanOrEqual(2);
-
-      const modCodes = Array.from(gruposMod).map((g) => g.querySelector('text')?.textContent);
-      expect(modCodes).toContain('Mayús');
+      const gruposMod = [...document.querySelectorAll<SVGGElement>('g.key.mod')];
+      expect(gruposMod.map((g) => g.dataset.code)).toEqual([esperada]);
 
       // Las teclas modificadoras inactivas llevan borde discontinuo
       const rectMod = gruposMod[0].querySelector('rect.cap');
@@ -193,6 +185,21 @@ describe('Keyboard.svelte (Issue #36)', () => {
     });
   });
 
+  describe('rótulos', () => {
+    it('las letras van en mayúscula, como impresas, y no se repiten arriba', () => {
+      const svg = montar();
+      const enye = svg.querySelector('g[data-code="Semicolon"]')!;
+      expect([...enye.querySelectorAll('text')].map((t) => t.textContent)).toEqual(['Ñ']);
+      const uno = svg.querySelector('g[data-code="Digit1"]')!;
+      expect([...uno.querySelectorAll('text')].map((t) => t.textContent)).toEqual(['!', '1', '|']);
+    });
+
+    it('«Bloq Mayús» va en dos líneas y se lee entero', () => {
+      const texto = montar().querySelector('g[data-code="CapsLock"] text')!;
+      expect([...texto.querySelectorAll('tspan')].map((t) => t.textContent)).toEqual(['Bloq', 'Mayús']);
+    });
+  });
+
   describe('teclas de la fila de reposo y colores por dedo', () => {
     it('lleva la muesca del relieve en la F y la J, y solo en ellas', () => {
       montar();
@@ -201,7 +208,7 @@ describe('Keyboard.svelte (Issue #36)', () => {
       const conMuesca = Array.from(document.querySelectorAll('g.key'))
         .filter((g) => g.querySelector('rect.muesca'))
         .map((g) => g.querySelector('text.main')?.textContent);
-      expect(conMuesca.sort()).toEqual(['f', 'j']);
+      expect(conMuesca.sort()).toEqual(['F', 'J']);
     });
 
     it('las teclas de control van hundidas y con el rótulo centrado', () => {
@@ -216,22 +223,19 @@ describe('Keyboard.svelte (Issue #36)', () => {
     it('las teclas de carácter se perfilan con el contorno de control (3:1)', () => {
       montar();
       const a = Array.from(document.querySelectorAll('g.key')).find(
-        (g) => g.querySelector('text.main')?.textContent === 'a',
+        (g) => g.querySelector('text.main')?.textContent === 'A',
       );
-      expect(a?.querySelector('rect.cap')?.getAttribute('fill')).toBe('var(--surface)');
+      expect(a?.querySelector('rect.cap')?.getAttribute('fill')).toBe('color-mix(in srgb, var(--finger-l-pinky) var(--tinte-dedo), var(--surface))');
       expect(a?.querySelector('rect.cap')?.getAttribute('stroke')).toBe('var(--border-strong)');
     });
 
     it('incluye barras de color del dedo en las teclas', () => {
       montar();
       const grupoA = Array.from(document.querySelectorAll('g.key')).find(
-        (g) => g.querySelector('text.main')?.textContent === 'a',
+        (g) => g.querySelector('text.main')?.textContent === 'A',
       );
       expect(grupoA).not.toBeUndefined();
-      const rectDedo = Array.from(grupoA!.querySelectorAll('rect')).find((r) =>
-        r.getAttribute('fill')?.includes('var(--finger-'),
-      );
-      expect(rectDedo).not.toBeUndefined();
+      const rectDedo = grupoA!.querySelector('rect.dedo');
       expect(rectDedo?.getAttribute('fill')).toBe('var(--finger-l-pinky)');
     });
   });
@@ -245,7 +249,7 @@ describe('Keyboard.svelte (Issue #36)', () => {
       const grupos = Array.from(document.querySelectorAll('g.key'));
       const teclasResaltadas = grupos.filter((g) => {
         const main = g.querySelector('text.main')?.textContent;
-        return main && ['a', 's', 'd', 'f'].includes(main);
+        return main && ['A', 'S', 'D', 'F'].includes(main);
       });
 
       expect(teclasResaltadas).toHaveLength(4);
@@ -297,7 +301,7 @@ describe('Keyboard.svelte (Issue #36)', () => {
     it('muestra letra completa con opacidad 1 cuando el dominio es 0', () => {
       montar();
       const textoA = Array.from(document.querySelectorAll('text.main')).find(
-        (t) => t.textContent === 'a',
+        (t) => t.textContent === 'A',
       );
       expect(textoA?.getAttribute('opacity')).toBe('1');
     });
@@ -308,7 +312,7 @@ describe('Keyboard.svelte (Issue #36)', () => {
       montar({ dominios });
 
       const grupoA = Array.from(document.querySelectorAll('g.key')).find(
-        (g) => g.querySelector('text.main')?.textContent === 'a',
+        (g) => g.querySelector('text.main')?.textContent === 'A',
       );
       expect(grupoA).not.toBeUndefined();
 
@@ -325,7 +329,7 @@ describe('Keyboard.svelte (Issue #36)', () => {
     it('casi dominada: se atenúa pero no baja de 0,65 y sigue con letra', () => {
       montar({ dominios: new Map([['KeyA', 0.84]]) });
       const textoA = Array.from(document.querySelectorAll('text.main')).find(
-        (t) => t.textContent === 'a',
+        (t) => t.textContent === 'A',
       );
       expect(Number(textoA?.getAttribute('opacity'))).toBeGreaterThanOrEqual(0.65);
       expect(Number(textoA?.getAttribute('opacity'))).toBeLessThan(1);
@@ -345,5 +349,48 @@ describe('contraste de la tecla pulsada', () => {
   it('sobre el fondo de error, no: ese fondo es claro', () => {
     const svg = montar({ held: new Set(['KeyE']), lastWrong: true });
     expect(svg.querySelector('g.key.pressed text.alt')?.getAttribute('fill')).toBe('var(--fg-muted)');
+  });
+});
+
+describe('acentos sueltos', () => {
+  const tecla = (svg: SVGSVGElement, code: string) => svg.querySelector(`g[data-code="${code}"]`)!;
+  const veces = (t: Element | null) => Number((t as SVGElement).style.getPropertyValue('--veces'));
+
+  it('la tilde va agrandada y centrada, sin que cambie su tecla', () => {
+    const svg = montar();
+    const quote = tecla(svg, 'Quote');
+    const cap = quote.querySelector('rect.cap')!;
+    const tilde = quote.querySelector('text.main')!;
+    expect(tilde.textContent).toBe('´');
+    expect(veces(tilde)).toBeGreaterThan(3);
+    expect(Number(tilde.getAttribute('x'))).toBe(Number(cap.getAttribute('x')) + Number(cap.getAttribute('width')) / 2);
+    expect(cap.getAttribute('width')).toBe(tecla(svg, 'KeyA').querySelector('rect.cap')!.getAttribute('width'));
+    expect(veces(quote.querySelector('text.sup'))).toBeGreaterThan(1);
+    // Una letra corriente no lleva nada.
+    expect((tecla(svg, 'KeyA').querySelector('text.main') as SVGElement).style.getPropertyValue('--veces')).toBe('');
+  });
+
+  it('en la lección cero, donde no se señala, sigue como estaba', () => {
+    const svg = montar({ variante: 'reposo', guia: new Set(['KeyF', 'KeyJ']) });
+    expect(veces(tecla(svg, 'Quote').querySelector('text.main'))).toBe(0);
+  });
+});
+
+describe('los signos que se estrenan', () => {
+  const rotulos = (code: string) =>
+    [...document.querySelectorAll(`g[data-code="${code}"] text`)].map((t) => t.textContent);
+
+  it('se escriben en su esquina, y solo ellos', () => {
+    montar({ variante: 'reposo', guia: new Set(['Digit2', 'Digit5', 'AltRight']), signos: new Set(['@', '€', '%']) });
+    expect(rotulos('Digit2')).toEqual(['2', '@']);
+    expect(rotulos('Digit5')).toEqual(['5', '%', '€']);
+    // La E también lleva el euro, pero no está señalada.
+    expect(rotulos('KeyE')).toEqual(['E']);
+    expect(document.querySelectorAll('text.estrena')).toHaveLength(3);
+  });
+
+  it('sin decir cuáles, no sale ninguno', () => {
+    montar({ variante: 'reposo', guia: new Set(['Digit2']) });
+    expect(rotulos('Digit2')).toEqual(['2']);
   });
 });

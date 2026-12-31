@@ -11,6 +11,7 @@ import { PALABRAS_BASE } from './cursos/espanol';
 import { OBJETIVO_PANEL, OBJETIVO_PENDIENTE, FILA_DISPONIBLE, objetivoLeccion } from '../storage/objetivos';
 import { VOCES } from '../voz';
 import { catalogo } from './catalogo';
+import { partesDe } from './colocacion';
 
 const EXCLUIDAS = new Set([
   // Sexo y cuerpo.
@@ -42,6 +43,7 @@ describe('contenido apto para todo el público', () => {
       ...lecciones.map((l): [string, string[]] => [l.id, palabrasDe([l.text, ...(l.frases ?? [])].join(' '))]),
       ...catalogo.cursos.map((c): [string, string[]] => [`vocabulario de ${c.id}`, [...(c.vocabulario ?? [])]]),
       ...catalogo.cursos.map((c): [string, string[]] => [`frecuentes de ${c.id}`, [...(c.frecuentes ?? [])]]),
+      ...catalogo.cursos.map((c): [string, string[]] => [`prueba de ${c.id}`, partesDe(c).flatMap((p) => palabrasDe(p.texto))]),
       ['palabras base del refuerzo', [...PALABRAS_BASE]],
     ];
     for (const [nombre, palabras] of fuentes) {
@@ -61,11 +63,15 @@ describe('ortografía comprobable', () => {
   const cuenta = (texto: string, signo: string) => [...texto].filter((c) => c === signo).length;
 
   it('toda pregunta y exclamación abre y cierra', () => {
-    const textos = [...prosa, ...lecciones.flatMap((l) => [l.text, ...(l.frases ?? [])])];
+    const textos = [...prosa, ...(catalogo.principal.colocacion ?? []).map((p) => p.texto), ...lecciones.flatMap((l) => [l.text, ...(l.frases ?? [])])];
     for (const texto of textos) {
       expect(cuenta(texto, '¿'), texto).toBe(cuenta(texto, '?'));
       expect(cuenta(texto, '¡'), texto).toBe(cuenta(texto, '!'));
     }
+  });
+
+  it('un horario se dice con «a»: «de 17 a 20», no «de 17-20»', () => {
+    for (const l of lecciones) for (const t of [l.text, ...(l.frases ?? [])]) expect(t, l.id).not.toMatch(/\bde \d+-\d+/);
   });
 
   it('las explicaciones tutean: nada de «pulse» ni «desee»', () => {
@@ -99,12 +105,22 @@ describe('afirmaciones del temario', () => {
     expect(cob('consonantes')).toBeLessThan(85);
   });
 
-  it('las mayúsculas se practican todas, con la eñe y las tildes', () => {
+  it('las mayúsculas se practican todas, con la eñe y las tildes, entre el texto y los intentos', () => {
+    // Antes las llevaba todas el texto, y para eso medía 404 caracteres sin un punto.
     const l = catalogo.leccion('mayusculas')!;
-    expect([...l.nuevas].filter((c) => !l.text.includes(c))).toEqual([]);
+    const todo = [l.text, ...l.frases!].join(' ');
+    expect([...l.nuevas].filter((c) => !todo.includes(c))).toEqual([]);
+  });
+
+  it('las explicaciones empiezan por el gesto, no por la estadística', () => {
+    for (const l of lecciones) {
+      expect(l.focus.split(/[.:]/)[0], l.id).not.toMatch(/%|cada (diez|ocho)|palabras/);
+      expect(l.focus.length, l.id).toBeLessThanOrEqual(175);
+    }
   });
 
   it('los números no fijan un año que envejezca', () => {
+    for (const p of partesDe(catalogo.principal)) expect(p.texto, p.titulo).not.toMatch(/\b(19|20)\d\d\b/);
     for (const id of ['numeros', 'numeros-2', 'simbolos']) {
       const l = catalogo.leccion(id)!;
       for (const f of [l.text, ...(l.frases ?? [])]) expect(f, id).not.toMatch(/\b(19|20)\d\d\b/);

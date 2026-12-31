@@ -1,7 +1,7 @@
 /**
  * Los identificadores que acaban en la columna `leccion` del histórico y qué
  * significa cada familia. Es la única tabla de esto: el progreso, el dominio y
- * el selector preguntan aquí, y así una regla no puede cambiar en un sitio sí y
+ * Inicio preguntan aquí, y así una regla no puede cambiar en un sitio sí y
  * en otro no.
  */
 
@@ -17,19 +17,24 @@ export const ID_REFUERZO = 'refuerzo';
 export const ID_REFUERZO_SUELTO = 'refuerzo-suelto';
 /** Tandas de palabras muy frecuentes: ver `fluidez.ts`. */
 export const ID_FLUIDEZ = 'fluidez';
+/** El calentamiento de las teclas nuevas. No se guarda nunca: ver `calentamiento.ts`. */
+export const ID_CALENTAMIENTO = 'calentamiento';
+/** La prueba de nivel. No se guarda nunca: ver `colocacion.ts`, que reparte lo tecleado. */
+export const ID_COLOCACION = 'colocacion';
 
 /**
  * Lo que un curso no puede usar como identificador de lección: los modos de
- * práctica del histórico y los valores del selector de la barra.
+ * práctica del histórico y los nombres de las demás pantallas.
  */
 export const IDS_RESERVADOS: ReadonlySet<string> = new Set([
   ID_PRACTICA_CONTINUA, ID_TEXTO_PROPIO, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_FLUIDEZ,
-  'cero', 'tono', 'leccion', 'continua', 'propio', 'gestionar', 'colocacion',
+  ID_CALENTAMIENTO, 'cero', 'tono', 'leccion', 'continua', 'propio', 'gestionar', ID_COLOCACION,
 ]);
 
 /** Generan un texto nuevo en cada intento, bajo el mismo identificador. */
 const MODOS_DE_TEXTO_CAMBIANTE: ReadonlySet<string> = new Set([
   ID_PRACTICA_CONTINUA, ID_TEXTO_PROPIO, ID_REFUERZO, ID_REFUERZO_SUELTO, ID_FLUIDEZ,
+  ID_CALENTAMIENTO,
 ]);
 
 export function esIdPropio(id: unknown): id is string {
@@ -39,10 +44,12 @@ export function esIdPropio(id: unknown): id is string {
 /**
  * El texto no dice nada de su destreza. Lo escribió el alumno, y nadie impide que
  * sea «aaaa aaaa», tanto en las lecciones guardadas como en el texto libre de un
- * solo uso; o es el refuerzo sin palabras suficientes, que es exactamente eso.
+ * solo uso; o es el refuerzo sin palabras suficientes, que es exactamente eso; o son las
+ * sílabas del calentamiento, que solo enseñan dónde está cada tecla.
  */
 function esTextoSinVocabulario(id: string): boolean {
-  return id.startsWith(PREFIJO_PROPIA) || id === ID_TEXTO_PROPIO || id === ID_REFUERZO_SUELTO;
+  return id.startsWith(PREFIJO_PROPIA) || id === ID_TEXTO_PROPIO || id === ID_REFUERZO_SUELTO
+    || id === ID_CALENTAMIENTO;
 }
 
 /**

@@ -59,14 +59,13 @@
   <h3>Resumen</h3>
   <ul>
     <li>
-      {informe.diasPracticados} {informe.diasPracticados === 1 ? 'día' : 'días'} de práctica,
-      {informe.sesiones} {informe.sesiones === 1 ? 'ejercicio' : 'ejercicios'} y
+      {informe.diasPracticados} {informe.diasPracticados === 1 ? 'día practicado' : 'días practicados'},
+      {informe.sesiones} {informe.sesiones === 1 ? 'práctica' : 'prácticas'} y
       {formatearDuracion(informe.msTotales)} en total.
     </li>
     <li>{informe.superadas} de {informe.totalLecciones} lecciones superadas.</li>
     <li>
-      Escribe sin mirar {informe.teclasSinMirar.length}
-      {informe.teclasSinMirar.length === 1 ? 'tecla' : 'teclas'}.
+      {informe.teclasConSoltura.length === 1 ? 'Una tecla le sale' : `${informe.teclasConSoltura.length} teclas le salen`} con soltura.
     </li>
   </ul>
 
@@ -81,14 +80,14 @@
     </ol>
   {/each}
 
-  <h3>Teclas que ya escribe sin mirar</h3>
-  {#if informe.teclasSinMirar.length > 0}
-    <ul class="chips" aria-label="Teclas que ya escribe sin mirar">
-      {#each informe.teclasSinMirar as t (t)}<li>{t === ' ' ? 'espacio' : t.toUpperCase()}</li>{/each}
+  <h3>Teclas que le salen con soltura</h3>
+  {#if informe.teclasConSoltura.length > 0}
+    <ul class="chips" aria-label="Teclas que le salen con soltura">
+      {#each informe.teclasConSoltura as t (t)}<li>{t === ' ' ? 'espacio' : t.toUpperCase()}</li>{/each}
     </ul>
     <p class="nota">
       Son las teclas en las que el teclado de la pantalla ya no le enseña la
-      letra, porque las acierta con seguridad.
+      letra, porque las acierta con seguridad y a buen ritmo.
     </p>
   {:else}
     <p class="nota">

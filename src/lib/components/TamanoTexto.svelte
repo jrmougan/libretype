@@ -14,31 +14,33 @@
     onCambiar: (escala: number) => void;
     /** El deslizador da el ajuste fino; en la primera pantalla sobra. */
     conDeslizador?: boolean;
+    /** En las pantallas de entrada: una sola fila y sin contar los atajos, que están en Ajustes. */
+    compacto?: boolean;
     /** Identificador para enlazar etiquetas si hay más de uno en la página. */
     id?: string;
   }
 
-  let { escala, onCambiar, conDeslizador = false, id = 'tamano' }: Props = $props();
+  let { escala, onCambiar, conDeslizador = false, compacto = false, id = 'tamano' }: Props = $props();
 
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const igual = (a: number, b: number) => Math.abs(a - b) < 0.001;
 </script>
 
-<div class="tamano" class:entrada={!conDeslizador}>
-  <span id="{id}-l" class="titulo">Tamaño del texto: <span class="valor">{pct(escala)}</span></span>
+<div class={['tamano', { compacto }]}>
+  <span id="{id}-l" class="titulo">{#if compacto}¿Lees bien este texto?{:else}Tamaño del texto: <span class="valor">{pct(escala)}</span>{/if}</span>
   <div class="group botones" role="group" aria-labelledby="{id}-l">
     {#each ESCALAS_FIJAS as valor (valor)}
       <button
         type="button"
         aria-pressed={igual(escala, valor)}
-        aria-label="Texto al {pct(valor)}"
         onclick={() => onCambiar(valor)}
       >
         <!-- La muestra crece con el valor pero no con la escala actual: así se
              comparan entre sí aunque ya esté todo grande. -->
         <span class="muestra" aria-hidden="true" style="font-size: calc(1rem * {valor})">Aa</span>
-        <!-- La marca, como en los demás grupos de Ajustes: lo elegido no se dice solo con color. -->
-        <span class="cifra" aria-hidden="true">{igual(escala, valor) ? '✓ ' : ''}{pct(valor)}</span>
+        <!-- La marca, como en los demás grupos de Ajustes: lo elegido no se dice solo con
+             color. El nombre sale de lo que se ve: quien dicta «100%» acierta. -->
+        <span class="cifra">{#if igual(escala, valor)}<span aria-hidden="true">✓ </span>{/if}<span class="sr-only">{'Texto al '}</span>{pct(valor)}</span>
       </button>
     {/each}
   </div>
@@ -57,7 +59,9 @@
       />
     </label>
   {/if}
-  <p class="nota">También con Ctrl y + o −, y Ctrl y 0 para volver al 100%.</p>
+  {#if !compacto}
+    <p class="nota">También con Ctrl y + o −, y Ctrl y 0 para volver al 100%.</p>
+  {/if}
 </div>
 
 <style>
@@ -87,14 +91,12 @@
   .fino { display: grid; gap: var(--space-1); font-size: var(--text-sm); justify-self: stretch; }
   .nota { margin: 0; font-size: var(--text-sm); color: var(--fg-muted); }
 
-  /* En las pantallas de entrada con la letra grande, el título va a la izquierda
-     de los botones y no encima: es una fila menos en una pantalla que tiene que
-     caber entera para que se llegue a elegir sin desplazarse. */
-  :global(.app.compacta) .entrada {
-    grid-template-columns: auto auto;
-    justify-content: start;
-    align-items: center;
-    column-gap: var(--space-4);
-  }
-  :global(.app.compacta) .entrada .nota { grid-column: 1 / -1; }
+  /* En las pantallas de entrada la pregunta va al lado de los botones y no encima: es una
+     fila menos en una pantalla que tiene que caber entera para que se llegue a elegir. */
+  .compacto { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+  .compacto .titulo { font-size: var(--text-md); }
+  .compacto .botones button { flex-direction: row; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--target-min); }
+  :global(.app.compacta) .compacto .titulo { font-size: var(--text-base); }
+  /* Con la letra ya grande, las muestras hacen dos filas de lo que cabe en una. */
+  :global(.app.compacta) .compacto .botones button { padding: 0 var(--space-2); }
 </style>

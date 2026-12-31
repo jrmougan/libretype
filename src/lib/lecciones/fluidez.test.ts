@@ -24,6 +24,17 @@ const tanda = (leccion: string, ppm: number, pctAcierto: number, dia: number): S
 const ultima = catalogo.principal.lecciones.at(-1)!.id;
 
 describe('tandas de fluidez', () => {
+  it('con la primera lección ya hay variedad, y nunca dos palabras iguales seguidas', () => {
+    for (const leccion of catalogo.principal.lecciones) {
+      for (let n = 1; n <= 20; n++) {
+        const palabras = generarTanda(leccion.id, 25, semilla(n)).split(' ');
+        expect(palabras).toHaveLength(25);
+        expect(new Set(palabras).size, leccion.id).toBeGreaterThanOrEqual(6);
+        expect(palabras.some((p, i) => p === palabras[i - 1]), leccion.id).toBe(false);
+      }
+    }
+  });
+
   it('el banco de cada curso es escribible con cualquier distribución y no repite palabras', () => {
     for (const curso of catalogo.cursos) {
       const frecuentes = curso.frecuentes ?? [];
@@ -116,7 +127,15 @@ describe('meta contra el propio ritmo, nunca a costa de la precisión', () => {
   it('compara contra el ritmo propio, en las dos direcciones sin reprender', () => {
     expect(valorarTanda(22, 96, 20)).toContain('Por encima de tu ritmo habitual');
     expect(valorarTanda(15, 96, 20)).toContain('Sin prisa');
-    expect(valorarTanda(15, 96, null)).toContain('Primera tanda limpia');
+    expect(valorarTanda(15, 96, null)).toContain('tu ritmo de hoy');
+  });
+
+  it('igualar el ritmo no es superarlo', () => {
+    expect(valorarTanda(20, 95, 20))
+      .toBe('Has igualado tu ritmo habitual (20 palabras por minuto) y sin perder precisión.');
+    expect(valorarTanda(21, 95, 20)).toContain('Por encima de tu ritmo habitual');
+    expect(valorarTanda(19, 95, 20)).toBe('Tu ritmo habitual aquí es de 20 palabras por minuto; hoy, 19. ' +
+      'Sin prisa: la soltura llega con la práctica.');
   });
 
   it('la explicación nunca da una meta fija de velocidad', () => {
@@ -129,11 +148,10 @@ describe('la fluidez como un ejercicio más', () => {
   it('es un tipo de selección: mismo Drill, su propio identificador de sesión', () => {
     const e = ejercicioDe({ tipo: 'fluidez', texto: 'de la que', intento: 3, referencia: 18 }, []);
     expect(e.idSesion).toBe(ID_FLUIDEZ);
-    expect(e.titulo).toBe('Fluidez');
+    expect(e.titulo).toBe('Coger soltura');
     expect(e.texto).toBe('de la que');
     expect(e.clave).toBe('fluidez:3');
     expect(e.explicacion).toBe(explicacionFluidez(18));
-    expect(e.cobertura).toBe('');
   });
 
   it('alimenta el dominio, pero no fija marcas: sus textos no se comparan con los demás', () => {

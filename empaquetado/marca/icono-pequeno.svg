@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- La misma marca para 16, 24 y 32 px: sin margen ni sombra, y con todo en
+       coordenadas pares para que a 16 px caiga en píxeles enteros. -->
+  <rect width="32" height="32" rx="7" fill="#f6f3ec"/>
+  <rect x="4" y="4" width="24" height="24" rx="5" fill="#8a3518"/>
+  <rect x="4" y="4" width="24" height="20" rx="5" fill="#c0532f"/>
+  <rect x="10" y="16" width="12" height="4" rx="1" fill="#f6f3ec"/>
+</svg>

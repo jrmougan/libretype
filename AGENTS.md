@@ -119,6 +119,12 @@ lección. Reglas:
 - **La pausa no se resta de los sellos**: el tope de 2 s por hueco de `computeStats` ya
   la descuenta. Hacerlo dos veces regalaba récords.
 
+**La selección del campo no se toca durante una composición** (`#ensureCursorAtEnd`). WebKitGTK
+deja seleccionado el `´` provisional, y mover el cursor ahí lo confirma: el campo acababa en
+`est´á`. Ninguna prueba en Chromium ni en jsdom lo ve; salió con el `.deb` en Xvfb,
+`setxkbmap es` y xdotool. En ese motor la vocal llega **después** de cerrar la composición
+(trazas `linux-gtk-*`).
+
 Otras piezas:
 
 - `pista.ts` — las frases de la pista, en un solo sitio para la vista (`PistaDedo`) y la

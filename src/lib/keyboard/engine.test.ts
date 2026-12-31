@@ -8,11 +8,11 @@
  *
  * Las trazas de macOS son capturas literales del spike (`traces.ts`).
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TypingEngine, computeStats } from './engine';
 import { avanzar, AVANCE_INICIAL, recontar } from './avance';
 import {
-  ALL_TRACES, LINUX_ACUTE_A, MACOS_ACUTE_A, MACOS_ACUTE_CANCELLED,
+  ALL_TRACES, LINUX_ACUTE_A, LINUX_GTK_ACUTE_A, MACOS_ACUTE_A, MACOS_ACUTE_CANCELLED,
   MACOS_DIAERESIS_U, PLAIN_TYPING, WINDOWS_ACUTE_A, WINDOWS_ACUTE_CANCELLED,
   WINDOWS_DIAERESIS_U, WINDOWS_PLAIN_TYPING, replay, type Trace,
 } from './traces';
@@ -112,6 +112,31 @@ describe('el acento a medias no cuenta como escrito', () => {
       expect(s.committed).toBe('pap');
     }
     expect(engine.committed).toBe('papá');
+  });
+});
+
+describe('la selección no se toca a mitad de un acento', () => {
+  // En WebKitGTK, moverla da el `´` por confirmado y el campo acaba en `est´á`. jsdom no
+  // hace eso, así que lo que se vigila es que nadie la mueva.
+  it('aunque el motor web deje seleccionado el acento provisional', () => {
+    el.value = 'est';
+    el.dispatchEvent(new InputEvent('input', { data: 'est' }));
+    const mover = vi.spyOn(el, 'setSelectionRange');
+    const duranteLaComposicion: boolean[] = [];
+    mover.mockImplementation(() => { duranteLaComposicion.push(engine.composing); });
+    vi.spyOn(el, 'selectionStart', 'get').mockImplementation(() => 3);
+
+    replay(el, LINUX_GTK_ACUTE_A, () => el.dispatchEvent(new Event('select')), 'est');
+
+    expect(duranteLaComposicion).not.toContain(true);
+    expect(engine.committed).toBe('está');
+  });
+
+  it('y la vocal que llega después cuenta como acertada a la primera', () => {
+    let avance = AVANCE_INICIAL;
+    replay(el, LINUX_GTK_ACUTE_A, () => { avance = avanzar(avance, engine.committed, 'está'); }, 'est');
+    expect(avance.pos).toBe(4);
+    expect(avance.primera[3]).toBe(true);
   });
 });
 
